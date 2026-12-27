@@ -206,6 +206,7 @@ pub async fn prepare(node: &Engine, p: &Profile) -> Result<Callback> {
     }
     ensure!(node.direct.get().is_some(), "not_ready");
     let local = super::local_candidates(node);
+    let stun = crate::stun::refresh::server_for_export(node, &p.personal).await;
     for ipv6 in [false, true] {
         let Ok((socket, io)) = direct::invitation_socket(ipv6) else {
             continue;
@@ -217,8 +218,9 @@ pub async fn prepare(node: &Engine, p: &Profile) -> Result<Callback> {
                 cb.addresses.push(a)
             }
         }
-        if let Some(server) = p.personal.stun.filter(|a| a.is_ipv6() == ipv6)
+        if let Some(server) = stun.filter(|a| a.is_ipv6() == ipv6)
             && let Ok(observed) = io.probe.query(&socket, server).await
+            && (p.personal.auto_ipv4.off() || crate::stun::refresh::public(observed))
         {
             cb.addresses.insert(0, observed);
             cb.keep = Some((socket, server));

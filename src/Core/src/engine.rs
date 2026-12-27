@@ -163,6 +163,7 @@ pub struct State {
     pub profile: Profile,
     pub preferences: crate::updates::Preferences,
     pub nat: crate::stun::behavior::State,
+    pub ipv4: crate::stun::refresh::State,
     pub offline: crate::offline::Cache,
     pub helper: crate::helper::Status,
     pub personal_status: crate::personal::Status,
@@ -233,6 +234,22 @@ impl State {
                 contact.failure = None;
             }
         }
+    }
+
+    pub fn recent_quic(&self, peer: &str) -> bool {
+        self.contacts.get(peer).is_some_and(|c| {
+            c.carrier == "quic"
+                && c.path == "direct"
+                && now().saturating_sub(c.at) <= 1
+                && c.quic.values().any(|interrupted| !*interrupted)
+        })
+    }
+
+    pub fn live_quic(&self, peer: &str, connection: usize) -> bool {
+        self.contacts
+            .get(peer)
+            .and_then(|c| c.quic.get(&connection))
+            == Some(&false)
     }
 
     pub fn path_interrupted(&self, peer: &str, connection: usize) -> bool {
@@ -549,6 +566,8 @@ pub struct Engine {
     pub relay_preflights: tokio::sync::Semaphore,
     pub tcp_channels: Arc<tokio::sync::Semaphore>,
     pub changed: Notify,
+    pub refresh_helper: Notify,
+    pub address_arrived: Notify,
     pub operations: tokio::sync::Mutex<()>,
     pub update_lock: tokio::sync::Mutex<()>,
     pub reopen: OnceLock<()>,
@@ -581,6 +600,8 @@ impl Engine {
             relay_preflights: tokio::sync::Semaphore::new(4),
             tcp_channels: Arc::new(tokio::sync::Semaphore::new(24)),
             changed: Notify::new(),
+            refresh_helper: Notify::new(),
+            address_arrived: Notify::new(),
             operations: tokio::sync::Mutex::new(()),
             update_lock: tokio::sync::Mutex::new(()),
             reopen: OnceLock::new(),
@@ -590,6 +611,7 @@ impl Engine {
                 profile,
                 preferences,
                 nat: Default::default(),
+                ipv4: Default::default(),
                 offline,
                 helper: Default::default(),
                 personal_status: Default::default(),

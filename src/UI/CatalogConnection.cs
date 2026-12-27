@@ -11,7 +11,7 @@ public sealed partial class Dashboard
     private IDisposable? showProgress;
     private double discoveryStart, nextCatalogRead;
     private int discoveryRound;
-    private bool quickConnect, catalogStale;
+    private bool quickConnect, catalogStale, discoveryNetworkFailure;
     private bool pendingChange;
     private readonly Dictionary<string,double> pendingCatalogs=[];
     private double lastAutomaticCatalog=double.NegativeInfinity;
@@ -44,12 +44,18 @@ public sealed partial class Dashboard
         {
             int remaining=ConnectSeconds-(int)(clock.Elapsed.TotalSeconds-discoveryStart);
             var known=state.Devices.FirstOrDefault(d=>d.Id==peer);
-            var label=known!=null&&state.LinkTo(known).Connected?"正在读取共享列表":ConnectionStage;
+            var label=known!=null&&state.LinkTo(known).Connected?"正在读取共享列表":
+                ShowDiscovery(peer) && state.Personal.Helper is {Connected:true,Coordinated:true}
+                    ?"正在通过辅助节点协调直连":ConnectionStage;
             form.Children.Add(ConnectionProgress(label,discoveryRound,remaining));
             form.Children.Add(T("切换网络后，找到可用地址可能需要一点时间。将自动重试，无需反复点击。","paragraph"));
             form.Children.Add(Button("取消连接",CloseSheet));
         }
-        else form.Children.Add(Actions("重试",()=>Discover(peer,quickConnect)));
+        else
+        {
+            if(discoveryNetworkFailure && ShowDiscovery(peer))form.Children.Add(DiscoveryDetails(peer,true));
+            form.Children.Add(Actions("重试",()=>Discover(peer,quickConnect)));
+        }
         return form;
     }
 
@@ -61,6 +67,7 @@ public sealed partial class Dashboard
         discovery?.Dispose();
         discovery=null;
         discoveringPeer=null;
+        discoveryNetworkFailure=false;
         StopCatalogRead();
         pendingChange=false;
         catalogStale=false;
@@ -138,6 +145,7 @@ public sealed partial class Dashboard
             if(client.RequiresLogin){ReturnToLogin(Labels.Event("auth_required"));return;}
             if(items==null)
             {
+                discoveryNetworkFailure=response.Error is "connection_timeout" or "direct_unreachable" or "peer_unreachable" or "path_timeout";
                 string reason=response.Error=="connection_timeout"?state.Personal.Transport switch {
                     "quic"=>"QUIC 直连超时。请检查对端 UDP 地址，或在设置中改为自动选择。",
                     "tcp"=>"TCP 直连超时。请确认对端已允许 TCP 直连且地址可达。",

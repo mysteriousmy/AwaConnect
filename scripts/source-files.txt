@@ -164,6 +164,11 @@ docs/wiki/images/docker-login.png
 docs/wiki/images/home-hero.png
 docs/wiki/images/incoming.png
 docs/wiki/images/invitation.png
+docs/wiki/images/ipv4-helper.png
+docs/wiki/images/ipv4-options.png
+docs/wiki/images/ipv4-path.png
+docs/wiki/images/ipv4-relay.png
+docs/wiki/images/ipv4-reverse.png
 docs/wiki/images/luci-code-zh.png
 docs/wiki/images/luci-code.png
 docs/wiki/images/luci-firewall-zh.png
@@ -456,6 +461,7 @@ src/Core/src/store/profiles.rs
 src/Core/src/streaming.rs
 src/Core/src/stun.rs
 src/Core/src/stun/behavior.rs
+src/Core/src/stun/refresh.rs
 src/Core/src/tcp.rs
 src/Core/src/tcp/mux.rs
 src/Core/src/updates.rs
@@ -524,6 +530,7 @@ src/UI/ConnectApplication.cs
 src/UI/Contract.cs
 src/UI/ControlClient.cs
 src/UI/Dashboard.cs
+src/UI/Discovery.cs
 src/UI/HostControl.cs
 src/UI/HostIntegration.cs
 src/UI/Inspection.cs
@@ -589,6 +596,7 @@ tests/AwaConnect.Lab/DesktopPeer.cs
 tests/AwaConnect.Lab/DualStack.cs
 tests/AwaConnect.Lab/Gateway.cs
 tests/AwaConnect.Lab/Gigabit.cs
+tests/AwaConnect.Lab/Ipv4Discovery.cs
 tests/AwaConnect.Lab/Lab.cs
 tests/AwaConnect.Lab/Lifecycle.cs
 tests/AwaConnect.Lab/LocalServers.cs

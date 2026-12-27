@@ -121,7 +121,8 @@ impl State {
             .map(|(id, (at, s))| (id, s.view(*at)))
             .collect();
         json!({"enabled":pref.nat_check,"state":reason,"sample":sample.map(|(at,s)|s.view(at)),"peers":peers,
-        "observed":st.observed[0].is_some(),"mapped":st.mapped[0].is_some()})
+            "observed":st.observed[0].is_some(),"mapped":st.mapped[0].is_some(),
+            "ipv4":super::refresh::view(st,mode)})
     }
     pub fn local(&self, st: &Runtime, mode: Mode) -> u8 {
         self.sample

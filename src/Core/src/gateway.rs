@@ -62,7 +62,7 @@ impl Driver {
         }
     }
 }
-fn routable(ip: Ipv4Addr) -> bool {
+pub(crate) fn routable(ip: Ipv4Addr) -> bool {
     !ip.is_private()
         && !ip.is_loopback()
         && !ip.is_unspecified()

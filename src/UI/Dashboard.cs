@@ -15,7 +15,7 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
     private enum View { Overview, Devices, Mappings, Connections, Diagnostics, Settings }
     private enum Sheet { None, Join, VerifyInstance, VerifyPeer, Device, Create, Publish, Attach, Import,
         Access, Service, Permit, Confirm, Export, WebCode, Report, Identity, Edit, Login, Connection, Relocate, Inspection, Versions, DatagramStats, Presets, NewNetwork, Catalog, Connect, Adapter, AccountLogin, Review, QuickShare, Offline,
-        PairStart, PairInput, PairView, PairResult, AddressUpdate, Router, Transport, Assistant, AssistantReview, Transfer,
+        PairStart, PairInput, PairView, PairResult, AddressUpdate, Router, Transport, Assistant, AssistantReview, HelperSetup, Transfer,
         PairSending, CodeImage, Scan, SwitchNetwork, ResetDevice, Connecting, SystemService, LoginItem, Firewall, RemoveRules, ReleaseNotes, PathDetails }
     private readonly CancellationTokenSource lifetime = new();
     private readonly NetworkArt art = new();

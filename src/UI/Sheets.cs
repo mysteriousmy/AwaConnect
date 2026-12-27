@@ -64,7 +64,19 @@ public sealed partial class Dashboard
             enableTcp=prefs.Tcp;enablePunch=prefs.Punch;enableLan=prefs.Lan;carrier=prefs.Carrier;
             outbound=prefs.Transport??"auto";
         }
-        if(next==Sheet.Assistant){detectNat=state.Nat?.Enabled==true;stunAddress=state.Personal.Stun??"";helperRelay=state.Personal.Helper?.Relay==true;}
+        if(next==Sheet.Assistant)
+        {
+            detectNat=state.Nat?.Enabled==true;
+            stunAddress=state.Personal.Stun??"";
+            probeChoice=stunAddress.Length>0?"custom":state.Nat?.Ipv4?.Provider=="cloudflare"?"cloudflare":"off";
+            autoCustom=state.Nat?.Ipv4 is {Provider:"custom"} || (state.Nat?.Ipv4!=null && stunAddress.Length==0);
+            helperRelay=state.Personal.Helper?.Relay==true;
+        }
+        if(next==Sheet.HelperSetup)
+        {
+            var peers=state.Devices.Where(d=>d.Trusted && !state.PairExpired(d)).Take(2).ToArray();
+            if(peers.Length==1)permitted.Add(peers[0].Id);
+        }
         if(next==Sheet.PairStart)offlineDays=7;
         if(next==Sheet.Attach)target="127.0.0.1:0";
         if(next==Sheet.Publish)target="127.0.0.1:";
@@ -183,6 +195,7 @@ public sealed partial class Dashboard
             Sheet.Transport=>("连接方式",TransportForm()),
             Sheet.Assistant=>("独立寻址",AssistantForm()),
             Sheet.AssistantReview=>("核对辅助节点",AssistantReviewForm()),
+            Sheet.HelperSetup=>("部署辅助节点",HelperSetupForm()),
             Sheet.Join=>("加入实例",InviteForm()),
             Sheet.VerifyInstance=>("核对中心身份",VerifyCenter()),
             Sheet.Device=>("设备详情",DeviceDetails()),
@@ -472,9 +485,9 @@ public sealed partial class Dashboard
         return options;
     }
 
-    private Node AllowList(bool single=false)
+    private Node AllowList(bool single=false,bool helper=false)
     {
-        var list=Box("stack allow",T(single?"配对设备 · 单选":"允许访问的设备","small strong"));
+        var list=Box("stack allow",T(helper?"加入寻址名单的设备":single?"配对设备 · 单选":"允许访问的设备","small strong"));
         foreach(var d in state.Devices.Where(d=>d.Trusted))
         {
             var device=d;
@@ -484,7 +497,7 @@ public sealed partial class Dashboard
             }
             list.Children.Add(Box("row permit-row",Glyph(PhoneLabel(device.Name)?Smartphone:Laptop,17,"muted"),T(device.Name,"grow ellipsis"),
                 T(Labels.Short(device.Id),"mono micro muted"),
-                new Arc.Switch{Id="permit-"+device.Id,Rest=new(){{"aria-label",$"允许 {device.Name} {Labels.Short(device.Id)} 访问"}},
+                new Arc.Switch{Id="permit-"+device.Id,Rest=new(){{"aria-label",$"允许 {device.Name} {Labels.Short(device.Id)} {(helper?"寻址":"访问")}"}},
                     Checked=permitted.Contains(device.Id),CheckedChanged=v=>{
                     if(v){if(single)permitted.Clear();permitted.Add(device.Id);}else permitted.Remove(device.Id);
                     if(permitted.Count<2)interconnect=memberDirect=false;

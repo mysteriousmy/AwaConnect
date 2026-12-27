@@ -76,6 +76,8 @@ pub struct Settings {
     pub punch: bool,
     pub lan: bool,
     pub stun: Option<SocketAddr>,
+    #[serde(skip_serializing_if = "crate::stun::refresh::Provider::off")]
+    pub auto_ipv4: crate::stun::refresh::Provider,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub nat_check: bool,
     pub helper: Option<crate::helper::Config>,
@@ -95,6 +97,7 @@ impl Settings {
     }
     pub fn validate(&self, p: &Profile) -> Result<()> {
         ensure!(self.transport != Outbound::Tcp || self.tcp, "path_conflict");
+        self.auto_ipv4.validate(self.stun)?;
         ensure!(
             self.withdrawn
                 .iter()
@@ -333,6 +336,9 @@ struct Saved {
     confirmed: BTreeMap<String, (SocketAddr, u64)>,
     #[serde(default)]
     signed: BTreeMap<String, Hints>,
+    // Omit when empty to preserve signatures of legacy caches.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    verified_v4: BTreeMap<String, (SocketAddr, u64)>,
 }
 // Endorse the pinned control channel's signing key and the cached state
 // with this device's key. A substituted key in a copied record must not
@@ -385,6 +391,7 @@ pub struct Cache {
     hints: BTreeMap<String, Hints>,
     confirmed: BTreeMap<String, (SocketAddr, u64)>,
     signed: BTreeMap<String, Hints>,
+    verified_v4: BTreeMap<String, (SocketAddr, u64)>,
     pub due: u64,
     cursor: usize,
     persist_sequence: u64,
@@ -403,6 +410,7 @@ impl Cache {
             hints: BTreeMap::new(),
             confirmed: BTreeMap::new(),
             signed: BTreeMap::new(),
+            verified_v4: BTreeMap::new(),
             due: 0,
             cursor: 0,
             persist_sequence: 0,
@@ -433,6 +441,7 @@ impl Cache {
         c.hints = saved.hints;
         c.confirmed = saved.confirmed;
         c.signed = saved.signed;
+        c.verified_v4 = saved.verified_v4;
         c
     }
     fn clock_ok(&self) -> bool {
@@ -446,6 +455,7 @@ impl Cache {
         self.hints.clear();
         self.confirmed.clear();
         self.signed.clear();
+        self.verified_v4.clear();
         self.denied = true;
         self.dirty = true;
     }
@@ -454,6 +464,7 @@ impl Cache {
         self.hints.remove(peer);
         self.confirmed.remove(peer);
         self.signed.remove(peer);
+        self.verified_v4.remove(peer);
         self.dirty = true;
     }
     fn save(&mut self, p: &Profile) -> Snapshot {
@@ -471,6 +482,7 @@ impl Cache {
                 hints: self.hints.clone(),
                 confirmed: self.confirmed.clone(),
                 signed: self.signed.clone(),
+                verified_v4: self.verified_v4.clone(),
                 grants: self.grants.iter().map(|g| g.record.clone()).collect(),
             },
         }
@@ -512,7 +524,10 @@ impl State {
             "transport":pref.transport,"carrier":pref.carrier,"days":pref.days,"permits":active,"pair":pref.pair.is_some() && !self.profile.trusted.is_empty(),"pairUntil":pref.pair.as_ref().filter(|b|b.peers.len()==1).and_then(|b|b.peers.values().next()).map(|g|g.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
             "extended":!self.proof_key.is_empty(),"tcpPorts":self.tcp_ports,"observedTcp":crate::tcp::observed(self).is_some(),
             "stun":pref.stun,"helper":pref.helper.as_ref().map(|c|json!({"address":c.card.address,"fingerprint":c.card.fingerprint(),
-                "connected":self.helper.connected,"relay":c.relay,"active":self.helper.relay,"observed":self.helper.peers.keys().collect::<Vec<_>>() })),"gateway":pref.gateway,"mapping":self.gateway,"mappedUdp":self.mapped[0].is_some(),"mappedTcp":self.mapped[1].is_some()})
+                "connected":self.helper.connected,"coordinated":self.helper.coordinated,
+                "observedIpv4":self.helper.endpoint().is_some_and(crate::stun::refresh::public),
+                "relay":c.relay,"active":self.helper.relay,
+                "observed":self.helper.peers.keys().filter(|p|self.helper.hint(p).is_some() && self.offline_peer(p)).collect::<Vec<_>>() })),"gateway":pref.gateway,"mapping":self.gateway,"mappedUdp":self.mapped[0].is_some(),"mappedTcp":self.mapped[1].is_some()})
     }
     pub fn prune_offline(&mut self) {
         let before = self.offline.grants.len();
@@ -520,6 +535,9 @@ impl State {
         self.offline.dirty |= before != self.offline.grants.len();
         self.offline
             .confirmed
+            .retain(|p, (_, until)| self.profile.trusted.contains_key(p) && *until > now());
+        self.offline
+            .verified_v4
             .retain(|p, (_, until)| self.profile.trusted.contains_key(p) && *until > now());
         self.offline
             .signed
@@ -541,6 +559,9 @@ impl State {
             .retain(|key, _| self.members.contains_key(key));
         self.offline
             .confirmed
+            .retain(|key, _| self.members.contains_key(key));
+        self.offline
+            .verified_v4
             .retain(|key, _| self.members.contains_key(key));
         self.offline
             .signed
@@ -626,7 +647,37 @@ impl State {
     }
     // Only a QUIC connection whose mTLS identity was already verified may
     // populate this address. Track path migration separately from file hints.
+    pub fn verified_v4(&self, peer: &str) -> Option<SocketAddr> {
+        let time = now();
+        [&self.offline.verified_v4, &self.offline.confirmed]
+            .into_iter()
+            .filter_map(|entries| entries.get(peer))
+            .find(|(a, t)| *t > time && crate::stun::refresh::public(*a))
+            .map(|(a, _)| *a)
+    }
+    pub fn remember_v4(&mut self, peer: &str, addr: SocketAddr) {
+        if !crate::stun::refresh::public(addr)
+            || !self.offline_peer(peer)
+            || self.profile.personal.paired(peer).is_none()
+        {
+            return;
+        }
+        self.ipv4.proved(peer, addr);
+        if self
+            .offline
+            .verified_v4
+            .get(peer)
+            .is_some_and(|(a, t)| *a == addr && *t > now() + 23 * 3600)
+        {
+            return;
+        }
+        self.offline
+            .verified_v4
+            .insert(peer.to_string(), (addr, now() + 86400));
+        self.offline.dirty = true;
+    }
     pub fn remember_quic(&mut self, peer: &str, addr: SocketAddr) {
+        self.remember_v4(peer, addr);
         if !self.offline_peer(peer)
             || !crate::direct::allowed(addr, false)
             || self
@@ -648,6 +699,9 @@ impl State {
             && let Some(found) = self.nearby.get(peer)
         {
             h.merge(found);
+            // Reserve space for the most recent successful route, a new
+            // rendezvous hint and the verified alternate address family.
+            h.udp.truncate(5);
         }
         if let Some((addr, until)) = self.offline.confirmed.get(peer)
             && *until > now()
@@ -656,8 +710,14 @@ impl State {
         {
             h.udp.push(*addr);
         }
-        if let Some(hint) = self.helper.peers.get(peer) {
+        if let Some(hint) = self.helper.hint(peer) {
             h.merge(hint);
+        }
+        if let Some(addr) = self.verified_v4(peer)
+            && !h.udp.contains(&addr)
+            && h.udp.len() < 8
+        {
+            h.udp.push(addr);
         }
         if let Some(s) = self.offline.signed.get(peer) {
             h.merge(s);
@@ -788,17 +848,48 @@ pub async fn run(node: Arc<Engine>) {
     let mut network = crate::connectivity::generation();
     let mut since = 0;
     let mut keep = 0;
+    #[cfg(target_os = "linux")]
+    let mut routes = std::pin::pin!(crate::connectivity::watch_routes());
+    #[cfg(target_os = "linux")]
+    let mut watching = false;
     loop {
-        let stopping = tokio::select! {_=node.shutdown.cancelled()=>true,_=tick.tick()=>false};
+        let wait = async {
+            tokio::select! {_=node.shutdown.cancelled()=>true,_=tick.tick()=>false}
+        };
+        #[cfg(not(target_os = "linux"))]
+        let stopping = wait.await;
+        #[cfg(target_os = "linux")]
+        let stopping = {
+            let enabled = {
+                let st = node.state();
+                let pref = &st.profile.personal;
+                node.opts.mode != Mode::Relay
+                    && pref.pair.is_some()
+                    && (pref.helper.is_some() || !pref.auto_ipv4.off())
+            };
+            if watching && !enabled {
+                routes.set(crate::connectivity::watch_routes());
+            }
+            watching = enabled;
+            tokio::select! {
+                stop=wait=>stop,
+                _=&mut routes,if enabled=>{
+                    routes.set(crate::connectivity::watch_routes());
+                    false
+                }
+            }
+        };
         if !stopping {
             crate::catalog::Publisher::update(&node);
             crate::stun::behavior::schedule(&node, false);
+            crate::stun::refresh::schedule(&node, false);
         }
         if !stopping && node.opts.mode != Mode::Relay {
             let time = now();
             let current = crate::connectivity::generation();
             if network != current {
                 network = current;
+                node.refresh_helper.notify_one();
                 // Reuse the ordinary bounded, authorized punch schedule
                 // instead of waiting up to 18 seconds on a new network.
                 next_punch = 0;
@@ -818,7 +909,7 @@ pub async fn run(node: Arc<Engine>) {
                         .offer
                         .as_ref()
                         .filter(|o| o.expires > time)
-                        .and(st.profile.personal.stun)
+                        .and_then(|_| crate::stun::refresh::keep_server(&st, node.opts.mode))
                 };
                 if let Some(peer) = stun {
                     crate::stun::keep_offer(&node, peer);

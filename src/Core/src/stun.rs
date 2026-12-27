@@ -19,6 +19,7 @@ use std::{
 };
 use tokio::{net::UdpSocket, sync::oneshot, time::timeout};
 pub mod behavior;
+pub mod refresh;
 const COOKIE: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
 
 fn request() -> [u8; 20] {
@@ -100,6 +101,9 @@ struct Pending {
 }
 #[derive(Default, Debug)]
 pub struct Probe {
+    // An export and a background refresh may share one QUIC socket. Never
+    // replace another transaction or let its drop guard clear our response.
+    serial: tokio::sync::Mutex<()>,
     active: AtomicBool,
     pending: Mutex<Option<Pending>>,
 }
@@ -127,6 +131,7 @@ impl Probe {
                 *self.0.pending.lock().unwrap() = None;
             }
         }
+        let _serial = self.serial.lock().await;
         let (answer, mut result) = oneshot::channel();
         let req = request();
         *self.pending.lock().unwrap() = Some(Pending { peer, req, answer });

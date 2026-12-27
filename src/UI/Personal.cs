@@ -39,7 +39,8 @@ public sealed partial class Dashboard
     private GatewayInfo? router;
     private bool mapTcp,helperRelay;
     private string stunAddress="";
-    private bool detectNat;
+    private string probeChoice="off";
+    private bool detectNat,autoCustom;
     private int offlineDays;
     private bool enableLan,enableTcp,enablePunch;
 
@@ -48,6 +49,7 @@ public sealed partial class Dashboard
         accountName=secret="";
         ResetPairFields();
         offlineDays=0;router=null;mapTcp=helperRelay=detectNat=false;stunAddress="";
+        probeChoice="off";autoCustom=false;
         outbound=carrier="auto";
         enableLan=enableTcp=enablePunch=false;
     }
@@ -534,9 +536,16 @@ public sealed partial class Dashboard
         return form;
     }
 
-    private string AssistantSummary()=>state.Personal.Helper is { } h
-        ? (h.Connected?"辅助节点已连接":"正在连接辅助节点")+(h.Relay?" · 允许中继":" · 仅寻址")
-        :state.Personal.Stun!=null?"已设置 STUN · 仅用于地址交换":"未开启 · 无中心连接可选";
+    private string HelperSummary()=>state.Personal.Helper switch {
+        null=>"两端都换网或没有旧地址时，协助双方同时打洞。",
+        {Connected:false}=>state.Personal.Pair?"正在连接辅助节点":"配对后自动连接",
+        {Relay:true}=>"辅助节点已连接 · 允许中继",
+        {Coordinated:true}=>"已连接 · 按需协调打洞",
+        _=>"已连接 · 定期交换地址"
+    };
+    private string AssistantSummary()=>state.Personal.Helper!=null?HelperSummary():
+        state.Nat?.Ipv4 is {Provider:not "off"} v?"自动探测 IPv4 · "+ProbeStatus(v):
+        state.Personal.Stun!=null?"已设置自建 STUN · 手动交换地址":"未开启 · 独立配对可选";
     private Node RelaySwitch()=>SwitchOption("helper-relay","允许独立中继","仅双方和节点都同意时可用。节点能看到连接时间和流量大小。",helperRelay,v=>helperRelay=v);
     private void CheckHelperCard()
     {
@@ -553,30 +562,23 @@ public sealed partial class Dashboard
     private Node AssistantForm()
     {
         var current=state.Personal.Helper;
-        void SaveStun(){
-            string address=stunAddress.Trim();
-            if(address.Length>0&&(!IPEndPoint.TryParse(address,out var addr)||addr.Port<1024)){
-                Error("请输入探测服务器的 IP 和端口，例如 203.0.113.5:3478");return;
-            }
-            if(detectNat && address.Length!=0 && IPEndPoint.Parse(address).AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork){
-                Error("NAT 检测需要 IPv4 探测地址。也可关闭检测，仅使用 IPv6 寻址。");return;
-            }
-            Apply(new("paths"){Stun=address.Length==0?"off":address,IfMatch=editingTag,
-                NatCheck=state.Nat==null?null:address.Length!=0&&detectNat},
-                address.Length==0?"已停用外部探测":detectNat?"已开启 NAT 检测，可在设备详情查看结果":"已设置 STUN 探测地址");
-        }
-        var form=Box("stack form network-form",Note("辅助节点和 STUN 能看到公网地址，不能给设备授权。独立配对需另外扫码或交换文件。"),
+        var form=Box("stack form network-form",
             state.Personal.Pair?null:state.Center!=null||state.NetworkSeparated&&!state.Independent?
                 CanManageProfiles?LinkButton("assistant-switch","切换到独立配对",SwitchNetwork):
                 T("请在本机客户端的设置中切换到独立配对。","small muted"):
                 LinkButton("assistant-pair","打开独立配对",StartPairing),
-            T("自建辅助节点","strong"),T(AssistantSummary(),"small muted"));
+            DiscoveryOptions(),
+            T("自建辅助节点","strong"),T(HelperSummary(),"small muted"));
         if(current==null){
+            if(state.Personal.Pair && state.Nat?.Ipv4!=null)
+                form.Children.Add(LinkButton("helper-setup","生成辅助节点部署命令",()=>Open(Sheet.HelperSetup),Server));
             form.Children.Add(ScanTools(ScanKind.Helper));
             form.Children.Add(Field("辅助节点名片",input,"awahelp1.…",v=>input=v,true,true,CheckHelperCard,true));
             form.Children.Add(Button("检查名片",CheckHelperCard,ShieldCheck,disabled:busy));
         }else{
             form.Children.Add(Info("节点地址",current.Address));
+            if(current.Connected && current.Coordinated)
+                form.Children.Add(Info("公网 IPv4",current.ObservedIpv4?"节点已探测":"等待 UDP 响应"));
             if(state.AutoPair)form.Children.Add(LinkButton("helper-qr","显示名片二维码",()=>_=Execute(new("helperCard"),
                 r=>ShowQr("辅助节点名片",r.Read("card"),"仅包含节点地址和公开证书。请在另一台设备上核对指纹。")),PairIcon));
             form.Children.Add(Info("节点指纹",Labels.Short(current.Fingerprint),()=>_=CopyAsync(current.Fingerprint)));
@@ -585,11 +587,8 @@ public sealed partial class Dashboard
             form.Children.Add(Button("保存中继设置",()=>Apply(new("paths"){HelperRelay=helperRelay,IfMatch=editingTag},"已保存独立中继设置"),Link2,disabled:busy));
             form.Children.Add(Button("移除辅助节点",()=>Confirm("移除辅助节点","依赖此节点的中继连接会断开。已有直连不受影响。",new("paths"){Helper="off",IfMatch=editingTag},"移除"),Unlink,danger:true));
         }
-        form.Children.Add(Field("独立配对的 STUN 服务",stunAddress,"IP:端口，留空停用",v=>stunAddress=v,submit:SaveStun));
-        form.Children.Add(T("生成二维码或文件时探测公网地址。邀请有效期内会尝试维持端口映射。","small muted"));
-        if(state.Nat!=null)form.Children.Add(SwitchOption("nat-check","定期检测 IPv4 NAT",
-            "每 30 分钟访问上方 STUN 及其备用地址。读取共享列表时，仅与已授权设备交换检测类别。",detectNat,v=>detectNat=v));
-        form.Children.Add(Button("保存探测地址",SaveStun,Server,disabled:busy));
+        if(current==null)
+            form.Children.Add(T("仅使用可信节点。节点看到设备标识和公网地址，默认不转发应用数据。","small muted"));
         return form;
     }
     private Node AssistantReviewForm()=>Box("stack form",Info("辅助节点",name),

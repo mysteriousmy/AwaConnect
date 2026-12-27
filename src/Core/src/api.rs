@@ -19,8 +19,8 @@ use tokio_util::sync::CancellationToken;
 pub enum Action {
     /// Local device, roster, mappings, sessions and counters.
     Status {},
-    /// Read network behavior, without exposing endpoint addresses. --refresh
-    /// only queries an explicitly enabled RFC 5780 server.
+    /// Inspect network behavior without printing endpoints. --refresh only
+    /// probes services explicitly enabled in paths.
     Nat {
         #[arg(long)]
         #[serde(default)]
@@ -362,6 +362,11 @@ pub enum Action {
         /// Optional STUN server IP:port for signed file exchanges. Set "off" to clear.
         #[arg(long)]
         stun: Option<String>,
+        /// Automatic IPv4 discovery for independent pairs. Cloudflare is
+        /// opt-in. For a self-hosted service use custom with --stun IP:port.
+        #[arg(long, value_enum)]
+        #[serde(rename = "autoIpv4", skip_serializing_if = "Option::is_none")]
+        auto_ipv4: Option<crate::stun::refresh::Provider>,
         /// Enable optional UDP NAT discovery with your STUN service and
         /// share the result category (no addresses) on authenticated catalogs.
         #[arg(long)]
@@ -681,6 +686,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Status {} => return Ok(node.status()),
         Action::Nat { refresh } => {
             crate::stun::behavior::schedule(node, refresh);
+            crate::stun::refresh::schedule(node, refresh);
             let st = node.state();
             return Ok(st.nat.view(&st, node.opts.mode));
         }
@@ -980,6 +986,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             lan,
             gateway,
             stun,
+            auto_ipv4,
             nat_check,
             helper,
             helper_relay,
@@ -1017,6 +1024,12 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 p.personal.helper.as_mut().context("invalid_helper")?.relay = enabled;
             }
             if let Some(server) = stun {
+                // Removing a custom server must never switch on an external one.
+                if server == "off"
+                    || p.personal.auto_ipv4 == crate::stun::refresh::Provider::Cloudflare
+                {
+                    p.personal.auto_ipv4 = Default::default();
+                }
                 p.personal.stun = if server == "off" {
                     None
                 } else {
@@ -1024,6 +1037,17 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     ensure!(crate::direct::allowed(addr, false), "invalid_request");
                     Some(addr)
                 }
+            }
+            if let Some(provider) = auto_ipv4 {
+                ensure!(
+                    provider.off() || node.opts.mode != Mode::Relay,
+                    "path_conflict"
+                );
+                if provider == crate::stun::refresh::Provider::Cloudflare {
+                    ensure!(p.personal.stun.is_none(), "invalid_request");
+                }
+                provider.validate(p.personal.stun)?;
+                p.personal.auto_ipv4 = provider;
             }
             if let Some(enabled) = nat_check {
                 p.personal.nat_check = enabled;
@@ -1692,8 +1716,15 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 );
             }
         }
+        if st.profile.personal.auto_ipv4 != updated.personal.auto_ipv4
+            || st.profile.personal.stun != updated.personal.stun
+            || st.profile.personal.transport != updated.personal.transport
+        {
+            st.ipv4.reset();
+        }
         if st.profile.personal.helper != updated.personal.helper {
             st.helper = Default::default();
+            node.refresh_helper.notify_one();
             for s in st.sessions.values() {
                 s.stop_helper();
             }
@@ -1753,6 +1784,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             if let Some(control) = st.coord.remove(&peer) {
                 control.close();
             }
+            st.ipv4.forget(&peer);
             st.helper.peers.remove(&peer);
             st.helper.relay.remove(&peer);
             if let Some(d) = node.direct.get() {

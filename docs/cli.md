@@ -146,6 +146,37 @@ awaconnect diagnose
 
 更新命令从 GitHub 最新正式版获取文件。`download` 检查文件长度和 GitHub 提供的 SHA-256，拒绝覆盖文件，不执行安装。另用[独立签名验证](release.md)确认发布者。
 
+## 独立配对的 IPv4 寻址
+
+两端分别执行所需的选项。默认不开启外部探测。已有自建服务时，切换到 Cloudflare 前需要明确移除它。
+
+```bash
+# 二选一。自动探测会向所选服务透露公网 IP 和 UDP 端口
+awaconnect paths --stun off --auto-ipv4 cloudflare
+awaconnect paths --stun 203.0.113.5:3478 --auto-ipv4 custom
+
+# 网络仍能直连时，先查看设备名，再打开对端共享列表。将 Desk 换成实际名称
+awaconnect ls
+awaconnect ls Desk
+awaconnect nat --refresh
+awaconnect nat
+
+# 停止自动探测并保留手动配置，或彻底清除 STUN
+awaconnect paths --auto-ipv4 off
+awaconnect paths --stun off
+```
+
+`nat` 的 `data.ipv4.state` 为 `ready` 表示本机已获得候选地址。对端的 `verified` 表示曾经直连成功，`helper` 表示刚收到节点提供的地址。诊断只返回类别。路由器行为检测 `--nat-check true` 另需支持 RFC 5780 的自建 IPv4 服务，普通 STUN 即可用于地址探测。
+
+双方没有可用旧地址时，在一台有公网 IPv4 的 Linux 服务器上运行下面的命令，将示例 IP 替换为实际地址。`home` 和 `phone` 是两端从 `awaconnect status` 获得的完整 `data.id`。首次运行使用独立的空目录。TCP 和 UDP 的 7460 都需要可达。
+
+```bash
+./awaconnect --data ./awa-helper helper --listen 0.0.0.0:7460 \
+  --endpoint 203.0.113.5:7460 --allow "$home,$phone" --qr
+```
+
+两端核对同一张名片及指纹，或将末尾的 `--qr` 改为 `--png helper.png` 输出到新文件。命令行可使用 `awaconnect scan helper.png --json` 预览。核对后，使用 `awaconnect paths --helper "$card"` 设置节点，`card` 是节点输出的完整 `awahelp1.` 名片。运行 `awaconnect paths --helper off` 即可移除。默认命令只协调打洞，不开启中继。更严格的网络可能仍需要[显式允许中继](personal.md#可选的独立辅助节点)。
+
 ## 开机启动和永久入站规则
 
 用 `awaconnect system` 同时查看三项状态。每个命令使用同一系统账号和数据目录。参阅[桌面与 CLI 图文教程](wiki/System-service-zh-CN.md)。

@@ -12,7 +12,7 @@ internal static partial class Lab
 
     private static bool PunchTcp(string mode) => mode is "stacked-tcp" or "stacked-random-tcp" or "stacked-no-udp";
 
-    private static bool NativeV6(string mode) => mode is "stacked-v6" or "stacked-v6-filtered";
+    private static bool NativeV6(string mode) => mode is "stacked-v6" or "stacked-v6-filtered" or "stacked-rewrite-v6" or "stacked-dependent-v6";
 
     // The broker has only an IPv4 address. Route a native /64 to the end
     // hosts through the two actual gateways, without a second host NIC.
@@ -54,9 +54,9 @@ internal static partial class Lab
         Forward(gateway);
         string policy = "iifname \"inner\" oifname \"outer\" accept";
         string rules = "oifname \"outer\" masquerade";
-        if (mode is "rewrite" or "collision" or "restart")
+        if (mode is "rewrite" or "collision" or "restart" or "rewrite-v6")
             rules = $"oifname \"outer\" ip protocol udp snat to {wan}.2:{42000 + n}\n" + rules;
-        if (mode == "dependent")
+        if (mode is "dependent" or "dependent-v6")
             rules = $"oifname \"outer\" udp dport {port} snat to {wan}.2:{43000 + n}\n" +
                 $"oifname \"outer\" ip protocol udp snat to {wan}.2:{44000 + n}\n" + rules;
         if (mode is "random" or "random-tcp" or "tcp" or "v6" or "v6-filtered")
@@ -103,10 +103,17 @@ internal static partial class Lab
         if (mode == "public-dependent") mode = n == 1 ? "public" : "dependent";
         if (mode == "one-dependent") mode = n == 1 ? "dual" : "dependent";
         string wan = n == 1 ? "192.0.2" : "198.51.100";
-        if (mode == "public" || mode == "single" && n == 1)
+        if (mode is "public" or "public-v6" || mode == "single" && n == 1)
         {
             Wire(0, "wan" + n, host, "lan", wan + ".1", wan + ".2");
             Ip(host, "route", "add", "default", "via", wan + ".1");
+            if (mode == "public-v6")
+            {
+                string prefix = $"2001:db8:{n}:1::";
+                Ip(0, "-6", "addr", "add", prefix + "1/64", "dev", "wan" + n, "nodad");
+                Ip(host, "-6", "addr", "add", prefix + "2/64", "dev", "lan", "nodad");
+                Ip(host, "-6", "route", "add", "default", "via", prefix + "1");
+            }
         }
         else
         {

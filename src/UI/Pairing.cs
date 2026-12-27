@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using AwAUI;
 using AwAUI.Graphics;
 using AwAUI.Imaging;
@@ -23,6 +24,7 @@ public sealed partial class Dashboard
         """);
     private string pairType="", pairId="", pairAddress="";
     private long pairExpires;
+    private bool? includesPublicIpv4;
     private BitMatrix? pairCode;
     private Bitmap? pairPreview;
     private bool pairFile, pairZoom, pairReading, showFixed;
@@ -44,6 +46,7 @@ public sealed partial class Dashboard
         pairRead=null;
         pairType=pairId=pairAddress="";
         pairExpires=0;
+        includesPublicIpv4=null;
         pairCode=null;
         // A retained display list can still be using the last preview bitmap.
         pairPreview=null;
@@ -78,6 +81,9 @@ public sealed partial class Dashboard
     private Node AddressForm()=>Box("stack form",
         Note("只更新对端地址，保留原有的身份、权限和期限。请私下传递二维码或文件。"),
         Option("read-address",PairIcon,"导入新地址","识别二维码或导入签名文件。",()=>Open(Sheet.PairInput,selected)),
+        ShowDiscovery(selected) && state.Nat?.Ipv4?.State!="ready" && !state.Personal.MappedUdp && state.Personal.Helper?.ObservedIpv4!=true
+            ?Box("stack tight",T("需要异地 IPv4 地址时，先开启公网探测或填写固定入口。","small muted"),
+                LinkButton("address-discovery","独立寻址设置",()=>Open(Sheet.Assistant))):null,
         FixedEntry(),Actions("生成地址二维码",()=>ExportPair(selected)));
     private void ExportPair(string? peer,bool automatic=true)=>_=Execute(new("pairExport")
         {Peer=peer,Days=peer==null?offlineDays:null,Fixed=FixedEntries(),AutoReply=automatic&&peer==null&&state.AutoPair?true:null},ShowDocument);
@@ -98,6 +104,8 @@ public sealed partial class Dashboard
         pairType=reply.Read("kind");
         exchangeTicket=reply.Read("ticket");
         pairExpires=reply.Data.GetProperty("expires").GetInt64();
+        if(reply.Data.TryGetProperty("hasPublicIpv4",out var publicIp) && publicIp.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            includesPublicIpv4=publicIp.GetBoolean();
         _=PrepareCodeAsync(document,inputVersion);
     }
 
@@ -292,6 +300,10 @@ public sealed partial class Dashboard
         var form=Box(PairWide?"stack grow qr-controls":"stack form pair-form",
             pairCode!=null?ChoiceRow(pairFile?"file":"qr",v=>{pairFile=v=="file";issue=null;},("qr","二维码"),("file","配对文件")):null,
             Box("row qr-meta",T(PairKind+"有效至","small muted"),T(Labels.LocalTime(pairExpires,"MM-dd HH:mm:ss"),"qr-time")));
+        if(includesPublicIpv4.HasValue && (pairType=="addresses" || state.Nat?.Ipv4 is {Provider:not "off",State:not "transport"}))
+            form.Children.Add(includesPublicIpv4.Value
+                ?T("含公网 IPv4 地址，连接时会验证能否直达。","small fg-mint")
+                :Warning("未包含公网 IPv4。仍可尝试局域网或 IPv6 直连。"));
         if(pairFile)
         {
             form.Children.Add(T(pairType=="offer"?(exchangeTicket.Length>0?"将邀请文件发给另一台设备并保持此窗口打开。收到请求后在这里确认。":"将邀请文件发给另一台设备，再导入对方的应答。"):

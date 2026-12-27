@@ -194,7 +194,9 @@ public sealed record Session(string Id, string Peer, string Route, string Path, 
 public sealed record Pressure(int PendingControl, int LiveTasks, int ReadyGlobal, int Workers, int QuicConnections);
 public sealed record Totals(long Sent, long Received, long Dropped, long Failed, long Direct, long Relay);
 public sealed record NatSample(string Mapping, string Filtering, string Reason, long Age);
-public sealed record NatStatus(bool Enabled, string State, NatSample? Sample, Dictionary<string,NatSample> Peers, bool Observed, bool Mapped);
+public sealed record Ipv4Discovery(string Provider, string State, Dictionary<string,string> Peers);
+public sealed record NatStatus(bool Enabled, string State, NatSample? Sample, Dictionary<string,NatSample> Peers, bool Observed, bool Mapped,
+    Ipv4Discovery? Ipv4=null);
 public sealed record UdpDrops(long Oversized, long Capacity, long Expired, long Closed);
 public sealed record Incident(long At, string Code, string? Route);
 
@@ -204,7 +206,8 @@ public sealed record PairExchange(string Ticket,string Phase,long Expires,string
 public sealed record PersonalAccount(string Account,bool Manager,string[] Members,Approval[] Requests,
     long Synced,bool Pending,long Expires,string? Code=null,string? Failure=null);
 public sealed record GatewayInfo(string Ip,string Token,string Local);
-public sealed record HelperState(string Address,string Fingerprint,bool Connected,bool Relay,string[] Active,string[] Observed);
+public sealed record HelperState(string Address,string Fingerprint,bool Connected,bool Relay,string[] Active,string[] Observed,
+    bool Coordinated=false,bool ObservedIpv4=false);
 public sealed record MappingConsent(string Token,bool Tcp);
 public sealed record MappingStatus(string? Method,long Expires,string? Error);
 public sealed class PersonalSettings
@@ -387,6 +390,7 @@ public sealed record Request(string? Op = null)
     public string? Helper { get; init; }
     public bool? HelperRelay { get; init; }
     public bool? NatCheck { get; init; }
+    public string? AutoIpv4 { get; init; }
     public bool? Refresh { get; init; }
     public string? Card { get; init; }
     public string? Stun { get; init; }

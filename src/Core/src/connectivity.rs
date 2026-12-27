@@ -10,18 +10,10 @@ static NETWORK_AVAILABLE: tokio::sync::Notify = tokio::sync::Notify::const_new()
 
 // Invalidate negative path evidence across handovers, even when the new
 // network happens to give us the same local IP. Never store a network ID.
-#[cfg(not(target_os = "linux"))]
 static NETWORK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn generation() -> usize {
-    #[cfg(not(target_os = "linux"))]
-    {
-        NETWORK.load(std::sync::atomic::Ordering::Relaxed)
-    }
-    #[cfg(target_os = "linux")]
-    {
-        0
-    }
+    NETWORK.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 // A default route change is only a hint. A short handover can finish before
@@ -65,8 +57,8 @@ async fn linux_change() -> std::io::Result<()> {
     use socket2::{Domain, Protocol, SockAddr, SockAddrStorage, Socket, Type};
     use tokio::io::unix::AsyncFd;
 
-    // Bind only during a long network backoff. Covers pure Rust routers
-    // too. No interface enumeration, route changes or privileged commands.
+    // Used during a long network backoff and by independent discovery on
+    // Linux/OpenWrt. No interface enumeration or privileged commands.
     let socket = Socket::new(
         Domain::from(libc::AF_NETLINK),
         Type::DGRAM,
@@ -111,6 +103,16 @@ async fn changed() {
     }
     #[cfg(not(target_os = "linux"))]
     NETWORK_AVAILABLE.notified().await;
+}
+
+// Only polled while a paired device uses automatic discovery. Collapse
+// bursts of route changes, then invalidate old observations once. A denied
+// netlink socket leaves the normal bounded refresh timer in charge.
+#[cfg(target_os = "linux")]
+pub async fn watch_routes() {
+    changed().await;
+    sleep(HANDOVER).await;
+    NETWORK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
 pub async fn retry_delay(state: &str, delay: Duration) -> bool {

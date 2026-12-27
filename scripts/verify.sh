@@ -155,6 +155,7 @@ case ${1:-unit} in
         net_test carriers --quic
         net_test no_udp
         net_test assistant_node
+        net_test ipv4_discovery
         net_test rediscovery
         for protocol in PCP NAT-PMP 'UPnP IGD'; do
             net_test gateway "$protocol"
@@ -217,6 +218,7 @@ case ${1:-unit} in
         isolated_run node tests/ui/personal.mjs
         isolated_run node tests/ui/pairing.mjs
         isolated_run node tests/ui/pairing.mjs --mixed
+        isolated_run node tests/ui/pairing.mjs --mixed --discovery
         isolated_run node tests/ui/pairing.mjs --appearance
         AWA_TEST_DEFAULT_START=1 isolated_run node tests/ui/setup.mjs
         isolated_run node tests/ui/console.mjs

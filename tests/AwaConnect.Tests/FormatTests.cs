@@ -21,6 +21,43 @@ public sealed class FormatTests
             Client.Dashboard.ReleaseLink(version, asset).AbsoluteUri);
 
     [Fact]
+    public void DiscoveryStatusAndSettingsRoundTripWithoutChangingOtherOptions()
+    {
+        const string json = """
+            {"ok":true,"data":{"nat":{"enabled":false,"state":"disabled","peers":{},
+              "ipv4":{"provider":"custom","state":"ready","peers":{"phone":"verified"}}},
+              "personal":{"helper":{"address":"192.0.2.1:7460","fingerprint":"test","connected":true,
+                "observed":["phone"],"active":[],"coordinated":true,"observedIpv4":true}}}}
+            """;
+        var status=JsonSerializer.Deserialize(json,Client.AgentJson.Default.StatusReply)!.Data!;
+        var ipv4=Assert.IsType<Client.Ipv4Discovery>(status.Nat!.Ipv4);
+        Assert.Equal("已获取公网地址",Client.Dashboard.ProbeStatus(ipv4));
+        Assert.Equal("曾验证可达",Client.Dashboard.CandidateStatus(ipv4.Peers["phone"]));
+        Assert.True(status.Personal.Helper is {Coordinated:true,ObservedIpv4:true,Relay:false});
+        var old=JsonSerializer.Deserialize("""{"nat":{"state":"disabled","peers":{}}}""",Client.AgentJson.Default.Snapshot);
+        Assert.Null(old!.Nat!.Ipv4);
+        var paths = new Client.Request("paths"){Stun="off",AutoIpv4="cloudflare",IfMatch="tag"};
+        var request=JsonSerializer.SerializeToElement(paths,Client.AgentJson.Default.Request);
+        Assert.Equal("cloudflare",request.GetProperty("autoIpv4").GetString());
+        Assert.False(request.TryGetProperty("helperRelay",out _));
+        Assert.False(JsonSerializer.SerializeToElement(new Client.Request("paths"){Lan=true},Client.AgentJson.Default.Request)
+            .TryGetProperty("autoIpv4",out _));
+    }
+
+    [Fact]
+    public void HelperSetupCopiesOnlyCanonicalPublicAddressAndDeviceIds()
+    {
+        string pc=new('a',64), phone=new('b',64);
+        string? command=Client.Dashboard.HelperCommand(" 203.0.113.1 ",pc,[phone,phone]);
+        Assert.Equal($"./awaconnect --data ./awa-helper helper --listen 0.0.0.0:7460 --endpoint 203.0.113.1:7460 --allow {pc},{phone} --qr",command);
+        foreach(string address in new[]{"","a.b","203.0.113.1:55","x\n","10.1.1.1","100.64.0.1","127.0.0.1","198.18.0.1",
+            "0.0.0.0","::1","0177.0.0.1","224.0.0.1","203.0.113.1 --relay","203.0.113.1\necho"})
+            Assert.Null(Client.Dashboard.HelperCommand(address,pc,[phone]));
+        Assert.Null(Client.Dashboard.HelperCommand("203.0.113.1",pc,[pc]));
+        Assert.Null(Client.Dashboard.HelperCommand("203.0.113.1",pc,[phone+" --relay"]));
+    }
+
+    [Fact]
     public void TypedStatusKeepsPeerLabelsAndIgnoresFutureFields()
     {
         const string json = """

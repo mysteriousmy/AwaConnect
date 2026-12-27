@@ -33,6 +33,7 @@ use tokio::{
 #[cfg(not(target_os = "android"))]
 pub mod server;
 const ALPN: &[u8] = b"awa-rendezvous/1";
+const V2: &[u8] = b"awa-rendezvous/2";
 const PREFIX: &str = "awahelp1.";
 const MAX: usize = 14000;
 
@@ -71,6 +72,13 @@ pub struct Config {
 #[derive(Default)]
 pub struct Status {
     pub connected: bool,
+    pub coordinated: bool,
+    pub observed: Option<(SocketAddr, u64)>,
+    pub network: usize,
+    requested: Option<(String, String)>,
+    last_reverse: BTreeMap<String, std::time::Instant>,
+    last_request: Option<std::time::Instant>,
+    last_hint: BTreeMap<String, (std::time::Instant, u8)>,
     pub peers: BTreeMap<String, Hints>,
     pub relay: BTreeSet<String>,
 }
@@ -80,6 +88,8 @@ struct Request {
     device: String,
     network: String,
     targets: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    homes: BTreeMap<String, String>,
     relay: bool,
     action: Action,
 }
@@ -104,9 +114,17 @@ enum Event {
         nonce: String,
         relay: BTreeSet<String>,
     },
+    Observed {
+        udp: SocketAddr,
+    },
     Hint {
         peer: String,
         udp: SocketAddr,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reverse: Option<String>,
+    },
+    Withdraw {
+        peer: String,
     },
     Call {
         source: String,
@@ -141,7 +159,7 @@ async fn authenticate(
     action: Action,
     targets: BTreeSet<String>,
 ) -> Result<Secure> {
-    let (device, network) = {
+    let (device, network, homes) = {
         let st = node.state();
         ensure!(
             st.profile.personal.helper.as_ref() == Some(config)
@@ -152,26 +170,35 @@ async fn authenticate(
         (
             st.profile.id.clone(),
             st.profile.network_id().context("not_ready")?.to_owned(),
+            targets
+                .iter()
+                .filter_map(|peer| {
+                    let home = st.profile.personal.paired(peer)?.home.as_ref()?;
+                    Some((peer.clone(), home.clone()))
+                })
+                .collect(),
         )
     };
-    let request = Request {
+    let mut request = Request {
         device,
         network,
         targets,
+        homes,
         action,
         relay: config.relay,
     };
     let mut tls = (*identity::bootstrap(&config.card.root)?).clone();
-    tls.alpn_protocols = vec![ALPN.into()];
+    tls.alpn_protocols = vec![V2.into(), ALPN.into()];
     let io = TcpStream::connect(config.card.address).await?;
     io.set_nodelay(true)?;
     let mut stream = tokio_rustls::TlsConnector::from(Arc::new(tls))
         .connect(PEER_NAME.try_into()?, io)
         .await?;
-    ensure!(
-        stream.get_ref().1.alpn_protocol() == Some(ALPN),
-        "helper_protocol"
-    );
+    match stream.get_ref().1.alpn_protocol() {
+        Some(V2) => {}
+        Some(ALPN) => request.homes.clear(),
+        _ => anyhow::bail!("helper_protocol"),
+    }
     let mut challenge = [0; 32];
     stream.read_exact(&mut challenge).await?;
     let key = STANDARD.encode(node.store.key()?.subject_public_key_info());
@@ -248,29 +275,169 @@ fn peers(node: &Engine) -> Option<(Config, BTreeSet<String>)> {
         .collect();
     (!targets.is_empty()).then_some((cfg, targets))
 }
+impl Status {
+    pub fn endpoint(&self) -> Option<SocketAddr> {
+        self.observed
+            .filter(|(_, until)| {
+                self.connected
+                    && self.network == crate::connectivity::generation()
+                    && *until > now()
+            })
+            .map(|x| x.0)
+    }
+    pub fn hint(&self, peer: &str) -> Option<&Hints> {
+        self.peers.get(peer).filter(|h| {
+            self.connected && self.network == crate::connectivity::generation() && h.expires > now()
+        })
+    }
+}
+
+// Coalesce a burst of application ports into one request. Neither a
+// catalog invalidation nor an existing QUIC session needs another wakeup.
+pub fn request(node: &Engine, peer: &str, sid: &str) {
+    let mut st = node.state();
+    if st.profile.personal.helper.is_none()
+        || !st.profile.personal.transport.quic()
+        || !st.offline_peer(peer)
+        || st
+            .helper
+            .last_request
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(950))
+    {
+        return;
+    }
+    st.helper.last_request = Some(std::time::Instant::now());
+    st.helper.requested = Some((peer.to_owned(), sid.to_owned()));
+    node.refresh_helper.notify_one();
+}
+
+fn receive_hint(node: &Arc<Engine>, cfg: &Config, peer: String, udp: SocketAddr) {
+    let mut st = node.state();
+    if !st.offline_peer(&peer)
+        || st.profile.personal.helper.as_ref() != Some(cfg)
+        || st.helper.network != crate::connectivity::generation()
+    {
+        return;
+    }
+    // A pinned helper supplies candidates, never authority to turn the
+    // device into an unbounded UDP sender. Coalesce duplicate hints from
+    // simultaneous heartbeats and cap change-triggered repetitions.
+    let time = now();
+    let new = st.helper.hint(&peer).is_none_or(|h| !h.udp.contains(&udp));
+    let at = std::time::Instant::now();
+    if let Some((start, changes)) = st.helper.last_hint.get_mut(&peer) {
+        if start.elapsed() < Duration::from_millis(500) {
+            // The helper may first return an old observation, immediately
+            // followed by the peer's newly sampled port.
+            if !new || *changes >= 2 {
+                return;
+            }
+            *changes += 1;
+        } else {
+            (*start, *changes) = (at, 1);
+        }
+    } else {
+        st.helper.last_hint.insert(peer.clone(), (at, 1));
+    }
+    let mut hint = Hints::new(vec![udp], vec![]);
+    hint.expires = time + 24;
+    st.helper.peers.insert(peer.clone(), hint);
+    node.address_arrived.notify_waiters();
+    if !st.profile.personal.transport.quic() {
+        return;
+    }
+    if let Some(d) = node.direct.get() {
+        d.punch(&[udp], [st.local, st.alternate]);
+    }
+    if !new {
+        return;
+    }
+    // The first observation can precede the other endpoint's NAT binding.
+    // Only repeat a new path, and recheck permissions before every packet.
+    let node = node.clone();
+    tokio::spawn(async move {
+        for ms in [120, 300] {
+            tokio::select! {_=node.shutdown.cancelled()=>return,_=tokio::time::sleep(Duration::from_millis(ms))=>{}}
+            let st = node.state();
+            if !st.profile.personal.transport.quic()
+                || !st.offline_peer(&peer)
+                || !st.helper.hint(&peer).is_some_and(|h| h.udp.contains(&udp))
+            {
+                return;
+            }
+            if let Some(d) = node.direct.get() {
+                d.punch(&[udp], [st.local, st.alternate]);
+            }
+        }
+    });
+}
 async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Result<()> {
+    let network = crate::connectivity::generation();
     let stream = timeout(
         Duration::from_secs(5),
         authenticate(node, &cfg, Action::Watch, targets.clone()),
     )
     .await??;
+    let coordinated = stream.get_ref().1.alpn_protocol() == Some(V2);
     let (mut input, mut output) = tokio::io::split(stream);
     let budget = Arc::new(tokio::sync::Semaphore::new(16));
     let writer = async {
+        let mut last = None::<std::time::Instant>;
+        let mut heartbeat = std::time::Instant::now();
+        let min = Duration::from_millis(if coordinated { 850 } else { 3400 });
         loop {
-            for _ in 0..5 {
-                tokio::time::sleep(Duration::from_secs(2)).await;
-                if !peers(node).is_some_and(|(c, ids)| c == cfg && ids == targets) {
-                    return Ok::<_, anyhow::Error>(());
-                }
+            tokio::select! {
+                _=node.refresh_helper.notified()=>{},
+                _=tokio::time::sleep(Duration::from_secs(1))=>{}
             }
-            output.write_u8(1).await?;
+            if network != crate::connectivity::generation()
+                || !peers(node).is_some_and(|(c, ids)| c == cfg && ids == targets)
+            {
+                return Ok::<_, anyhow::Error>(());
+            }
+            if last.is_some_and(|t| t.elapsed() < min) {
+                continue;
+            }
+            let requested = {
+                let mut st = node.state();
+                st.helper.requested.take().filter(|(peer, sid)| {
+                    targets.contains(peer)
+                        && st.sessions.get(sid).is_some_and(|s| {
+                            &s.peer == peer
+                                && s.outgoing
+                                && s.is_offline()
+                                && s.awaiting_direct()
+                                && s.usable_path(&st)
+                        })
+                })
+            };
+            if requested.is_none() && heartbeat.elapsed() < Duration::from_secs(10) {
+                continue;
+            }
+            if coordinated && let Some((peer, sid)) = requested {
+                // A session id only correlates the return handshake. Neither
+                // service names nor local ports are carried by this message.
+                let mut frame = [0u8; 49];
+                frame[0] = 2;
+                hex::decode_to_slice(peer, &mut frame[1..33])?;
+                hex::decode_to_slice(sid, &mut frame[33..])?;
+                output.write_all(&frame).await?;
+            } else {
+                output.write_u8(1).await?;
+            }
             output.flush().await?;
+            heartbeat = std::time::Instant::now();
+            last = Some(heartbeat);
         }
     };
     let reader = async {
         loop {
             let message: Event = timeout(Duration::from_secs(24), read(&mut input)).await??;
+            if network != crate::connectivity::generation()
+                || node.state().profile.personal.helper.as_ref() != Some(&cfg)
+            {
+                return Ok::<_, anyhow::Error>(());
+            }
             match message {
                 Event::Probe { nonce, relay } => {
                     ensure!(
@@ -282,27 +449,59 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                         st.event("helper_connected", None);
                     }
                     st.helper.connected = true;
+                    st.helper.coordinated = coordinated;
+                    st.helper.network = network;
                     st.helper.relay = relay;
                     st.helper.peers.retain(|_, v| v.expires > now());
                     if let Some(d) = node.direct.get() {
                         d.probe(cfg.card.address, &nonce)
                     }
                 }
-                Event::Hint { peer, udp } => {
-                    let mut st = node.state();
+                Event::Observed { udp } => {
                     ensure!(
-                        targets.contains(&peer)
-                            && direct::allowed(udp, cfg.card.address.ip().is_loopback()),
+                        coordinated && direct::allowed(udp, cfg.card.address.ip().is_loopback()),
                         "helper_protocol"
                     );
-                    if st.offline_peer(&peer) && st.profile.personal.helper.as_ref() == Some(&cfg) {
-                        let mut hint = Hints::new(vec![udp], vec![]);
-                        hint.expires = now() + 30;
-                        st.helper.peers.insert(peer, hint);
-                        if let Some(d) = node.direct.get() {
-                            d.punch(&[udp], [st.local, st.alternate]);
+                    node.state().helper.observed = Some((udp, now() + 24));
+                }
+                Event::Hint { peer, udp, reverse } => {
+                    ensure!(
+                        targets.contains(&peer)
+                            && direct::allowed(udp, cfg.card.address.ip().is_loopback())
+                            && (direct::internal(cfg.card.address.ip())
+                                || cfg.card.address.ip().is_loopback()
+                                || !direct::internal(udp.ip())),
+                        "helper_protocol"
+                    );
+                    if let Some(sid) = reverse {
+                        ensure!(coordinated && is_hex(&sid, 32), "helper_protocol");
+                        receive_hint(node, &cfg, peer.clone(), udp);
+                        let mut st = node.state();
+                        if st
+                            .helper
+                            .last_reverse
+                            .get(&peer)
+                            .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
+                            && st.helper.hint(&peer).is_some_and(|h| h.udp.contains(&udp))
+                            && st.offline_peer(&peer)
+                            && st.profile.personal.transport.quic()
+                            && st.profile.personal.paired(&peer).is_some()
+                        {
+                            st.helper
+                                .last_reverse
+                                .insert(peer.clone(), std::time::Instant::now());
+                            direct::assisted_reverse(node.clone(), peer, udp, sid, network);
                         }
+                    } else {
+                        receive_hint(node, &cfg, peer, udp);
                     }
+                }
+                Event::Withdraw { peer } => {
+                    ensure!(coordinated && targets.contains(&peer), "helper_protocol");
+                    let mut st = node.state();
+                    st.helper.peers.remove(&peer);
+                    st.helper.relay.remove(&peer);
+                    st.helper.last_hint.remove(&peer);
                 }
                 Event::Call { source, sid } => {
                     ensure!(
@@ -339,7 +538,9 @@ pub async fn run(node: Arc<Engine>) {
     let mut backoff = 1;
     loop {
         let mut delay = 1;
+        let mut retrying = false;
         if let Some((cfg, targets)) = peers(&node) {
+            retrying = true;
             let result =
                 tokio::select! {_=node.shutdown.cancelled()=>return,r=watch(&node,cfg,targets)=>r};
             let mut st = node.state();
@@ -355,6 +556,10 @@ pub async fn run(node: Arc<Engine>) {
             }
             st.helper = Status::default();
         }
-        tokio::select! {_=node.shutdown.cancelled()=>return,_=tokio::time::sleep(Duration::from_secs(delay))=>{}}
+        tokio::select! {
+            _=node.shutdown.cancelled()=>return,
+            _=node.refresh_helper.notified()=>{},
+            _=crate::connectivity::retry_delay(if retrying {"offline"} else {"unset"},Duration::from_secs(delay))=>{}
+        }
     }
 }

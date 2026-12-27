@@ -61,7 +61,9 @@ Linux desktop and CLI target glibc 2.27, including Ubuntu 18.04. We tested the x
 3. Select **共享此设备** (share this device), choose an app and enable only the intended peer. For a first test, share SSH on a machine already running an SSH server.
 4. On the other device, accept **一键连接** (connect) in the available services window. Use the displayed loopback address, for example `ssh -p 24022 alice@127.0.0.1`. Your application's own login still applies.
 
-Both sides need a reachable path. An invitation can exchange identity and address information. If both networks filter inbound traffic, use [a center with relay](docs/wiki/Self-hosting.md) or an explicitly trusted helper. [Diagnose connection states](docs/wiki/Troubleshooting.md).
+If you switch between Wi-Fi and mobile data, you can enable **设置 → 独立寻址 → 自动** on both devices. While a direct IPv6 or LAN QUIC connection still works, they can verify a backup IPv4 address. Public probing is off by default.
+
+If both devices move and all old addresses expire, [exchange address codes or use a self-hosted helper](docs/wiki/Troubleshooting.md#independent-pairs-after-a-network-change). Pairing again is unnecessary while trust is valid. Restrictive networks may still require [a center with relay](docs/wiki/Self-hosting.md) or an explicitly authorized helper relay.
 
 ## A terminal on one side, a phone on the other
 

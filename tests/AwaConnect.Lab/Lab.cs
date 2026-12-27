@@ -83,6 +83,7 @@ internal static partial class Lab
         ["virtual_links"] = VirtualLinks,
         ["withdrawal"] = _ => { Isolated(); IndependentWithdrawal(); },
         ["assistant_node"] = AssistantNode,
+        ["ipv4_discovery"] = Ipv4Discovery,
         ["rediscovery"] = Rediscovery,
         ["connection_health"] = ConnectionHealth,
         ["peer_updates"] = PeerUpdates,
@@ -108,7 +109,7 @@ internal static partial class Lab
         try
         {
             var options = new Options(args[1..]);
-            if (args[0].StartsWith("test_", StringComparison.Ordinal)) filter = options.Get("--case");
+            if (args[0].StartsWith("test_", StringComparison.Ordinal) || args[0] == "ipv4_discovery") filter = options.Get("--case");
             suite(options);
             Check(filter == null || selected != 0, "Unknown test case");
             options.End();

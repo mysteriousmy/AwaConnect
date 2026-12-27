@@ -62,13 +62,14 @@ public sealed partial class Dashboard
         else panel.Children.Add(Note(p.Contact?.QuicOpen==true?"QUIC 通道已就绪。应用开始传输后可查看实际使用的地址族。":"当前没有活动路径。开始连接后，这里会显示实际传输方式。"));
         if(state.Nat is { } nat)
         {
-            if(nat.Mapped)panel.Children.Add(Info("路由器 UDP 映射","已生效"));
+            if(ShowDiscovery(p.Id))panel.Children.Add(DiscoveryDetails(p.Id,false));
+            else if(nat.Mapped)panel.Children.Add(Info("路由器 UDP 映射","已生效"));
             if(nat.Sample is { } sample && (sample.Mapping!="unknown" || sample.Filtering!="unknown"))
                 panel.Children.Add(NatResult("本机 IPv4 NAT",sample));
             if(nat.Peers.TryGetValue(p.Id,out var other))panel.Children.Add(NatResult("对端 IPv4 NAT",other));
             string? status=nat.State switch {
                 "checking" or "pending"=>"正在检测本机 IPv4 NAT…",
-                "disabled" or "unset"=>"未开启 NAT 检测。使用自建 STUN 时可在独立寻址中开启。",
+                "disabled" or "unset" when nat.Ipv4==null=>"未开启 NAT 检测。使用自建 STUN 时可在独立寻址中开启。",
                 "transport"=>"当前策略不使用 QUIC 直连，已暂停检测。",
                 "ipv6"=>"NAT 检测需要 IPv4 探测地址。",
                 "unreachable"=>"探测服务未响应，暂时无法判断 NAT 类型。",
@@ -78,9 +79,9 @@ public sealed partial class Dashboard
             };
             if(status!=null)panel.Children.Add(T(status,"small muted"));
             if(nat.Enabled || other!=null)panel.Children.Add(T("仅反映探测时的 IPv4 网络行为，不能预测每次打洞结果。IPv6 直连不依赖这项检测。","small muted"));
-            if(nat.Enabled && nat.State is not ("transport" or "ipv6"))
+            if(nat.Enabled && nat.State is not ("transport" or "ipv6") || nat.Ipv4 is {Provider:not "off", State:not ("transport" or "unpaired" or "unavailable")})
                 panel.Children.Add(Button("重新检测",()=>_=Execute(new("nat"){Refresh=true},_=>{}),RefreshCw,
-                    disabled:busy || nat.State is "checking" or "pending" || nat.Sample?.Age<10));
+                    disabled:busy || nat.State is "checking" or "pending" || nat.Ipv4?.State is "checking" or "pending" || nat.Sample?.Age<10));
             panel.Children.Add(LinkButton("path-options","独立寻址设置",()=>Open(Sheet.Assistant)));
         }
         panel.Children.Add(Button("返回设备详情",()=>Open(Sheet.Device,p.Id)));

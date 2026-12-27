@@ -444,6 +444,34 @@ fn summary(data: &Value) -> Result<()> {
     if data["personal"]["pair"] == true && data["multiPair"] == true {
         println!("  awaconnect pair   ·   Add another device / 添加设备");
     }
+    let v4 = &data["nat"]["ipv4"];
+    if let Some(status) = v4["state"].as_str().filter(|s| *s != "off") {
+        let label = match status {
+            "ready" => "已获得公网候选地址",
+            "unpaired" => "配对后探测",
+            "transport" => "当前协议已暂停探测",
+            "dns" => "无法解析公网探测服务",
+            "unreachable" => "探测服务未响应",
+            "private" => "仅探测到内网地址",
+            "unavailable" => "未监听 IPv4",
+            _ => "正在探测",
+        };
+        println!("IPv4  ·  {} / {label}", safe(status));
+    }
+    if let Some(helper) = data["personal"]["helper"].as_object() {
+        println!(
+            "Helper / 辅助节点  ·  {}",
+            if helper.get("connected") == Some(&Value::Bool(true)) {
+                if helper.get("coordinated") == Some(&Value::Bool(true)) {
+                    "coordinated / 按需协调"
+                } else {
+                    "periodic / 定期交换"
+                }
+            } else {
+                "disconnected / 未连接"
+            }
+        );
+    }
     for d in rows(&data["devices"]) {
         let (state, carrier) = peer_summary(data, d);
         println!(
@@ -453,6 +481,16 @@ fn summary(data: &Value) -> Result<()> {
             state,
             carrier
         );
+        if let Some(kind) = v4["peers"][field(d, "id")?].as_str() {
+            let label = match kind {
+                "helper" => "辅助节点已提供地址",
+                "verified" => "曾验证可达",
+                "candidate" => "候选地址待验证",
+                "checking" => "正在验证",
+                _ => "无公网候选地址",
+            };
+            println!("    IPv4  ·  {} / {label}", safe(kind));
+        }
     }
     for s in rows(&data["services"]) {
         if s["bundle"]["slot"].as_u64().unwrap_or(0) > 0 {

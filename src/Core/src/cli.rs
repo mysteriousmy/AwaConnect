@@ -143,15 +143,7 @@ enum Command {
     },
     /// Address-only rendezvous. Give a comma-separated explicit list of allowed public device IDs.
     #[cfg(not(target_os = "android"))]
-    Helper {
-        #[arg(long)]
-        listen: SocketAddr,
-        #[arg(long, value_delimiter = ',', required = true)]
-        allow: Vec<String>,
-        /// Also relay opaque end-to-end encrypted streams when both endpoints agree.
-        #[arg(long)]
-        relay: bool,
-    },
+    Helper(crate::helper::server::Options),
     /// Initialize a fresh local key and profile in an empty directory.
     Init {
         #[arg(long)]
@@ -271,6 +263,28 @@ async fn signals(shutdown: CancellationToken) {
     if tokio::signal::ctrl_c().await.is_ok() {
         shutdown.cancel();
     }
+}
+
+#[cfg(not(target_os = "android"))]
+pub(crate) fn show_helper(
+    info: &Value,
+    terminal: bool,
+    png: Option<&std::path::Path>,
+) -> Result<()> {
+    let card = info["card"].as_str().context("invalid_helper")?;
+    if terminal || png.is_some() {
+        qr::emit(&qr::pack(card)?, png)?;
+    }
+    println!(
+        "Helper / 辅助节点   {}",
+        info["endpoint"].as_str().unwrap_or_default()
+    );
+    println!(
+        "Fingerprint / 节点指纹   {}",
+        info["fingerprint"].as_str().unwrap_or_default()
+    );
+    println!("{card}");
+    Ok(())
 }
 
 fn invite(path: &std::path::Path) -> Result<Invitation> {
@@ -444,17 +458,13 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
             ));
         }
         #[cfg(not(target_os = "android"))]
-        Command::Helper {
-            listen,
-            allow,
-            relay,
-        } => {
+        Command::Helper(options) => {
             let native = shutdown.is_some();
             let stop = shutdown.unwrap_or_default();
             if !native {
                 tokio::spawn(signals(stop.clone()));
             }
-            crate::helper::server::serve(root, listen, allow, relay, stop).await?;
+            crate::helper::server::serve(root, options, stop).await?;
             return Ok(None);
         }
         Command::Init { name } => {

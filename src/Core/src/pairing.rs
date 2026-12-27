@@ -434,13 +434,21 @@ pub async fn export(
     } else {
         initial_hints(node, p.personal.tcp)?
     };
-    if let Some(stun) = p.personal.stun {
-        let observed = crate::stun::observe(node, stun)
-            .await
-            .context("stun_unreachable")?;
-        if !hints.udp.contains(&observed) {
-            hints.udp.insert(0, observed);
-        }
+    // A mutually authenticated helper already observes this socket. Do
+    // not need a second operator to provide a current public candidate.
+    if let Some(observed) = node
+        .state()
+        .helper
+        .endpoint()
+        .filter(|a| crate::stun::refresh::public(*a))
+        && !hints.udp.contains(&observed)
+    {
+        hints.udp.insert(0, observed);
+    }
+    if let Some(observed) = crate::stun::refresh::for_export(node, &p.personal).await?
+        && !hints.udp.contains(&observed)
+    {
+        hints.udp.insert(0, observed);
     }
     hints.fixed = fixed.clone();
     for addr in fixed {
@@ -484,8 +492,15 @@ pub async fn export(
             until,
         });
     }
+    let has_public_ipv4 = packet
+        .hints
+        .udp
+        .iter()
+        .copied()
+        .any(crate::stun::refresh::public);
     Ok(
-        json!({"kind":kind,"document":content,"expires":expires,"until":until,"fingerprint":hash,"scope":"none"}),
+        json!({"kind":kind,"document":content,"expires":expires,"until":until,"fingerprint":hash,"scope":"none",
+            "hasPublicIpv4":has_public_ipv4}),
     )
 }
 pub async fn import(

@@ -18,27 +18,58 @@ use tokio_util::sync::CancellationToken;
 const FILE: &str = "assistant.json";
 type Wire = tokio_rustls::server::TlsStream<TcpStream>;
 
+#[derive(clap::Args)]
+pub struct Options {
+    /// Local TCP and UDP bind address. Use a dedicated port.
+    #[arg(long)]
+    listen: SocketAddr,
+    #[arg(long, value_delimiter = ',', required = true)]
+    allow: Vec<String>,
+    /// Advertise this IP:port. Initialize an empty directory and print the public card at startup.
+    #[arg(long)]
+    endpoint: Option<SocketAddr>,
+    /// Also print a scannable card on the terminal.
+    #[arg(long, requires = "endpoint", conflicts_with = "png")]
+    qr: bool,
+    /// Save a scannable card in a new PNG file.
+    #[arg(long, requires = "endpoint")]
+    png: Option<PathBuf>,
+    /// Also relay opaque end-to-end encrypted streams when both endpoints agree.
+    #[arg(long)]
+    relay: bool,
+}
+
+fn credential(store: &Store, create: bool) -> Result<Credential> {
+    if !create || store.root.join(FILE).exists() {
+        return store::read_json(&store.root.join(FILE));
+    }
+    store.init("Assistant".into())?;
+    let c = Credential::new(store)?;
+    store.atomic(FILE, &serde_json::to_vec(&c)?)?;
+    Ok(c)
+}
+
 pub fn init(root: PathBuf, address: SocketAddr) -> Result<Value> {
     ensure!(direct::allowed(address, true), "invalid_endpoint");
     let store = Store::lock(root, true)?;
-    let credential: Credential = if store.root.join(FILE).exists() {
-        store::read_json(&store.root.join(FILE))?
-    } else {
-        store.init("Assistant".into())?;
-        let c = Credential::new(&store)?;
-        store.atomic(FILE, &serde_json::to_vec(&c)?)?;
-        c
-    };
+    public_card(address, &credential(&store, true)?)
+}
+
+fn public_card(address: SocketAddr, c: &Credential) -> Result<Value> {
     let card = Card {
         address,
-        root: credential.issuer,
+        root: c.issuer.clone(),
     };
     let text = card.encode()?;
     Ok(json!({"card":text,"fingerprint":card.fingerprint(),"endpoint":address}))
 }
 struct Device {
     run: String,
-    observed: Option<SocketAddr>,
+    observed: Option<(SocketAddr, Instant)>,
+    coordinated: bool,
+    homes: BTreeMap<String, String>,
+    last_wake: Option<Instant>,
+    reverse: Option<(String, String, Instant)>,
     addr: SocketAddr,
     challenge: String,
     updated: Instant,
@@ -62,12 +93,30 @@ impl Book {
         let (Some(left), Some(right)) = (self.devices.get(a), self.devices.get(b)) else {
             return false;
         };
-        left.network == right.network
+        // Each independently paired edge pins the other device's home.
+        // Both statements are signed and must agree in both directions.
+        left.homes.get(b).unwrap_or(&left.network) == &right.network
+            && right.homes.get(a).unwrap_or(&right.network) == &left.network
             && left.peers.contains(b)
             && right.peers.contains(a)
             && (!relay || left.relay && right.relay)
             && left.updated.elapsed() < Duration::from_secs(32)
             && right.updated.elapsed() < Duration::from_secs(32)
+    }
+    // A reconnect can change any of the signed permissions. Remove only
+    // this helper's observations. An established end-to-end connection
+    // never takes its authorization from a rendezvous server.
+    fn withdraw(&mut self, me: &str) {
+        if !self.devices.contains_key(me) {
+            return;
+        }
+        for (other, device) in &self.devices {
+            if device.coordinated && self.mutual(me, other, false) {
+                let _ = device.send.try_send(Event::Withdraw { peer: me.into() });
+            }
+        }
+        self.devices.remove(me);
+        self.waiting.retain(|_, w| w.to != me && w.from != me);
     }
     fn refresh(&mut self, device: &str) {
         let relay = self
@@ -94,21 +143,45 @@ impl Book {
         };
         let me = me.clone();
         origin.challenge.clear();
-        origin.observed = Some(addr);
+        origin.observed = Some((addr, Instant::now()));
+        if origin.coordinated {
+            let _ = origin.send.try_send(Event::Observed { udp: addr });
+        }
         let return_path = origin.send.clone();
+        let pending = origin
+            .reverse
+            .clone()
+            .filter(|(_, _, at)| at.elapsed() < Duration::from_secs(3));
+        let mut delivered = false;
         for (other, d) in &self.devices {
             if self.mutual(&me, other, false) {
-                let _ = d.send.try_send(Event::Hint {
+                // Only the intended v2 peer receives the correlation id,
+                // together with our own fresh observation of the requester.
+                let reverse = pending
+                    .as_ref()
+                    .filter(|(to, _, _)| d.coordinated && to == other)
+                    .map(|(_, sid, _)| sid.clone());
+                let requested = reverse.is_some();
+                let sent = d.send.try_send(Event::Hint {
                     peer: me.clone(),
                     udp: addr,
+                    reverse,
                 });
-                if let Some(udp) = d.observed {
+                delivered |= requested && sent.is_ok();
+                if let Some((udp, _)) = d
+                    .observed
+                    .filter(|(_, at)| at.elapsed() < Duration::from_secs(22))
+                {
                     let _ = return_path.try_send(Event::Hint {
                         peer: other.clone(),
                         udp,
+                        reverse: None,
                     });
                 }
             }
+        }
+        if delivered && let Some(device) = self.devices.get_mut(&me) {
+            device.reverse = None;
         }
     }
 }
@@ -121,11 +194,13 @@ struct Server {
 }
 impl Server {
     async fn register(&self, mut io: Wire, request: Request, addr: SocketAddr) -> Result<()> {
+        let coordinated = io.get_ref().1.alpn_protocol() == Some(V2);
         let (send, mut rx) = mpsc::channel(160);
         let run = id(16);
         let me = request.device;
         {
             let mut book = self.book.lock().unwrap();
+            book.withdraw(&me);
             book.devices.insert(
                 me.clone(),
                 Device {
@@ -136,6 +211,10 @@ impl Server {
                     updated: Instant::now(),
                     send,
                     observed: None,
+                    coordinated,
+                    homes: request.homes,
+                    last_wake: None,
+                    reverse: None,
                     challenge: String::new(),
                     relay: request.relay && self.relay,
                 },
@@ -162,20 +241,42 @@ impl Server {
             let mut last = None;
             let receive = async {
                 loop {
-                    ensure!(
-                        timeout(Duration::from_secs(32), input.read_u8()).await?? == 1,
-                        "helper_protocol"
-                    );
+                    let action = timeout(Duration::from_secs(32), input.read_u8()).await??;
+                    let target = match action {
+                        1 => None,
+                        2 if coordinated => {
+                            let mut body = [0; 48];
+                            timeout(Duration::from_secs(3), input.read_exact(&mut body)).await??;
+                            Some((hex::encode(&body[..32]), hex::encode(&body[32..])))
+                        }
+                        _ => bail!("helper_protocol"),
+                    };
                     let mut book = self.book.lock().unwrap();
                     let d = book.devices.get_mut(&me).context("not_ready")?;
                     ensure!(
                         d.run == run
-                            && last.is_none_or(|t: Instant| t.elapsed() >= Duration::from_secs(3)),
+                            && last.is_none_or(|t: Instant| t.elapsed()
+                                >= Duration::from_millis(if coordinated { 500 } else { 3000 })),
                         "rate_limited"
                     );
                     d.updated = Instant::now();
                     last = Some(d.updated);
+                    if let Some((other, sid)) = &target {
+                        ensure!(d.peers.contains(other), "forbidden");
+                        d.reverse = Some((other.clone(), sid.clone(), d.updated));
+                    }
                     book.refresh(&me);
+                    // Wake just the requested, mutually authorized peer. A
+                    // requester can't supply an endpoint or trigger relay.
+                    if let Some((other, _)) = target
+                        && book.mutual(&me, &other, false)
+                        && let Some(d) = book.devices.get_mut(&other)
+                        && d.last_wake
+                            .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
+                    {
+                        d.last_wake = Some(Instant::now());
+                        book.refresh(&other);
+                    }
                 }
             };
             tokio::select! {r=send=>r,r=receive=>r}
@@ -183,8 +284,7 @@ impl Server {
         .await;
         let mut book = self.book.lock().unwrap();
         if book.devices.get(&me).is_some_and(|d| d.run == run) {
-            book.devices.remove(&me);
-            book.waiting.retain(|_, w| w.to != me && w.from != me);
+            book.withdraw(&me);
         }
         live
     }
@@ -287,10 +387,9 @@ impl Server {
         let (io, request) = timeout(Duration::from_secs(6), async {
             socket.set_nodelay(true)?;
             let mut io = self.tls.accept(socket).await?;
-            ensure!(
-                io.get_ref().1.alpn_protocol() == Some(ALPN),
-                "helper_protocol"
-            );
+            let protocol = io.get_ref().1.alpn_protocol();
+            ensure!(matches!(protocol, Some(ALPN) | Some(V2)), "helper_protocol");
+            let coordinated = protocol == Some(V2);
             let mut challenge = [0; 32];
             getrandom::fill(&mut challenge).map_err(|_| anyhow::anyhow!("not_ready"))?;
             io.write_all(&challenge).await?;
@@ -302,7 +401,9 @@ impl Server {
                     && is_hex(&req.network, 64)
                     && !req.targets.contains(&req.device)
                     && (1..=64).contains(&req.targets.len())
-                    && req.targets.iter().all(|p| is_hex(p, 64)),
+                    && req.targets.iter().all(|p| is_hex(p, 64))
+                    && (req.homes.is_empty() || coordinated && req.homes.iter().all(|(peer,home)|
+                        req.targets.contains(peer) && is_hex(home,64))),
                 "forbidden"
             );
             pairing::verify(
@@ -322,13 +423,15 @@ impl Server {
     }
 }
 
-pub async fn serve(
-    root: PathBuf,
-    listen: SocketAddr,
-    allow: Vec<String>,
-    relay: bool,
-    stop: CancellationToken,
-) -> Result<()> {
+pub async fn serve(root: PathBuf, options: Options, stop: CancellationToken) -> Result<()> {
+    let Options {
+        listen,
+        allow,
+        relay,
+        endpoint,
+        qr,
+        png,
+    } = options;
     let allowed: BTreeSet<_> = allow.into_iter().collect();
     ensure!(
         listen.port() >= 1024
@@ -336,8 +439,15 @@ pub async fn serve(
             && allowed.iter().all(|p| is_hex(p, 64)),
         "invalid_request"
     );
-    let store = Store::lock(root, false)?;
-    let c: Credential = store::read_json(&store.root.join(FILE))?;
+    if let Some(addr) = endpoint {
+        ensure!(
+            direct::allowed(addr, true) && addr.is_ipv4() == listen.is_ipv4(),
+            "invalid_endpoint"
+        );
+    }
+    let store = Store::lock(root, endpoint.is_some())?;
+    let c = credential(&store, endpoint.is_some())?;
+    let info = endpoint.map(|a| public_card(a, &c)).transpose()?;
     let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::aws_lc_rs::default_provider(),
     ))
@@ -347,7 +457,7 @@ pub async fn serve(
         vec![CertificateDer::from(STANDARD.decode(c.certificate)?)],
         PrivatePkcs8KeyDer::from(store.key()?.serialize_der()).into(),
     )?;
-    tls.alpn_protocols = vec![ALPN.into()];
+    tls.alpn_protocols = vec![V2.into(), ALPN.into()];
     tls.send_tls13_tickets = 0;
     let state = Arc::new(Server {
         allowed,
@@ -357,6 +467,9 @@ pub async fn serve(
     });
     let listener = TcpListener::bind(listen).await?;
     let udp = UdpSocket::bind(listen).await?;
+    if let Some(info) = info {
+        crate::cli::show_helper(&info, qr, png.as_deref())?;
+    }
     #[cfg(not(any(target_os = "android", feature = "router")))]
     crate::cli::helper_firewall(&store.root, listen);
     let budget = Arc::new(Semaphore::new(192));
