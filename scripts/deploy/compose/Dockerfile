@@ -1,12 +1,13 @@
 # The signed Linux server archive is the complete (offline) build context.
-# Docker copies this empty, private directory into a new named volume.
+# Keep state as a source entry. On Docker 28, --chmod does not apply to the
+# implicit destination directory when copying an empty directory's contents.
 FROM scratch AS empty
-WORKDIR /directory
+WORKDIR /skeleton/state
 
 FROM scratch
 LABEL org.opencontainers.image.title="AwaConnect Server" \
       org.opencontainers.image.source="https://github.com/mysteriousmy/AwaConnect"
-COPY --from=empty --chown=1654:1654 --chmod=0700 /directory/ /state/
+COPY --from=empty --chown=1654:1654 --chmod=0700 /skeleton/ /
 WORKDIR /opt/awaconnect
 COPY --chmod=0555 server/awaconnect-server ./awaconnect-server
 USER 1654:1654
