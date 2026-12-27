@@ -769,7 +769,8 @@ impl Session {
         };
         let result = if tcp_possible {
             let tcp = async {
-                tokio::time::sleep(Duration::from_millis(320)).await;
+                let warm = crate::tcp::warm(&node.state(), self, &ready.tcp);
+                tokio::time::sleep(Duration::from_millis(if warm { 35 } else { 320 })).await;
                 let hosts = crate::coord::prepare(node, self, ready.tcp).await?;
                 crate::tcp::dial(node, self, &hosts).await
             };

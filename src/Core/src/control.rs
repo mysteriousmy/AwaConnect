@@ -250,6 +250,8 @@ pub async fn supervise(node: Arc<Engine>) {
             st.sender = None;
             st.ping = None;
             st.observed = [None; 2];
+            st.tcp_observer = None;
+            st.tcp_paths.clear();
             // Retain the last validated local route for direct reconnection.
             // Public observations are invalidated on every controller outage.
             st.relay = false;
@@ -351,6 +353,20 @@ fn synchronize(
     Ok(())
 }
 
+// A v4-only controller cannot observe IPv6. A UDP route lookup does not
+// transmit anything. Offer a single OS-selected global address, never a
+// ULA, a link-local address or a synthetic address from enumerating adapters.
+fn peer_alternate(routes: &http::Routes, direct: bool) -> Option<std::net::IpAddr> {
+    if let Some((local, _)) = routes.alternate {
+        return Some(local);
+    }
+    if !direct || routes.local.is_loopback() || routes.remote.is_ipv6() {
+        return None;
+    }
+    crate::offline::guess_ip(true)
+        .filter(|ip| matches!(ip, std::net::IpAddr::V6(v6) if v6.octets()[0] & 0xe0 == 0x20))
+}
+
 async fn drive(
     node: &Arc<Engine>,
     mut ws: http::Control,
@@ -358,14 +374,24 @@ async fn drive(
     valid_until: u64,
     previous: u64,
 ) -> Result<()> {
-    let (tx, mut rx) = mpsc::channel(512);
+    let (tx, rx) = mpsc::channel(512);
+    // Keep the pending send across select cancellation. A TCP observation
+    // must never prevent the reader from processing a revoke or a new grant.
+    let outgoing = futures_util::stream::unfold(rx, |mut queue| async move {
+        let mut msg = queue.recv().await?;
+        crate::tcp::complete(node, &mut msg).await;
+        Some((msg, queue))
+    });
+    tokio::pin!(outgoing);
+    let alternate = peer_alternate(&routes, node.direct.get().is_some());
     let generation = {
         let mut st = node.state();
         ensure!(st.generation == previous, "connecting");
         st.generation = st.generation.wrapping_add(1);
         st.local = Some(routes.local);
-        st.alternate = routes.alternate.map(|a| a.0);
+        st.alternate = alternate;
         st.observed = [None; 2];
+        st.tcp_observer = crate::tcp::Observer::new(&routes);
         st.set_phase("syncing");
         st.generation
     };
@@ -398,7 +424,10 @@ async fn drive(
                                 if let Some(d)=node.direct.get(){d.discover(&routes,&msg.nonce);}
                                 nonce=Some(msg.nonce);
                             }
-                            "roster" if nonce.is_some()=>synchronize(node,msg.devices.context("center_protocol")?,&tx,generation)?,
+                            "roster" if nonce.is_some()=>{
+                                synchronize(node,msg.devices.context("center_protocol")?,&tx,generation)?;
+                                crate::tcp::measure(node);
+                            }
                             "observed" if nonce.is_some()=>{
                                 if let Some(addr)=msg.candidates.first().filter(|a|a.is_ipv4()==routes.remote.is_ipv4() || routes.alternate.is_some()){
                                     node.state().observed[usize::from(addr.is_ipv6())]=Some(*addr);
@@ -444,7 +473,7 @@ async fn drive(
                     _=>bail!("center_protocol"),
                 }
             }
-            Some(msg)=rx.recv()=>send(&mut ws,msg).await?,
+            Some(msg)=outgoing.next()=>send(&mut ws,msg).await?,
             _=tick.tick()=>{
                 ensure!(last.elapsed()<Duration::from_secs(12),"center_timeout");
                 // A TCP socket can still appear healthy after a Wi-Fi change.
@@ -470,7 +499,18 @@ async fn drive(
                 }
             }
             _=probe.tick()=>{
-                if let (Some(d),Some(nonce))=(node.direct.get(),nonce.as_ref()) {d.discover(&routes,nonce);}
+                crate::tcp::measure(node);
+                if let (Some(d),Some(nonce))=(node.direct.get(),nonce.as_ref()) {
+                    d.discover(&routes,nonce);
+                    if routes.alternate.is_none() {
+                        let next=peer_alternate(&routes, true);
+                        let mut st=node.state();
+                        if st.alternate!=next {
+                            st.alternate=next;
+                            st.offline.due=0;
+                        }
+                    }
+                }
             }
         }
     }

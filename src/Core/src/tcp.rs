@@ -1,5 +1,6 @@
-//! Optional direct TLS transport. One authenticated stream per flow. A SYN
+//! Optional direct TLS transport. One authorized stream per flow. A SYN
 //! or TLS handshake cannot select a target; both must pass the AWA preface.
+pub(crate) mod mux;
 use crate::{
     engine::{Engine, State, reason},
     flow::{self, HEADER_LEN, Link, Session},
@@ -7,10 +8,11 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use futures_util::{StreamExt, stream::FuturesUnordered};
+pub use mux::Slot;
 use std::{
     net::{IpAddr, SocketAddr},
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -51,6 +53,157 @@ fn listen(v6: bool, port: u16, punch: bool) -> Result<TcpListener> {
     s.bind(bind_addr(v6, port))?;
     Ok(s.listen(64)?)
 }
+
+// The controller can observe the source of a second TLS connection from
+// our *actual* listener port. Never infer a TCP mapping from the UDP port.
+// One active observation per control generation, only for opt-in listeners.
+pub struct Observer {
+    server: SocketAddr,
+    next: Instant,
+    pending: Option<(Instant, tokio_util::sync::CancellationToken)>,
+    address: Option<(SocketAddr, u16, usize, Instant)>,
+}
+
+impl Observer {
+    pub fn new(routes: &http::Routes) -> Option<Self> {
+        (cfg!(any(
+            target_os = "linux",
+            target_os = "android",
+            target_os = "macos"
+        )) && routes.tcp_observer
+            && routes.remote.is_ipv4()
+            && !routes.remote.ip().is_loopback()
+            && crate::direct::internal(routes.local))
+        .then(|| Self {
+            server: routes.remote,
+            next: Instant::now(),
+            pending: None,
+            address: None,
+        })
+    }
+}
+
+fn consenting(st: &State) -> bool {
+    let p = &st.profile.personal;
+    p.tcp && p.punch && st.tcp_ports[0] >= 1024 && st.online()
+}
+
+pub fn observed(st: &State) -> Option<SocketAddr> {
+    let (addr, port, network, expires) = st.tcp_observer.as_ref()?.address?;
+    (consenting(st)
+        && st.tcp_ports[0] == port
+        && network == crate::connectivity::generation()
+        && Instant::now() < expires)
+        .then_some(addr)
+}
+
+pub fn measure(node: &Arc<Engine>) {
+    let mut st = node.state();
+    if !consenting(&st) {
+        return;
+    }
+    let Some(probe) = st.tcp_observer.as_mut() else {
+        return;
+    };
+    let at = Instant::now();
+    if at < probe.next {
+        return;
+    }
+    probe.next = at + Duration::from_secs(75);
+    let signal = tokio_util::sync::CancellationToken::new();
+    probe.pending = Some((at, signal.clone()));
+    let done = signal.drop_guard();
+    let server = probe.server;
+    let network = crate::connectivity::generation();
+    let (port, generation) = (st.tcp_ports[0], st.generation);
+    let Some(center) = &st.profile.center else {
+        return;
+    };
+    let endpoint = center.endpoint.clone();
+    drop(st);
+    let node = node.clone();
+    tokio::spawn(async move {
+        let _done = done;
+        let query = async {
+            let sock = socket(false, true)?;
+            sock.bind(bind_addr(false, port))?;
+            let stream = sock.connect(server).await?;
+            let identity = node.identity.get().context("not_ready")?;
+            http::observed_tcp(stream, &endpoint, identity).await
+        };
+        let result = tokio::select! {
+            _=node.shutdown.cancelled()=>return,
+            result=timeout(Duration::from_secs(3), query)=>result,
+        };
+        let mut st = node.state();
+        if st.generation != generation
+            || network != crate::connectivity::generation()
+            || !consenting(&st)
+            || st.tcp_ports[0] != port
+        {
+            return;
+        }
+        let Some(probe) = st.tcp_observer.as_mut() else {
+            return;
+        };
+        if let Ok(Ok(addr)) = result
+            && addr.is_ipv4()
+            && crate::direct::allowed(addr, false)
+            && !crate::direct::internal(addr.ip())
+        {
+            let changed = probe.address.is_none_or(|(previous, ..)| previous != addr);
+            probe.address = Some((
+                addr,
+                port,
+                network,
+                Instant::now() + Duration::from_secs(120),
+            ));
+            if changed {
+                st.offline.due = 0;
+            }
+        }
+    });
+}
+
+// A fresh listener can precede its measured address by three RTTs.
+// Avoid racing an incomplete list against the other endpoint's SYN.
+// Bound the delay once per observation, not once per queued application.
+pub async fn complete(node: &Engine, message: &mut crate::model::Signal) {
+    if message.tcp.is_empty() || !matches!(message.op.as_str(), "open" | "accept") {
+        return;
+    }
+    let pending = {
+        let st = node.state();
+        if !consenting(&st) {
+            return;
+        }
+        if let Some(addr) = observed(&st) {
+            if message.tcp.len() < 8 && !message.tcp.contains(&addr) {
+                message.tcp.push(addr);
+            }
+            return;
+        }
+        st.tcp_observer
+            .as_ref()
+            .and_then(|probe| probe.pending.clone())
+    };
+    if let Some((at, done)) = pending {
+        let remaining = Duration::from_millis(350).saturating_sub(at.elapsed());
+        if !remaining.is_zero() && !done.is_cancelled() {
+            let _ = timeout(remaining, done.cancelled()).await;
+        }
+        let st = node.state();
+        if !consenting(&st) {
+            message.tcp.clear();
+        } else if let Some(addr) = observed(&st)
+            && message.tcp.len() < 8
+            && !message.tcp.contains(&addr)
+        {
+            message.tcp.push(addr);
+        }
+    }
+}
+
 pub fn candidates(st: &State, ads: &[IpAddr]) -> Vec<SocketAddr> {
     if !st.profile.personal.tcp {
         return vec![];
@@ -64,6 +217,7 @@ pub fn candidates(st: &State, ads: &[IpAddr]) -> Vec<SocketAddr> {
         .chain(ads.iter().copied())
         .map(|ip| SocketAddr::new(ip, st.tcp_ports[usize::from(ip.is_ipv6())]))
         .chain(st.mapped[1])
+        .chain(observed(st))
     {
         if crate::direct::allowed(addr, local) && !result.contains(&addr) {
             result.push(addr)
@@ -97,6 +251,9 @@ pub async fn supervise(node: Arc<Engine>, v6: bool) {
                     st.tcp_ports[family] = addr.port();
                     st.offline.due = 0;
                 }
+                if !v6 && punch {
+                    measure(&node);
+                }
                 let mut check = tokio::time::interval(Duration::from_millis(500));
                 loop {
                     tokio::select! {
@@ -117,7 +274,15 @@ pub async fn supervise(node: Arc<Engine>, v6: bool) {
                         }
                     }
                 }
-                node.state().tcp_ports[family] = 0;
+                let mut st = node.state();
+                st.tcp_ports[family] = 0;
+                if !v6 && let Some(probe) = st.tcp_observer.as_mut() {
+                    probe.address = None;
+                    probe.next = Instant::now();
+                }
+                if !v6 {
+                    st.tcp_paths.clear();
+                }
             }
         }
         tokio::select! {_=node.shutdown.cancelled()=>break,_=sleep(Duration::from_millis(500))=>{}}
@@ -126,11 +291,13 @@ pub async fn supervise(node: Arc<Engine>, v6: bool) {
 async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
     let identity = node.identity.get().context("not_ready")?;
     stream.set_nodelay(true)?;
-    let mut tls = tokio_rustls::TlsAcceptor::from(identity.server.clone())
+    let allowed = consenting(&node.state());
+    let mut tls = tokio_rustls::TlsAcceptor::from(mux::server(identity, allowed))
         .accept(stream)
         .await?;
+    let multiplexed = allowed && tls.get_ref().1.alpn_protocol() == Some(mux::ALPN);
     ensure!(
-        tls.get_ref().1.alpn_protocol() == Some(identity::ALPN),
+        multiplexed || tls.get_ref().1.alpn_protocol() == Some(identity::ALPN),
         "peer_protocol"
     );
     let peer = identity::leaf_id(
@@ -146,6 +313,9 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
             st.profile.personal.tcp && (st.approved(&peer) || st.offline_peer(&peer)),
             "forbidden"
         );
+    }
+    if multiplexed {
+        return mux::serve(node, peer, Box::new(tls));
     }
     let mut header = [0u8; HEADER_LEN];
     tls.read_exact(&mut header).await?;
@@ -184,6 +354,13 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
     Ok(())
 }
 
+struct Handshake {
+    wire: http::Tunnel,
+    remote: SocketAddr,
+    simultaneous: bool,
+    multiplexed: bool,
+}
+
 async fn contact(
     node: &Engine,
     peer: &str,
@@ -191,7 +368,8 @@ async fn contact(
     port: u16,
     reuse: bool,
     reverse: bool,
-) -> Result<(http::Tunnel, bool)> {
+    multiplex: bool,
+) -> Result<Handshake> {
     let stream = async {
         if reuse && cfg!(unix) && port != 0 {
             let sock = socket(addr.is_ipv6(), true)?;
@@ -216,16 +394,27 @@ async fn contact(
     } else {
         false
     };
-    let tls = http::peer_tls(
+    let (wire, multiplexed) = http::negotiated_peer_tls(
         node.identity.get().context("not_ready")?,
         peer,
         !simultaneous,
         stream,
+        multiplex && (!reverse || simultaneous),
     )
     .await?;
-    Ok((tls, simultaneous))
+    Ok(Handshake {
+        wire,
+        remote: addr,
+        simultaneous,
+        multiplexed,
+    })
 }
-async fn race(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Result<(Link, bool)> {
+async fn race(
+    node: &Arc<Engine>,
+    s: &Session,
+    hosts: &[SocketAddr],
+    multiplex: bool,
+) -> Result<Handshake> {
     let (local, own, ports, punch) = {
         let st = node.state();
         ensure!(st.profile.personal.tcp, "direct_unreachable");
@@ -252,17 +441,58 @@ async fn race(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Result<(
         paths.push(async move {
             sleep(Duration::from_millis(i as u64 * 65)).await;
             let port = ports[usize::from(addr.is_ipv6())];
-            contact(node, &s.peer, addr, port, reuse, !s.outgoing).await
+            let share = multiplex
+                && reuse
+                && addr.is_ipv4()
+                && !crate::direct::internal(addr.ip())
+                && !addr.ip().is_loopback();
+            contact(node, &s.peer, addr, port, reuse, !s.outgoing, share).await
         });
     }
     while let Some(result) = paths.next().await {
         match result {
-            Ok((wire, simultaneous)) => return Ok((Link::tcp(wire), simultaneous)),
+            Ok(opened) => return Ok(opened),
             Err(e) if reason(&e) == "direct_unreachable" => {}
             Err(e) => return Err(e),
         }
     }
     bail!("direct_unreachable")
+}
+
+pub fn warm(st: &State, s: &Session, hosts: &[SocketAddr]) -> bool {
+    mux::possible(st, s)
+        && st.tcp_paths.get(&s.peer).is_some_and(|slot| {
+            slot.try_lock()
+                .is_ok_and(|guard| guard.as_ref().is_some_and(|path| path.current(s, hosts)))
+        })
+}
+
+async fn forward(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Result<Link> {
+    let slot = mux::slot(&mut node.state(), s);
+    let Some(slot) = slot else {
+        return Ok(Link::tcp(race(node, s, hosts, false).await?.wire));
+    };
+    // A listener tuple can have only one simultaneous open in flight.
+    // Join the existing dial before attempting to reuse the same port.
+    let mut path = slot.lock().await;
+    ensure!(mux::possible(&node.state(), s) && s.valid(), "forbidden");
+    if let Some(existing) = path.as_ref().filter(|p| p.current(s, hosts)) {
+        match timeout(Duration::from_millis(650), existing.open()).await {
+            Ok(Ok(link)) => return Ok(link),
+            Ok(Err(e)) if reason(&e) != "direct_unreachable" => return Err(e),
+            _ => {}
+        }
+    }
+    *path = None;
+    let negotiated = race(node, s, hosts, true).await?;
+    if !negotiated.multiplexed {
+        return Ok(Link::tcp(negotiated.wire));
+    }
+    let fresh = mux::Path::new(node, s, negotiated.wire, negotiated.remote).await?;
+    let link = fresh.open().await?;
+    ensure!(mux::possible(&node.state(), s) && s.valid(), "forbidden");
+    *path = Some(fresh);
+    Ok(link)
 }
 pub async fn dial(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Result<Link> {
     if hosts.is_empty() || !node.state().profile.personal.tcp {
@@ -272,10 +502,10 @@ pub async fn dial(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Resu
         tokio::select! {
             biased;
             link=s.reverse_tcp()=>Ok(link),
-            result=race(node,s,hosts)=>match result{
+            result=forward(node,s,hosts)=>match result{
                 Err(e) if reason(&e)=="direct_unreachable" && (!s.is_offline() || node.state().profile.personal.punch)=>
                     timeout(Duration::from_millis(220),s.reverse_tcp()).await.map_err(|_|e),
-                result=>result.map(|(link,_)|link)
+                result=>result
             }
         }
     })
@@ -299,7 +529,9 @@ pub fn paired_reverse(
                 st.tcp_ports[usize::from(dest.is_ipv6())]
             };
             ensure!(port != 0, "not_ready");
-            let (wire, simultaneous) = contact(&node, &peer, dest, port, true, true).await?;
+            let Handshake {
+                wire, simultaneous, ..
+            } = contact(&node, &peer, dest, port, true, true, false).await?;
             let mut link = Link::tcp(wire);
             let mut header = expected;
             if !simultaneous {
@@ -330,8 +562,17 @@ pub fn reverse(node: Arc<Engine>, s: Arc<Session>, hosts: Vec<SocketAddr>) {
             if !s.awaiting_direct() || !s.valid() || !node.state().approved(&s.peer) {
                 return Ok::<(), anyhow::Error>(());
             }
-            let (mut link, simultaneous) = race(&node, &s, &hosts).await?;
+            let Handshake {
+                wire,
+                simultaneous,
+                multiplexed,
+                ..
+            } = race(&node, &s, &hosts, true).await?;
             ensure!(s.awaiting_direct() && s.valid(), "expired");
+            if multiplexed {
+                return mux::serve(node.clone(), s.peer.clone(), wire);
+            }
+            let mut link = Link::tcp(wire);
             let mut header = s.header();
             if !simultaneous {
                 header[..4].copy_from_slice(b"AWAT");

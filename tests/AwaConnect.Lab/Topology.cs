@@ -10,6 +10,45 @@ internal static partial class Lab
 
     private static void Forward(int pid) => InNet(pid, ["sh", "-ec", "echo 1 > /proc/sys/net/ipv4/ip_forward"]);
 
+    private static bool PunchTcp(string mode) => mode is "stacked-tcp" or "stacked-random-tcp" or "stacked-no-udp";
+
+    private static bool NativeV6(string mode) => mode is "stacked-v6" or "stacked-v6-filtered";
+
+    // The broker has only an IPv4 address. Route a native /64 to the end
+    // hosts through the two actual gateways, without a second host NIC.
+    private static void RouteV6(int host, int home, int carrier, int n, bool blocked)
+    {
+        void Address6(int pid, string dev, string prefix, int index) =>
+            Ip(pid, "-6", "addr", "add", $"{prefix}{index}/64", "dev", dev, "nodad");
+        string outer = $"2001:db8:{n}:1::", middle = $"2001:db8:{n}:2::", local = $"2001:db8:{n}:3::";
+        foreach (int pid in new[] { 0, carrier, home })
+            InNet(pid, ["sh", "-ec", "echo 1 > /proc/sys/net/ipv6/conf/all/forwarding"]);
+        Address6(0, "wan" + n, outer, 1);
+        Address6(carrier, "outer", outer, 2);
+        Address6(carrier, "inner", middle, 1);
+        Address6(home, "outer", middle, 2);
+        Address6(home, "inner", local, 1);
+        Address6(host, "lan", local, 2);
+        Ip(0, "-6", "route", "add", local + "/64", "via", outer + "2");
+        Ip(carrier, "-6", "route", "add", local + "/64", "via", middle + "2");
+        Ip(carrier, "-6", "route", "add", "default", "via", outer + "1");
+        Ip(home, "-6", "route", "add", "default", "via", middle + "1");
+        Ip(host, "-6", "route", "add", "default", "via", local + "1");
+        // Forwarded packets need working link-local neighbour discovery
+        // on each hop. Do not count IPv6 DAD as an application timeout.
+        foreach (int pid in new[] { 0, carrier, home, host })
+            Until(() => InNet(pid, ["ip", "-6", "addr", "show", "tentative"]).Value == "", 5);
+        Nft(home, $$"""
+            table ip6 native {
+                chain forward {
+                    type filter hook forward priority filter; policy drop;
+                    {{(blocked ? "" : "ct state established,related accept")}}
+                    iifname "inner" oifname "outer" accept
+                }
+            }
+            """);
+    }
+
     private static void EnableNat(int gateway, int n, string mode, string wan, int port)
     {
         Forward(gateway);
@@ -20,6 +59,16 @@ internal static partial class Lab
         if (mode == "dependent")
             rules = $"oifname \"outer\" udp dport {port} snat to {wan}.2:{43000 + n}\n" +
                 $"oifname \"outer\" ip protocol udp snat to {wan}.2:{44000 + n}\n" + rules;
+        if (mode is "random" or "random-tcp" or "tcp" or "v6" or "v6-filtered")
+        {
+            // Disjoint pools make a lucky port match impossible. The private
+            // host is never told the address chosen for a flow to its peer.
+            rules = $"oifname \"outer\" ip daddr {CenterIp} ip protocol udp snat to {wan}.2:40000-45999 fully-random\n" +
+                $"oifname \"outer\" ip protocol udp snat to {wan}.2:46000-51999 fully-random\n" +
+                (mode == "random-tcp" ? $"oifname \"outer\" ip protocol tcp snat to {wan}.2:52000-59999 fully-random\n" : "") + rules;
+        }
+        if (mode == "no-udp")
+            policy = "iifname \"inner\" oifname \"outer\" ip protocol tcp accept";
         if (mode is "blocked" or "disabled")
             policy = $"iifname \"inner\" oifname \"outer\" ip daddr {CenterIp} tcp dport {port} accept";
         Nft(gateway, $$"""
@@ -51,6 +100,8 @@ internal static partial class Lab
         Dictionary<int, Gateway>? gateways = null)
     {
         int host = Machine(scope);
+        if (mode == "public-dependent") mode = n == 1 ? "public" : "dependent";
+        if (mode == "one-dependent") mode = n == 1 ? "dual" : "dependent";
         string wan = n == 1 ? "192.0.2" : "198.51.100";
         if (mode == "public" || mode == "single" && n == 1)
         {
@@ -64,7 +115,8 @@ internal static partial class Lab
             Wire(0, "wan" + n, gateway, "outer", wan + ".1", wan + ".2");
             Ip(gateway, "route", "add", "default", "via", wan + ".1");
             EnableNat(gateway, n, mode.Replace("stacked-", ""), wan, port);
-            if (mode is "stacked" or "stacked-dependent")
+            int outer = gateway;
+            if (mode == "stacked" || mode.StartsWith("stacked-", StringComparison.Ordinal))
             {
                 int home = Machine(scope);
                 string carrier = "100.64." + n;
@@ -76,6 +128,7 @@ internal static partial class Lab
             int subnet = mode == "overlap" ? 1 : n;
             Wire(gateway, "inner", host, "lan", $"10.{subnet}.0.1", $"10.{subnet}.0.2");
             Ip(host, "route", "add", "default", "via", $"10.{subnet}.0.1");
+            if (NativeV6(mode)) RouteV6(host, gateway, outer, n, mode == "stacked-v6-filtered");
         }
         Shape(host, delay, loss);
         return host;

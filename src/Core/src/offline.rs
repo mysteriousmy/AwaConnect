@@ -501,7 +501,7 @@ impl State {
             .unwrap_or_default();
         json!({"nearby":self.nearby.iter().filter(|(_,h)|pref.lan && h.expires>now()).map(|(p,_)|p).collect::<Vec<_>>(),"addresses":addresses,"simple":pref.simple,"paused":pref.paused,"resumable":pref.resume.len(),"lan":pref.lan,"tcp":pref.tcp,"punch":pref.punch,
             "transport":pref.transport,"carrier":pref.carrier,"days":pref.days,"permits":active,"pair":pref.pair.is_some(),"pairUntil":pref.pair.as_ref().map(|p|p.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
-            "extended":!self.proof_key.is_empty(),"tcpPorts":self.tcp_ports,
+            "extended":!self.proof_key.is_empty(),"tcpPorts":self.tcp_ports,"observedTcp":crate::tcp::observed(self).is_some(),
             "stun":pref.stun,"helper":pref.helper.as_ref().map(|c|json!({"address":c.card.address,"fingerprint":c.card.fingerprint(),
                 "connected":self.helper.connected,"relay":c.relay,"active":self.helper.relay,"observed":self.helper.peers.keys().collect::<Vec<_>>() })),"gateway":pref.gateway,"mapping":self.gateway,"mappedUdp":self.mapped[0].is_some(),"mappedTcp":self.mapped[1].is_some()})
     }

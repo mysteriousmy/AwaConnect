@@ -83,6 +83,7 @@ docs/verification/0.1.1.md
 docs/verification/0.1.2.md
 docs/verification/README.md
 docs/verification/android.md
+docs/verification/connectivity-lab.md
 docs/verification/data/gc.json
 docs/verification/data/linux-ui.json
 docs/verification/data/network.json
@@ -444,6 +445,7 @@ src/Core/src/store.rs
 src/Core/src/store/profiles.rs
 src/Core/src/stun.rs
 src/Core/src/tcp.rs
+src/Core/src/tcp/mux.rs
 src/Core/src/updates.rs
 src/Core/src/windows.rs
 src/Desktop/AwaConnect.Desktop.csproj

@@ -45,6 +45,9 @@ internal static class Host
             options.AddPolicy("renew", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.ClientCertificate is { } leaf ? Certificates.Id(leaf) : "anonymous", _ =>
                     new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(1) }));
+            options.AddPolicy("path", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.ClientCertificate is { } leaf ? Certificates.Id(leaf) : "anonymous", _ =>
+                    new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
         });
         builder.WebHost.ConfigureKestrel(options =>
         {
@@ -141,6 +144,7 @@ internal static class Host
             return Results.NoContent();
         }).RequireRateLimiting("personal");
         app.MapGet("/v1/control", ControlAsync);
+        app.MapGet("/v1/path/tcp", ObserveTcp).RequireRateLimiting("path");
         app.MapGet("/v1/relay", RelayAsync);
         app.MapPost("/v1/relay", RelayAsync);
         using var quic = QuicRelay.Start(quicPort, storage, certificates, app.Services.GetRequiredService<Broker>(),
@@ -183,6 +187,24 @@ internal static class Host
         return null;
     }
 
+    // The result goes only to the authenticated caller over this socket.
+    // Never use a forwarded address, a client-supplied port, or an ID in a
+    // query parameter. The broker's normal grant still gates the exchange.
+    private static Task ObserveTcp(HttpContext context, Registry registry)
+    {
+        if (Identify(context, registry) == null) return Task.CompletedTask;
+        if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding") ||
+            context.Connection.RemoteIpAddress is not { } address || context.Connection.RemotePort is < 1024 or > 65535)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return Task.CompletedTask;
+        }
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        context.Response.Headers["Awa-Observed-Tcp"] = new IPEndPoint(address, context.Connection.RemotePort).ToString();
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return Task.CompletedTask;
+    }
+
     private static async Task ControlAsync(HttpContext context, Registry registry, Broker broker)
     {
         var id = Identify(context, registry);
@@ -191,6 +213,8 @@ internal static class Host
         if (!context.WebSockets.IsWebSocketRequest || !context.WebSockets.WebSocketRequestedProtocols.Contains(Wire.Version) ||
             (run.Length != 0 && !Wire.IsHex(run, 32)))
         { context.Response.StatusCode = 400; return; }
+        if (context.Request.Headers["Awa-Path"] == "tcp-v1")
+            context.Response.Headers["Awa-Path"] = "tcp-v1";
         using var ws = await context.WebSockets.AcceptWebSocketAsync(Wire.Version);
         var client = new Control(id, ws, new DateTimeOffset(context.Connection.ClientCertificate!.NotAfter).ToUnixTimeSeconds(),
             run.Length == 0 ? null : run) { Extended = context.Request.Headers["Awa-Features"].ToString() == "personal-v1" };

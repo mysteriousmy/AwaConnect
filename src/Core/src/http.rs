@@ -61,12 +61,20 @@ pub(crate) async fn connect_alpn(
         Host::Ipv4(ip) => ip.to_string(),
         Host::Ipv6(ip) => ip.to_string(),
     };
-    let name = ServerName::try_from(host.clone())?;
     let (socket, alternate) = crate::dial::tcp(
         &host,
         url.port_or_known_default().context("invalid_endpoint")?,
     )
     .await?;
+    Ok((secure_socket(socket, host, config).await?, alternate))
+}
+
+async fn secure_socket(
+    socket: TcpStream,
+    host: String,
+    config: Arc<ClientConfig>,
+) -> Result<Secure> {
+    let name = ServerName::try_from(host)?;
     socket.set_nodelay(true)?;
     let stream = TlsConnector::from(config)
         .connect(name, socket)
@@ -85,7 +93,40 @@ pub(crate) async fn connect_alpn(
             };
             anyhow::Error::new(e).context(name)
         })?;
-    Ok((stream, alternate))
+    Ok(stream)
+}
+
+// The socket is bound to the actual TCP listener port, with the destination
+// fixed to the negotiated control endpoint. Never follow a redirect.
+pub(crate) async fn observed_tcp(
+    socket: TcpStream,
+    endpoint: &str,
+    identity: &Identity,
+) -> Result<SocketAddr> {
+    let url = identity::https(endpoint)?;
+    let host = url.host().context("invalid_endpoint")?;
+    let host = match host {
+        Host::Domain(d) => d.to_string(),
+        Host::Ipv4(ip) => ip.to_string(),
+        Host::Ipv6(ip) => ip.to_string(),
+    };
+    let io = secure_socket(socket, host, identity.center.clone()).await?;
+    ensure!(
+        io.get_ref().1.alpn_protocol() == Some(&b"http/1.1"[..]),
+        "center_protocol"
+    );
+    let request = Request::get("/v1/path/tcp")
+        .header("Host", authority(&url))
+        .header("Connection", "close")
+        .body(Full::new(Bytes::new()))?;
+    let res = call(io, request).await?;
+    ensure!(res.status() == StatusCode::NO_CONTENT, "center_protocol");
+    Ok(res
+        .headers()
+        .get("Awa-Observed-Tcp")
+        .context("center_protocol")?
+        .to_str()?
+        .parse()?)
 }
 
 pub async fn call(
@@ -232,6 +273,7 @@ pub struct Routes {
     pub local: IpAddr,
     pub remote: SocketAddr,
     pub alternate: Option<(IpAddr, SocketAddr)>,
+    pub tcp_observer: bool,
 }
 
 // UDP connect performs local route selection without sending a packet.
@@ -256,6 +298,7 @@ pub async fn control(identity: &Identity, endpoint: &str, run: &str) -> Result<(
         .headers_mut()
         .insert("Sec-WebSocket-Protocol", PROTOCOL.parse()?);
     request.headers_mut().insert("Awa-Run", run.parse()?);
+    request.headers_mut().insert("Awa-Path", "tcp-v1".parse()?);
     request
         .headers_mut()
         .insert("Awa-Features", "personal-v1".parse()?);
@@ -290,6 +333,7 @@ pub async fn control(identity: &Identity, endpoint: &str, run: &str) -> Result<(
             local,
             remote,
             alternate: alternate.and_then(route_for),
+            tcp_observer: res.headers().get("Awa-Path").is_some_and(|h| h == "tcp-v1"),
         },
     ))
 }
@@ -302,23 +346,45 @@ pub(crate) async fn peer_tls(
     outgoing: bool,
     tunnel: impl Duplex + 'static,
 ) -> Result<Tunnel> {
+    Ok(negotiated_peer_tls(identity, peer, outgoing, tunnel, false)
+        .await?
+        .0)
+}
+
+pub(crate) async fn negotiated_peer_tls(
+    identity: &Identity,
+    peer: &str,
+    outgoing: bool,
+    tunnel: impl Duplex + 'static,
+    multiplex: bool,
+) -> Result<(Tunnel, bool)> {
     let inner: tokio_rustls::TlsStream<_> = if outgoing {
-        TlsConnector::from(identity.client.clone())
+        let mut cfg = identity.client.clone();
+        if multiplex {
+            Arc::make_mut(&mut cfg)
+                .alpn_protocols
+                .insert(0, crate::tcp::mux::ALPN.to_vec());
+        }
+        TlsConnector::from(cfg)
             .connect(ServerName::try_from(PEER_NAME)?, tunnel)
             .await
             .context("peer_tls")?
             .into()
     } else {
-        TlsAcceptor::from(identity.server.clone())
+        TlsAcceptor::from(crate::tcp::mux::server(identity, multiplex))
             .accept(tunnel)
             .await
             .context("peer_tls")?
             .into()
     };
     let tls = inner.get_ref().1;
-    ensure!(tls.alpn_protocol() == Some(ALPN), "peer_protocol");
+    let negotiated = multiplex && tls.alpn_protocol() == Some(crate::tcp::mux::ALPN);
+    ensure!(
+        negotiated || tls.alpn_protocol() == Some(ALPN),
+        "peer_protocol"
+    );
     identity::check_pin(tls.peer_certificates(), peer)?;
-    Ok(Box::new(inner))
+    Ok((Box::new(inner), negotiated))
 }
 
 // The inner TLS close_notify is the directional FIN. Propagating it to the

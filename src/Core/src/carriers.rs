@@ -219,6 +219,8 @@ impl Pending {
             Box::new(Framed {
                 pipe,
                 rest: Bytes::new(),
+                direct: None,
+                finished: false,
             }),
             kind,
         ))
@@ -243,6 +245,20 @@ enum Pipe {
 struct Framed {
     pipe: Pipe,
     rest: Bytes,
+    direct: Option<Arc<()>>,
+    finished: bool,
+}
+pub(crate) fn direct_stream(
+    rx: h2::RecvStream,
+    tx: h2::SendStream<Bytes>,
+    active: Arc<()>,
+) -> Tunnel {
+    Box::new(Framed {
+        pipe: Pipe::H2(rx, tx),
+        rest: Bytes::new(),
+        direct: Some(active),
+        finished: false,
+    })
 }
 impl AsyncRead for Framed {
     fn poll_read(
@@ -309,6 +325,17 @@ impl AsyncWrite for Framed {
         Poll::Ready(Ok(()))
     }
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Cx<'_>) -> Poll<io::Result<()>> {
-        self.poll_flush(cx)
+        let mut this = self;
+        let io = this.as_mut().get_mut();
+        // The direct stream is inside mTLS. It has its own FIN. The relay
+        // tunnel uses the inner TLS close_notify instead, as before.
+        if io.direct.is_some()
+            && !io.finished
+            && let Pipe::H2(_, tx) = &mut io.pipe
+        {
+            tx.send_data(Bytes::new(), true).map_err(io::Error::other)?;
+            io.finished = true;
+        }
+        this.poll_flush(cx)
     }
 }

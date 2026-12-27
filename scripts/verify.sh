@@ -163,6 +163,17 @@ case ${1:-unit} in
         net_test personal_outage
         ;;
     network) network_checks 1 ;;
+    traversal)
+        peers
+        require_tools nft tc nsenter
+        for mode in public-dependent one-dependent stacked stacked-rewrite dependent stacked-dependent \
+                stacked-random stacked-v6 stacked-v6-filtered stacked-tcp stacked-no-udp stacked-random-tcp; do
+            net_test topology "$mode" --count 1 --cold 5
+        done
+        for mode in stacked-v6 stacked-tcp stacked-no-udp; do
+            net_test topology "$mode" --count 3 --parallel
+        done
+        ;;
     matrix) network_checks 100 ;;
     datagrams) datagram_checks ;;
     latency) latency_checks ;;
@@ -204,7 +215,7 @@ case ${1:-unit} in
         dotnet test tests/AwaConnect.Build.Tests -c Release -p:RestoreLockedMode=true
         ;;
     *)
-        echo "Usage: $0 [unit|integration|mesh|personal|personal-soak|network|matrix|datagrams|latency|mixed|performance|desktop|web|release]" >&2
+        echo "Usage: $0 [unit|integration|mesh|personal|personal-soak|network|traversal|matrix|datagrams|latency|mixed|performance|desktop|web|release]" >&2
         exit 2
         ;;
 esac

@@ -167,6 +167,8 @@ pub struct State {
     pub personal_status: crate::personal::Status,
     pub proof_key: String,
     pub tcp_ports: [u16; 2],
+    pub tcp_observer: Option<crate::tcp::Observer>,
+    pub tcp_paths: HashMap<String, crate::tcp::Slot>,
     pub discovery_port: u16,
     pub gateway: [crate::gateway::Status; 2],
     pub mapped: [Option<SocketAddr>; 2],
@@ -396,6 +398,8 @@ impl State {
 
     pub fn retain_contacts(&mut self) {
         self.contacts.retain(|k, _| self.members.contains_key(k));
+        self.tcp_paths
+            .retain(|k, _| self.members.get(k).is_some_and(|m| m.online));
     }
 
     fn pressure(&self, direct: Option<&Direct>) -> Value {
@@ -433,6 +437,8 @@ impl State {
         self.sender = None;
         self.ping = None;
         self.observed = [None; 2];
+        self.tcp_observer = None;
+        self.tcp_paths.clear();
         self.alternate = None;
         self.local = None;
         self.relay = false;
@@ -521,6 +527,7 @@ impl State {
     }
     pub fn cancel_peer(&mut self, peer: &str) {
         self.contacts.remove(peer);
+        self.tcp_paths.remove(peer);
         for session in self.sessions.values().filter(|s| s.peer == peer) {
             session.stop.cancel();
         }
@@ -537,6 +544,7 @@ pub struct Engine {
     /// Bound speculative TLS connections per local agent, separate from QUIC
     /// and from the controller's limit on actual relay reservations.
     pub relay_preflights: tokio::sync::Semaphore,
+    pub tcp_channels: Arc<tokio::sync::Semaphore>,
     pub changed: Notify,
     pub operations: tokio::sync::Mutex<()>,
     pub update_lock: tokio::sync::Mutex<()>,
@@ -568,6 +576,7 @@ impl Engine {
             direct: OnceLock::new(),
             pending_udp: Mutex::new([None, None]),
             relay_preflights: tokio::sync::Semaphore::new(4),
+            tcp_channels: Arc::new(tokio::sync::Semaphore::new(24)),
             changed: Notify::new(),
             operations: tokio::sync::Mutex::new(()),
             update_lock: tokio::sync::Mutex::new(()),
@@ -582,6 +591,8 @@ impl Engine {
                 personal_status: Default::default(),
                 proof_key: String::new(),
                 tcp_ports: [0; 2],
+                tcp_observer: None,
+                tcp_paths: HashMap::new(),
                 discovery_port: 0,
                 gateway: Default::default(),
                 mapped: [None; 2],

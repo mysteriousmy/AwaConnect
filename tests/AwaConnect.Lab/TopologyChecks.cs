@@ -10,6 +10,9 @@ internal static partial class Lab
         return new { phase = state.S("phase"), events = state.A("events").Take(8).Select(e => e.S("code")), totals = state["totals"] };
     }
 
+    private static bool HasTcpObservation(Agent agent) =>
+        agent.Status()["personal"]?["observedTcp"]?.GetValue<bool>() == true;
+
     private static Task<T> InPeer<T>(int pid, Func<T> job)
     {
         Check(privateNetwork && pid > 0);
@@ -60,6 +63,7 @@ internal static partial class Lab
     {
         List<double> times = [], ready = [], endToEnd = [];
         Dictionary<string, long> selected = new() { ["direct"] = 0, ["relay"] = 0 };
+        Dictionary<string, int> carriers = [];
         var discovery = new[] { "observed", "pending" }.ToDictionary(k => k,
             _ => new Dictionary<string, long> { ["attempts"] = 0, ["direct"] = 0, ["relay"] = 0 });
         for (int i = 0; i < attempts; i++)
@@ -70,10 +74,12 @@ internal static partial class Lab
             foreach (var (n, node) in new[] { (1, a), (2, b) })
             {
                 node.Args = mode == "restart" ? [] : ["--udp-port", (31000 + n * 1000 + i).ToString()];
-                if (mode is "rewrite" or "dependent" or "stacked-dependent")
+                if (mode is "rewrite" or "stacked-rewrite" or "dependent" or "stacked-dependent"
+                    || n == 2 && mode is "one-dependent" or "public-dependent")
                 {
                     var g = gateways[n];
-                    var probe = mode == "rewrite" ? "" : $"add rule ip fixture post oifname \"outer\" udp dport {g.Port} snat to {g.Wan}.2:{45000 + i}";
+                    var probe = mode is "rewrite" or "stacked-rewrite" ? "" :
+                        $"add rule ip fixture post oifname \"outer\" udp dport {g.Port} snat to {g.Wan}.2:{45000 + i}";
                     Nft(g.Pid, $"""
                         flush chain ip fixture post
                         {probe}
@@ -86,7 +92,10 @@ internal static partial class Lab
             using (Inside(apid)) a.Start();
             using (Inside(bpid)) b.Start();
             foreach (var (node, peer) in new[] { (a, b), (b, a) })
+            {
                 Until(() => node.Online() && node.Status().A("devices").Any(d => d.B("online") && d.Id() == peer.Id));
+                if (PunchTcp(mode)) Until(() => TcpReady(node));
+            }
             bool observed = false;
             var dest = Await(() =>
             {
@@ -104,6 +113,8 @@ internal static partial class Lab
                 times.Add(result.D("firstMs"));
                 endToEnd.Add(result.D("fromStartupMs"));
                 var counts = a.Status().At("totals");
+                string carrier = Contact(a).S("carrier");
+                carriers[carrier] = carriers.GetValueOrDefault(carrier) + 1;
                 foreach (var k in selected.Keys)
                 {
                     selected[k] += counts.L(k);
@@ -117,6 +128,7 @@ internal static partial class Lab
             attempts,
             successes = times.Count,
             selected,
+            carriers,
             expected,
             discoveryAtRequest = discovery,
             startupP95Ms = Percentile(ready, 95),
@@ -168,10 +180,15 @@ internal static partial class Lab
         string? budget = options.Get("--max-cold-p95-ms");
         double loss = options.Number("--loss", 0);
         string mode = options.Next();
+        bool baseline = options.Flag("--baseline");
+        bool parallel = options.Flag("--parallel");
         options.End();
         Check(mode is "public" or "single" or "dual" or "stacked" or "stacked-dependent" or "rewrite" or "collision" or
-            "restart" or "dependent" or "blocked" or "disabled" or "cut" or "overlap");
+            "restart" or "dependent" or "blocked" or "disabled" or "cut" or "overlap" or
+            "public-dependent" or "one-dependent" or "stacked-random" or "stacked-rewrite" ||
+            NativeV6(mode) || PunchTcp(mode));
         Check(delay is >= 0 and <= 2000 && peerDelay is >= 0 and <= 2000 && loss is >= 0 and <= 100);
+        Check(!parallel || loss == 0 && mode is not ("disabled" or "cut"));
         Check(budget == null || (cold > 0 && mode is not ("disabled" or "cut") && int.Parse(budget) >= 1));
         Check(mib is >= 0 and <= 1024 && count is >= 1 and <= 10000 && cold is >= 0 and <= 1000);
         Isolated();
@@ -190,12 +207,20 @@ internal static partial class Lab
             udp = scope.Own(new Echo("udp"));
         }
         c.Trust(a, b);
-        var result = Fields(new { topology = mode, delayMs = delay, peerDelayMs = peerDelay, lossPercent = loss });
+        if (PunchTcp(mode))
+        {
+            foreach (var node in new[] { a, b }) node.Call("paths", new { tcp = true, punch = true });
+            Until(() => TcpReady(a) && TcpReady(b));
+        }
+        var result = Fields(new { topology = mode, baseline, delayMs = delay, peerDelayMs = peerDelay, lossPercent = loss });
         try
         {
-            var (_, access, dest) = echo.Link(a, b);
+            var (service, access, dest) = echo.Link(a, b);
             var udest = udp.Link(a, b).Dest;
-            string expected = mode is "blocked" or "dependent" or "stacked-dependent" ? "relay" : "direct";
+            if (PunchTcp(mode)) result["tcpAtRequest"] = Fields(new { source = HasTcpObservation(a), target = HasTcpObservation(b) });
+            string expected = mode is "blocked" or "dependent" or "one-dependent" or "stacked-dependent"
+                or "stacked-random" or "stacked-v6-filtered" or "stacked-random-tcp"
+                || baseline && (NativeV6(mode) || PunchTcp(mode)) ? "relay" : "direct";
             using (Inside(apid))
             {
                 if (mode == "disabled")
@@ -231,6 +256,45 @@ internal static partial class Lab
                         using var client = Udp(udest, 10);
                         client.RoundTrip(RandomBytes(1000));
                         result["udp"] = true;
+                        var flow = Applications(a).Single(f => f.S("protocol") == "udp");
+                        result["udpPath"] = flow.S("path");
+                        result["udpCarrier"] = flow.S("carrier");
+                        result["udpFamily"] = flow.Opt("family");
+                        if (parallel)
+                        {
+                            // Keep the UDP mapping active while additional app
+                            // streams start, as in a game streaming session.
+                            long hits = echo.Hits;
+                            var before = a.Status().At("totals");
+                            Task.WhenAll(Enumerable.Range(0, 6).Select(i => InPeer(apid, () =>
+                            {
+                                using var socket = Tcp(dest, [.. "parallel"u8, (byte)i]);
+                                return true;
+                            }))).GetAwaiter().GetResult();
+                            client.RoundTrip(RandomBytes(1000));
+                            var after = a.Status().At("totals");
+                            long direct = after.L("direct") - before.L("direct");
+                            long relay = after.L("relay") - before.L("relay");
+                            result["parallel"] = Fields(new { direct, relay, accepts = echo.Hits - hits });
+                            Check(direct + relay == 6 && echo.Hits == hits + 6);
+                            Check((expected == "direct" ? direct : relay) == 6);
+                            if (cold == 0)
+                            {
+                                using var last = Tcp(dest, "before revoke");
+                                b.Call("disable", new { id = service.Id() });
+                                Check(last.Closed() && Rejected(dest) && echo.Hits == hits + 7);
+                                // A different service on this very same
+                                // transport keeps its own, independent grant.
+                                client.RoundTrip(RandomBytes(1000));
+                                result["selectiveRevoke"] = true;
+                            }
+                        }
+                        if (NativeV6(mode) || PunchTcp(mode))
+                        {
+                            Check(flow.S("path") == expected);
+                            if (expected == "direct")
+                                Check(NativeV6(mode) ? flow.S("family") == "ipv6" : flow.S("carrier") == "tcp");
+                        }
                     }
                     Check(result["totals"].L(expected) >= .95 * count && result["response"].I("successes") >= .99 * count);
                 }
@@ -245,6 +309,7 @@ internal static partial class Lab
         }
         catch
         {
+            if (PunchTcp(mode)) result["tcpAtEnd"] = Fields(new { source = HasTcpObservation(a), target = HasTcpObservation(b) });
             Print(new { a = Summary(a), b = Summary(b), partial = result });
             throw;
         }
