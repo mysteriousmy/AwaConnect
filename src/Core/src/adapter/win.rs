@@ -175,7 +175,7 @@ fn configure(luid: NET_LUID_LH, plans: &[Plan], remove: Option<&Plan>) -> Result
                 entry.NextHop = sockaddr(Ipv4Addr::UNSPECIFIED);
                 ensure!(del_route(&entry) == 0, "adapter_denied");
             }
-            if let Some(dst) = p.remote6() {
+            for dst in p.routes6() {
                 let mut entry = MIB_IPFORWARD_ROW2::default();
                 init_route(&mut entry);
                 entry.InterfaceLuid = luid;
@@ -183,18 +183,18 @@ fn configure(luid: NET_LUID_LH, plans: &[Plan], remove: Option<&Plan>) -> Result
                 entry.DestinationPrefix.PrefixLength = 128;
                 entry.NextHop = sockaddr6(Ipv6Addr::UNSPECIFIED);
                 ensure!(del_route(&entry) == 0, "adapter_denied");
-                if plans.iter().all(|p| p.local6().is_none()) {
-                    let del_addr = ip_helper!(
-                        DeleteUnicastIpAddressEntry,
-                        *const MIB_UNICASTIPADDRESS_ROW,
-                        u32
-                    );
-                    let mut address = MIB_UNICASTIPADDRESS_ROW::default();
-                    init_address(&mut address);
-                    address.InterfaceLuid = luid;
-                    address.Address = sockaddr6(p.local6().context("invalid_network")?);
-                    ensure!(del_addr(&address) == 0, "adapter_denied");
-                }
+            }
+            if p.local6().is_some() && plans.iter().all(|p| p.local6().is_none()) {
+                let del_addr = ip_helper!(
+                    DeleteUnicastIpAddressEntry,
+                    *const MIB_UNICASTIPADDRESS_ROW,
+                    u32
+                );
+                let mut address = MIB_UNICASTIPADDRESS_ROW::default();
+                init_address(&mut address);
+                address.InterfaceLuid = luid;
+                address.Address = sockaddr6(p.local6().context("invalid_network")?);
+                ensure!(del_addr(&address) == 0, "adapter_denied");
             }
             return Ok(());
         }
@@ -237,7 +237,7 @@ fn configure(luid: NET_LUID_LH, plans: &[Plan], remove: Option<&Plan>) -> Result
         }
         if let Some(local) = plans.iter().find_map(Plan::local6) {
             configure_address(AF_INET6, sockaddr6(local), 128)?;
-            for dst in plans.iter().filter_map(Plan::remote6) {
+            for dst in plans.iter().flat_map(Plan::routes6) {
                 route(sockaddr6(dst), 128, sockaddr6(Ipv6Addr::UNSPECIFIED))?;
             }
         }

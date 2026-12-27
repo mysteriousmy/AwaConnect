@@ -97,6 +97,7 @@ pub fn loopback_listener(addr: SocketAddr) -> bool {
 #[serde(rename_all = "lowercase")]
 pub enum Congestion {
     #[default]
+    Auto,
     Cubic,
     Bbr,
 }
@@ -252,7 +253,11 @@ impl Share {
                 && is_hex(&self.mapping, 32)
                 && (1..=i32::MAX as u32).contains(&self.revision)
                 && accepts_name(&self.name)
-                && crate::catalog::valid(self.protocol, self.network, self.bundle.as_ref()),
+                && crate::catalog::valid(
+                    self.protocol,
+                    self.network.as_ref(),
+                    self.bundle.as_ref()
+                ),
             "invalid_share"
         );
         Ok(())
@@ -309,6 +314,14 @@ impl Access {
 }
 
 impl Profile {
+    // A catalog belongs to its publisher. Two previously independent
+    // households can pair without renumbering either one's existing mesh.
+    pub fn network_for(&self, peer: &str) -> Option<&str> {
+        self.personal
+            .paired(peer)
+            .and_then(|g| g.home.as_deref())
+            .or_else(|| self.network_id())
+    }
     pub fn network_id(&self) -> Option<&str> {
         self.center
             .as_ref()
@@ -336,20 +349,22 @@ impl Profile {
         let mut ids = BTreeSet::new();
         for entry in &self.services {
             ensure!(
-                crate::catalog::valid(entry.protocol, entry.network, entry.bundle.as_ref())
-                    && if entry.protocol == Protocol::Ip {
-                        entry.target == crate::mesh::marker()
-                            && entry.allow.len() <= 1
-                            && entry.allow.iter().all(|guest| {
-                                entry.network.is_some_and(|n| {
-                                    self.network_id()
-                                        .is_some_and(|i| n.bound(i, &self.id, guest))
-                                })
+                crate::catalog::valid(
+                    entry.protocol,
+                    entry.network.as_ref(),
+                    entry.bundle.as_ref()
+                ) && if entry.protocol == Protocol::Ip {
+                    entry.target == crate::mesh::marker()
+                        && entry.allow.len() <= 1
+                        && entry.allow.iter().all(|guest| {
+                            entry.network.as_ref().is_some_and(|n| {
+                                self.network_id()
+                                    .is_some_and(|i| n.bound(i, &self.id, guest))
                             })
-                    } else {
-                        local_target(entry.target)
-                    }
-                    && entry.expires <= MAX_TIMESTAMP
+                        })
+                } else {
+                    local_target(entry.target)
+                } && entry.expires <= MAX_TIMESTAMP
                     && stored_name_ok(&entry.name)
                     && is_hex(&entry.id, 32)
                     && ids.insert(&entry.id)
@@ -363,8 +378,12 @@ impl Profile {
             ensure!(
                 is_hex(&access.id, 32)
                     && ids.insert(&access.id)
-                    && self.network_id() == Some(access.share.instance.as_str())
-                    && access.share.network.is_none_or(|n| n.bound(
+                    && (self.network_for(&access.share.peer)
+                        == Some(access.share.instance.as_str())
+                        || !access.enabled
+                            && self.personal.pair.is_some()
+                            && !self.trusted.contains_key(&access.share.peer))
+                    && access.share.network.as_ref().is_none_or(|n| n.bound(
                         &access.share.instance,
                         &access.share.peer,
                         &self.id

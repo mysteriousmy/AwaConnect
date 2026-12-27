@@ -42,6 +42,8 @@ internal static partial class Lab
         ["demo"] = Demo,
         ["ui_fixture"] = UiFixture,
         ["udp_quality"] = UdpQuality,
+        ["stream_quality"] = StreamQuality,
+        ["session_recovery"] = SessionRecovery,
         ["competing"] = Competing,
         ["gigabit"] = Gigabit,
         ["latency"] = Latency,

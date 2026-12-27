@@ -19,6 +19,13 @@ use tokio_util::sync::CancellationToken;
 pub enum Action {
     /// Local device, roster, mappings, sessions and counters.
     Status {},
+    /// Read network behavior, without exposing endpoint addresses. --refresh
+    /// only queries an explicitly enabled RFC 5780 server.
+    Nat {
+        #[arg(long)]
+        #[serde(default)]
+        refresh: bool,
+    },
     /// Change device-wide appearance and GitHub update preferences. Omitted fields are kept.
     Preferences {
         #[arg(long, value_enum)]
@@ -134,6 +141,18 @@ pub enum Action {
         name: String,
         #[arg(long, value_delimiter = ',')]
         allow: Vec<String>,
+        /// Allow the selected members to reach one another through this device.
+        #[arg(long)]
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        interconnect: bool,
+        /// Try short-lived QUIC links for group traffic only. Requires --interconnect.
+        #[arg(long, requires = "interconnect")]
+        #[serde(
+            default,
+            rename = "memberDirect",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        member_direct: bool,
         /// Expose only the specified LAN destination(s), never the gateway itself.
         #[arg(long)]
         subnet: Option<Prefix>,
@@ -282,6 +301,11 @@ pub enum Action {
         #[arg(long)]
         id: String,
     },
+    /// End this device's live connections while retaining its trusted pin and permissions.
+    DisconnectPeer {
+        #[arg(long)]
+        id: String,
+    },
     /// Discard controller state and reconnect now.
     Reconnect {},
     /// Open the installed WebAssembly console on loopback until disabled or restarted.
@@ -338,6 +362,11 @@ pub enum Action {
         /// Optional STUN server IP:port for signed file exchanges. Set "off" to clear.
         #[arg(long)]
         stun: Option<String>,
+        /// Enable optional UDP NAT discovery with your STUN service and
+        /// share the result category (no addresses) on authenticated catalogs.
+        #[arg(long)]
+        #[serde(rename = "natCheck", skip_serializing_if = "Option::is_none")]
+        nat_check: Option<bool>,
         /// Trusted helper card. Use off to remove it.
         #[arg(long)]
         helper: Option<String>,
@@ -465,7 +494,7 @@ pub(crate) fn share(p: &Profile, route: &Service) -> Result<Share> {
         revision: route.revision,
         name: route.name.clone(),
         protocol: route.protocol,
-        network: route.network,
+        network: route.network.clone(),
         bundle: route.bundle.clone(),
     })
 }
@@ -481,13 +510,14 @@ fn import(p: &Profile, code: &str) -> Result<Share> {
 }
 pub(crate) fn validate_import(p: &Profile, share: &Share) -> Result<()> {
     ensure!(
-        share.instance == p.network_id().context("not_ready")?,
+        share.instance == p.network_for(&share.peer).context("not_ready")?,
         "instance_mismatch"
     );
     ensure!(p.trusted.contains_key(&share.peer), "not_trusted");
     ensure!(
         share
             .network
+            .as_ref()
             .is_none_or(|n| n.bound(&share.instance, &share.peer, &p.id)),
         "invalid_network"
     );
@@ -505,6 +535,13 @@ fn policy(profile: &Profile, allow: &BTreeSet<String>, expires: u64) -> Result<(
     ensure!(
         allow.iter().all(|k| profile.trusted.contains_key(k)),
         "not_trusted"
+    );
+    ensure!(
+        allow.iter().all(|id| profile
+            .personal
+            .paired(id)
+            .is_none_or(|grant| grant.until > now())),
+        "pair_expired"
     );
     ensure!(expires == 0 || expires > now(), "expired");
     Ok(())
@@ -525,7 +562,7 @@ fn check_listener(node: &Engine, entry: &Access) -> Result<()> {
     Ok(())
 }
 
-async fn reserve(node: &Engine, entry: &Access) -> Result<Bound> {
+pub(crate) async fn reserve(node: &Engine, entry: &Access) -> Result<Bound> {
     check_listener(node, entry)?;
     let bound = Bound::bind(entry).await?;
     let address = bound.addr();
@@ -538,7 +575,7 @@ async fn reserve(node: &Engine, entry: &Access) -> Result<Bound> {
     Ok(bound)
 }
 
-fn same_access(a: &Access, b: &Access) -> bool {
+pub(crate) fn same_access(a: &Access, b: &Access) -> bool {
     a.id == b.id
         || (a.share.peer == b.share.peer
             && a.source == b.source
@@ -561,15 +598,20 @@ pub async fn restore(node: &Arc<Engine>) {
             match reserve(node, item).await {
                 Ok(bound) => held.push(bound),
                 Err(e) => {
-                    error = Some(reason(&e));
+                    error = Some((reason(&e), item.id.clone()));
                     break;
                 }
             }
         }
-        if let Some(code) = error {
+        if let Some((failure, failed)) = error {
             drop(held);
             let mut st = node.state();
             for item in batch {
+                let code = if item.id == failed {
+                    failure
+                } else {
+                    "bundle_pending"
+                };
                 st.event(code, Some(&item.id));
                 st.listeners.insert(
                     item.id,
@@ -637,6 +679,11 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         }
         Action::Gateway {} => return Ok(crate::gateway::inspect().await.unwrap_or(Value::Null)),
         Action::Status {} => return Ok(node.status()),
+        Action::Nat { refresh } => {
+            crate::stun::behavior::schedule(node, refresh);
+            let st = node.state();
+            return Ok(st.nat.view(&st, node.opts.mode));
+        }
         Action::Discover { id, mode } => return catalog::discover(node, id, mode).await,
         Action::Preview { code } => {
             return catalog::describe(&catalog::decode(&node.state().profile, &code)?);
@@ -651,6 +698,19 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Diagnose {} => return Ok(node.diagnostic()),
         Action::Reconnect {} => {
             node.changed.notify_one();
+            return Ok(json!({}));
+        }
+        Action::DisconnectPeer { id } => {
+            let mut st = node.state();
+            ensure!(st.profile.trusted.contains_key(&id), "not_trusted");
+            st.cancel_peer(&id);
+            if let Some(control) = st.coord.remove(&id) {
+                control.close();
+            }
+            if let Some(d) = node.direct.get() {
+                d.discard(&id);
+            }
+            st.event("disconnected", None);
             return Ok(json!({}));
         }
         Action::Disconnect { id } => {
@@ -695,7 +755,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             (old.clone(), st.profile.id.clone())
         };
         let active = node.identity.get().context("not_ready")?;
-        let next = http::renew(active, &old, &id).await?;
+        let next = http::renew(&active, &old, &id).await?;
         let key = active.prepare_renewal(&next, &id)?;
         Some((old.certificate, next, active, key))
     } else {
@@ -738,7 +798,9 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
     let mut hints = None;
     let mut renewal = None;
     let mut listen_for_reply = false;
+    let mut callback = crate::pairing::exchange::Callback::default();
     let mut confirmed = None;
+    let mut approved_ticket = None;
     let mut output = json!({});
     let group = |id: &str| -> Vec<String> {
         if let Some(service) = p.services.iter().find(|s| s.id == id) {
@@ -815,7 +877,19 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             auto_reply,
         } => {
             listen_for_reply = auto_reply && peer.is_none();
-            output = crate::pairing::export(node, &mut p, days, peer, fixed, None).await?;
+            if listen_for_reply {
+                callback = crate::pairing::exchange::prepare(node, &p).await?;
+            }
+            output = crate::pairing::export(
+                node,
+                &mut p,
+                days,
+                peer,
+                fixed,
+                None,
+                std::mem::take(&mut callback.addresses),
+            )
+            .await?;
             "pair_exported"
         }
         Action::PairSend {
@@ -843,6 +917,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     .await?;
             identity = Some(id);
             output = data;
+            approved_ticket = Some(ticket);
             confirmed = Some(fingerprint);
             "paired"
         }
@@ -905,6 +980,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             lan,
             gateway,
             stun,
+            nat_check,
             helper,
             helper_relay,
             map_tcp,
@@ -948,6 +1024,12 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     ensure!(crate::direct::allowed(addr, false), "invalid_request");
                     Some(addr)
                 }
+            }
+            if let Some(enabled) = nat_check {
+                p.personal.nat_check = enabled;
+            }
+            if p.personal.stun.is_none() {
+                p.personal.nat_check = false;
             }
             if let Some(token) = gateway {
                 if token == "off" {
@@ -1097,10 +1179,19 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     close.push(a.id.clone());
                 }
             }
+            if let Some(book) = &mut p.personal.pair {
+                book.peers.remove(&id);
+                // Revoke outstanding offers too. A queued approval must never
+                // restore a pin that the owner has just removed.
+                p.personal.offer = None;
+                identity = Some(Arc::new(Identity::standalone(&node.store, &p.id, book)?));
+            }
             evict = Some(id);
             "untrusted"
         }
         Action::PublishMesh {
+            interconnect,
+            member_direct,
             name,
             allow,
             subnet,
@@ -1121,11 +1212,24 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 "offline"
             );
             policy(&p, &peers, expires)?;
+            ensure!(!member_direct || interconnect, "invalid_network");
+            let members = if interconnect {
+                ensure!(subnet.is_none(), "invalid_network");
+                Some(mesh::Members::new(
+                    p.network_id().context("not_ready")?,
+                    &peers,
+                    kind,
+                    member_direct,
+                )?)
+            } else {
+                None
+            };
             let mut ids = Vec::new();
             for peer in peers {
-                let network =
+                let mut network =
                     Network::group(p.network_id().context("not_ready")?, &p.id, &peer, subnet)
                         .with_options(kind, mtu)?;
+                network.members = members.clone();
                 ensure!(network.valid(), "address_collision");
                 let b = Service {
                     id: id(16),
@@ -1190,7 +1294,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 network: Some(network),
                 bundle: None,
             };
-            output = json!({"id":b.id,"network":network,"code":share(&p,&b)?.encode()?});
+            output = json!({"id":b.id,"network":b.network,"code":share(&p,&b)?.encode()?});
             route_id = Some(mapping);
             p.services.push(b);
             "published"
@@ -1402,7 +1506,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     );
                 }
                 ensure!(
-                    b.network.is_none_or(|n| !n.mesh) || allow.is_subset(&b.allow),
+                    b.network.as_ref().is_none_or(|n| !n.mesh) || allow.is_subset(&b.allow),
                     "invalid_network"
                 );
                 b.allow = allow.clone();
@@ -1512,6 +1616,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Disable { id } => {
             let ids = group(&id);
             p.personal.resume.retain(|k| !ids.contains(k));
+            p.personal.withdrawn.retain(|k| !ids.contains(k));
             ensure!(!ids.is_empty(), "unknown_route");
             for b in p.services.iter_mut().filter(|s| ids.contains(&s.id)) {
                 b.enabled = false;
@@ -1555,6 +1660,14 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         peers.retain(|peer, _| b.allow.contains(peer));
         !peers.is_empty()
     });
+    let handshake = if let Some(id) = identity
+        .as_ref()
+        .filter(|_| p.personal.pair.is_some() && node.direct.get().is_some())
+    {
+        Some(crate::direct::Handshake::new(id, node.opts.congestion)?)
+    } else {
+        None
+    };
     let writer = node.clone();
     let updated = tokio::task::spawn_blocking(move || {
         writer.store.save(&p)?;
@@ -1587,8 +1700,12 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         }
         st.observe_catalog(now());
         st.profile = updated;
+        if change == "paired" {
+            st.paired_ticket = approved_ticket;
+        }
         if ((change == "pair_exported" && output["kind"] == "offer")
-            || st.profile.network_id().is_some())
+            || matches!(change, "paired" | "untrusted")
+            || st.profile.center.is_some())
             && let Some(exchange) = st.exchange.take()
         {
             exchange.complete(confirmed.as_deref());
@@ -1631,6 +1748,13 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         if let Some(peer) = evict {
             st.offline.remove(&peer);
             st.cancel_peer(&peer);
+            st.nearby.remove(&peer);
+            st.hints.remove(&peer);
+            if let Some(control) = st.coord.remove(&peer) {
+                control.close();
+            }
+            st.helper.peers.remove(&peer);
+            st.helper.relay.remove(&peer);
             if let Some(d) = node.direct.get() {
                 d.discard(&peer);
             }
@@ -1639,14 +1763,17 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             st.remember_signed(&peer, h);
         }
         if let Some(identity) = identity {
-            node.identity
-                .set(identity)
-                .map_err(|_| anyhow::anyhow!("already_joined"))?;
-            st.set_phase(if change == "paired" {
-                "paired"
+            if st.profile.personal.pair.is_some() {
+                node.identity.replace_paired(identity);
+                if let (Some(next), Some(direct)) = (handshake, node.direct.get()) {
+                    direct.update_handshake(next);
+                }
+                let phase = crate::pairing::phase(&st);
+                st.set_phase(phase);
             } else {
-                "pending"
-            });
+                node.identity.set(identity)?;
+                st.set_phase("pending");
+            }
             node.changed.notify_one();
         }
         if change == "updated"
@@ -1669,7 +1796,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         }
         st.event(change, route_id.as_deref());
     }
-    if listen_for_reply && let Ok(ticket) = crate::pairing::exchange::listen(node) {
+    if listen_for_reply && let Ok(ticket) = crate::pairing::exchange::listen(node, callback) {
         output["ticket"] = json!(ticket);
     }
     for (bound, access) in listeners {

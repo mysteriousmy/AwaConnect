@@ -73,13 +73,16 @@ impl Link {
         }
     }
     pub fn supports_networks(&self) -> bool {
+        self.negotiated().extended()
+    }
+    pub fn negotiated(&self) -> PeerProtocol {
         match self.quic.as_ref() {
-            None => self.protocol.extended(),
+            None => self.protocol,
             Some(conn) => conn
                 .handshake_data()
                 .and_then(|h| h.downcast::<quinn::crypto::rustls::HandshakeData>().ok())
                 .and_then(|h| PeerProtocol::negotiated(h.protocol.as_deref(), false).ok())
-                .is_some_and(PeerProtocol::extended),
+                .unwrap_or(PeerProtocol::Legacy),
         }
     }
     pub fn quic(wire: Tunnel, conn: quinn::Connection) -> Self {
@@ -137,6 +140,9 @@ pub struct Session {
     pub outgoing: bool,
     pub stop: CancellationToken,
     pub protocol: Protocol,
+    pub video: bool,
+    pub video_drops: AtomicU64,
+    pub streaming_until: AtomicU64,
     pub sent: AtomicU64,
     pub received: AtomicU64,
     pub activity: AtomicU64,
@@ -202,6 +208,19 @@ impl Session {
             },
             stop: CancellationToken::new(),
             protocol: share.protocol,
+            video: share.bundle.as_ref().is_some_and(|b| {
+                b.app == crate::catalog::Preset::Moonlight
+                    && b.app
+                        .ports()
+                        .get(usize::from(b.slot))
+                        .is_some_and(|p| p.0 == Protocol::Udp && p.1 == 47998)
+            }),
+            video_drops: AtomicU64::new(if matches!(request, Request::Connect(..)) {
+                u64::MAX
+            } else {
+                0
+            }),
+            streaming_until: AtomicU64::new(0),
             sent: AtomicU64::new(0),
             received: AtomicU64::new(0),
             activity: AtomicU64::new(0),
@@ -245,6 +264,13 @@ impl Session {
         }
     }
 
+    pub(crate) fn quic_active(&self) -> bool {
+        self.connection
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|c| c.close_reason().is_none())
+    }
     pub fn uses_quic(&self, connection: usize) -> bool {
         self.connection
             .lock()
@@ -281,10 +307,14 @@ impl Session {
                 (None, None, None, lost)
             });
         let until = self.granted.lock().unwrap().until;
+        let drops = self.video_drops.load(Relaxed);
+        let video_drops = (self.video && quic.is_some() && drops != u64::MAX).then_some(drops);
+        let sending_video = self.video
+            && self.streaming_until.load(Relaxed) > self.start.elapsed().as_millis() as u64;
         json!({"id":self.sid,"route":self.route,"peer":self.peer,"protocol":self.protocol,
             "outgoing":self.outgoing,"path":*self.path.lock().unwrap(),"started":self.created,
             "sent":self.sent.load(Relaxed),"received":self.received.load(Relaxed),"rttUs":ping,
-            "family":family,"quic":quic,"setupUs":self.handshake.load(Relaxed),"until":until,
+            "family":family,"quic":quic,"video":self.video,"videoDrops":video_drops,"senderControl":sending_video.then_some("stream"),"setupUs":self.handshake.load(Relaxed),"until":until,
             "offline":self.is_offline(),"carrier":*self.carrier.lock().unwrap(),
             "interrupted":interrupted, "draining":self.draining.load(Relaxed)})
     }
@@ -355,7 +385,7 @@ impl Session {
         if !matches!(self.protocol, Protocol::Udp | Protocol::Ip) {
             return;
         }
-        let (send, recv) = mpsc::channel(64);
+        let (send, recv) = mpsc::channel(if self.video && self.outgoing { 256 } else { 64 });
         *self.udp.lock().unwrap() = Some(DatagramRoute {
             connection: quic.stable_id(),
             send,
@@ -646,7 +676,7 @@ impl Session {
         // For relay-only links or after the direct path has actually failed,
         // overlap the outer TLS handshake with the remaining control round trip.
         // Both futures belong to this session. No detached socket pool or 0-RTT.
-        let dial = crate::carriers::prepare(identity, &endpoint, wanted, available);
+        let dial = crate::carriers::prepare(&identity, &endpoint, wanted, available);
         let carrier = if step != RelayStep::Selected
             && let Ok(_slot) = node.relay_preflights.try_acquire()
         {
@@ -659,7 +689,7 @@ impl Session {
         // carry an authorized SID. The inner peer handshake is still mandatory.
         ensure!(self.authorized(&node.state()), "forbidden");
         let (wire, carrier, protocol) = carrier
-            .secure(identity, &self.sid, &self.peer, self.outgoing)
+            .secure(&identity, &self.sid, &self.peer, self.outgoing)
             .await?;
         Ok(Link {
             protocol,
@@ -885,14 +915,25 @@ impl Session {
                         !adapter.plan.network.extended() || link.supports_networks(),
                         "invalid_network"
                     );
-                    let mut network = [0u8; 16];
+                    ensure!(
+                        adapter.plan.network.members.is_none() || link.negotiated().groups(),
+                        "invalid_network"
+                    );
+                    let mut network = [0u8; 32];
                     // Reject a legacy/extended mismatch at the common prefix
                     // without waiting for three bytes the other side won't send.
                     link.wire.read_exact(&mut network[..13]).await?;
                     ensure!(network[..13] == expected[..13], "invalid_network");
                     if expected.len() > 13 {
-                        link.wire.read_exact(&mut network[13..]).await?;
-                        ensure!(network[13..] == expected[13..], "invalid_network");
+                        link.wire.read_exact(&mut network[13..16]).await?;
+                        ensure!(network[13..16] == expected[13..16], "invalid_network");
+                        if expected.len() > 16 {
+                            link.wire.read_exact(&mut network[16..]).await?;
+                        }
+                        ensure!(
+                            network[13..expected.len()] == expected[13..],
+                            "invalid_network"
+                        );
                     }
                     adapter.port()?
                 } else {
@@ -1324,7 +1365,7 @@ fn accept(node: &Arc<Engine>, st: &mut State, msg: Signal, autonomous: bool) -> 
         revision: route.revision,
         name: route.name.clone(),
         protocol: route.protocol,
-        network: route.network,
+        network: route.network.clone(),
         bundle: route.bundle.clone(),
     };
     let job = Session::prepare(
@@ -1534,7 +1575,10 @@ impl Bound {
                     if !access.accepts(source) {
                         continue;
                     }
-                    if table.get(&source).is_none_or(|(_, s)| s.is_cancelled()) {
+                    if table
+                        .get(&source)
+                        .is_none_or(|(tx, s)| s.is_cancelled() || tx.is_closed())
+                    {
                         if table.len() >= MAX_FLOWS {
                             table.retain(|_, (_, stop)| !stop.is_cancelled());
                         }

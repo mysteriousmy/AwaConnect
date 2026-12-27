@@ -16,6 +16,10 @@ internal static partial class Lab
             if (selected > 0) NewNetwork();
             Case(title, body);
         }
+        RunCase(nameof(IndependentHousehold), IndependentHousehold);
+        RunCase(nameof(RoutedLan),RoutedLan);
+        RunCase("ForwardMembers", () => MemberPaths(false));
+        RunCase("DirectMembers", () => MemberPaths(true));
         RunCase(nameof(DualRoutes), DualRoutes);
         RunCase(nameof(ScopedDiscovery), ScopedDiscovery);
         RunCase(nameof(DirectedBroadcast), DirectedBroadcast);
@@ -38,6 +42,48 @@ internal static partial class Lab
     private static string Nic(string id, bool bridge = false) => (bridge ? "awb" : "awa") + id[..12];
     private static bool HasRoute(int pid, string address, string nic) =>
         InNet(pid, ["ip", "route", "get", address], ok: false).Text.Contains($"dev {nic} ");
+
+    private static void RoutedLan()
+    {
+        using var scope = new Scope();
+        var cluster = scope.Own(new Cluster(host: CenterIp));
+        var (hp, pc) = VirtualNode(scope,cluster,1);
+        var (ap, phone) = VirtualNode(scope,cluster,2);
+        cluster.Trust(pc,phone);
+        int router=Machine(scope), nas=Machine(scope);
+        Wire(hp,"inside",router,"frompc","192.168.10.20","192.168.10.1");
+        Wire(router,"tonas",nas,"inside","192.168.5.1","192.168.5.20");
+        Ip(nas,"addr","add","192.168.5.21/24","dev","inside");
+        Ip(nas,"route","add","default","via","192.168.5.1");
+        Forward(router);
+        Forward(hp);
+        var rule=pc.Call("publishMesh",new {name="RoutedNAS",allow=new[]{phone.Id},subnet="192.168.5.0/24"});
+        var args=AdapterCommand(pc,pc.Call("networkPlan",new{id=rule.Id()}));
+        using(Inside(hp)) Check(Command(args,ok:false,timeout:4).Code!=0,"Default route cannot establish a private uplink");
+        Ip(hp,"route","add","192.168.5.0/24","via","192.168.10.1","dev","inside");
+        Ping(hp,"192.168.5.20");
+        Adapter(scope,hp,pc,rule.Id());
+        var access=phone.Call("connect",new{code=phone.Discover(pc).Single()["code"]});
+        Adapter(scope,ap,phone,access.Id());
+        Until(()=>pc.Sessions.Any(s=>s.S("protocol")=="ip"));
+        string nic=Nic(access.Id());
+        Check(HasRoute(ap,"192.168.5.20",nic) && !HasRoute(ap,"192.168.10.20",nic) && !HasRoute(ap,"192.168.6.20",nic));
+        Ping(ap,"192.168.5.20");
+        Ping(ap,"192.168.5.21");
+        using(Inside(nas)){
+            var echo=scope.Own(new Echo(host:"192.168.5.20"));
+            using(Inside(ap))using(Tcp(echo.Address,"routed access")){}
+        }
+        Ip(router,"addr","add","192.168.10.2/24","dev","frompc");
+        Ip(hp,"route","replace","192.168.5.0/24","via","192.168.10.2","dev","inside");
+        Ping(hp,"192.168.5.20");
+        Check(InNet(ap,["ping","-c","1","-W","1","192.168.5.20"],ok:false).Code!=0,"Wrong next hop");
+        Ip(hp,"route","replace","192.168.5.0/24","via","192.168.10.1","dev","inside");
+        Ping(ap,"192.168.5.20");
+        pc.Call("disable",new{id=rule.Id()});
+        Until(()=>pc.Status().A("adapters").Length==0);
+        Console.WriteLine("Phone -> PC 192.168.10.20 -> router -> 192.168.5.0/24, TCP echo and both IPs passed; default and changed next hop blocked");
+    }
 
     private static void DualRoutes()
     {

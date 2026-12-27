@@ -1,4 +1,4 @@
-//! Independent two-device relationships. Only public credentials leave a
+//! Individually approved independent relationships. Only public credentials leave a
 //! profile. Confirming both transcript fingerprints over a separate channel
 //! is essential: a signature alone cannot authenticate an unknown sender.
 use crate::{
@@ -94,22 +94,97 @@ pub struct Pair {
     pub hints: Hints,
     pub until: u64,
 }
-impl Pair {
+/// An edge is a device pin, its issuer, addresses and an independent
+/// deadline. Never extend an edge when adding another phone.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Grant {
+    pub issuer: String,
+    pub hints: Hints,
+    pub until: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<String>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Book {
+    pub credential: Credential,
+    pub network: String,
+    pub peers: std::collections::BTreeMap<String, Grant>,
+}
+
+/// Read the original one-phone profile without ever re-trusting a revoked
+/// device. The profile's explicit trusted set is reconciled on load.
+pub fn read_book<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Book>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Multi(Book),
+        Single(Pair),
+    }
+    Ok(
+        Option::<Stored>::deserialize(d)?.map(|stored| match stored {
+            Stored::Multi(book) => book,
+            Stored::Single(pair) => Book {
+                credential: pair.credential,
+                network: pair.network,
+                peers: [(
+                    pair.peer,
+                    Grant {
+                        issuer: pair.issuer,
+                        hints: pair.hints,
+                        until: pair.until,
+                        home: None,
+                    },
+                )]
+                .into(),
+            },
+        }),
+    )
+}
+
+impl Book {
     pub fn validate(&self, p: &Profile) -> Result<()> {
         ensure!(
             p.center.is_none()
                 && is_hex(&self.network, 64)
-                && is_hex(&self.peer, 64)
-                && p.trusted.keys().all(|id| id == &self.peer)
-                && p.id != self.peer
-                && self.until <= MAX_TIMESTAMP
-                && self.hints.udp.len() <= 8
-                && self.hints.tcp.len() <= 8,
+                && self.peers.len() <= 64
+                && self.peers.keys().eq(p.trusted.keys())
+                && self.peers.iter().all(|(peer, g)| is_hex(peer, 64)
+                    && peer != &p.id
+                    && g.until <= MAX_TIMESTAMP
+                    && g.hints.udp.len() <= 8
+                    && g.hints.tcp.len() <= 8
+                    && g.hints.fixed.len() <= 4
+                    && g.home.as_ref().is_none_or(|n| is_hex(n, 64))),
             "invalid_profile"
         );
         Ok(())
     }
 }
+
+pub(crate) fn can_pair(node: &Engine, p: &Profile) -> Result<()> {
+    ensure!(
+        node.opts.mode != Mode::Relay && p.center.is_none() && p.personal.account.is_none(),
+        "already_joined"
+    );
+    ensure!(
+        !node.store.separated() || node.store.network(p) == crate::store::NetworkKind::Independent,
+        "wrong_network"
+    );
+    Ok(())
+}
+
+pub(crate) fn phase(st: &crate::engine::State) -> &'static str {
+    if st.profile.trusted.is_empty() {
+        "unpaired"
+    } else if st.profile.trusted.keys().any(|k| st.offline_peer(k)) {
+        "paired"
+    } else {
+        "pair_expired"
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Packet {
@@ -125,6 +200,12 @@ struct Packet {
     expires: u64,
     until: u64,
     credential: Option<Credential>,
+    // Extra invitations cannot change the configuration of a live data
+    // socket. The short-lived return addresses are never saved as data hints.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    callback: Vec<SocketAddr>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    home: Option<String>,
 }
 
 pub fn sign(store: &Store, data: &[u8]) -> Result<String> {
@@ -185,6 +266,19 @@ impl Packet {
                 "invalid_pair"
             );
         }
+        ensure!(
+            p.callback.is_empty()
+                || p.kind == "offer"
+                    && p.callback.len() <= 8
+                    && p.callback.iter().all(|a| direct::allowed(*a, true)),
+            "invalid_pair"
+        );
+        ensure!(
+            p.home
+                .as_ref()
+                .is_none_or(|home| p.kind == "reply" && is_hex(home, 64)),
+            "invalid_pair"
+        );
         match p.kind.as_str() {
             "offer" | "reply" => {
                 ensure!(
@@ -251,13 +345,8 @@ pub fn start(node: &Engine) {
     let mut st = node.state();
     st.local = v4.or(v6);
     st.alternate = v6.filter(|ip| Some(*ip) != st.local);
-    let active = st
-        .profile
-        .personal
-        .pair
-        .as_ref()
-        .is_some_and(|p| st.offline_peer(&p.peer));
-    st.set_phase(if active { "paired" } else { "pair_expired" });
+    let next = phase(&st);
+    st.set_phase(next);
 }
 
 fn initial_hints(node: &Engine, tcp: bool) -> Result<Hints> {
@@ -281,6 +370,7 @@ pub async fn export(
     peer: Option<String>,
     fixed: Vec<SocketAddr>,
     response: Option<(&str, u64, u64, &str, &str)>,
+    callback: Vec<SocketAddr>,
 ) -> Result<Value> {
     ensure!(
         node.opts.mode != Mode::Relay
@@ -293,8 +383,7 @@ pub async fn export(
         ensure!(st.offline_peer(&peer) || st.approved(&peer), "forbidden");
         let until = p
             .personal
-            .pair
-            .as_ref()
+            .paired(&peer)
             .map_or(now() + HINT_AGE, |p| p.until.min(now() + HINT_AGE));
         (
             "addresses",
@@ -306,16 +395,11 @@ pub async fn export(
             None,
         )
     } else {
-        ensure!(
-            p.network_id().is_none() && p.trusted.is_empty() && node.identity.get().is_none(),
-            "already_joined"
-        );
-        ensure!(
-            !node.store.separated()
-                || node.store.network(p) == crate::store::NetworkKind::Independent,
-            "wrong_network"
-        );
-        let cred = Credential::new(&node.store)?;
+        can_pair(node, p)?;
+        let cred = match &p.personal.pair {
+            Some(book) => book.credential.clone(),
+            None => Credential::new(&node.store)?,
+        };
         if let Some((network, until, expires, reply, to)) = response {
             (
                 "reply",
@@ -331,7 +415,7 @@ pub async fn export(
             ensure!(matches!(d, 1 | 7 | 30), "invalid_request");
             (
                 "offer",
-                id(32),
+                p.network_id().map(str::to_owned).unwrap_or_else(|| id(32)),
                 String::new(),
                 String::new(),
                 now() + FRESH,
@@ -383,6 +467,11 @@ pub async fn export(
         expires,
         until,
         credential,
+        callback,
+        home: p
+            .network_id()
+            .filter(|net| kind == "reply" && *net != network)
+            .map(str::to_owned),
     };
     let content = packet.pack(&node.store)?;
     let hash = digest(content.as_bytes());
@@ -412,13 +501,18 @@ pub async fn import(
     if doc.kind == "addresses" {
         let st = node.state();
         ensure!(
-            p.network_id() == Some(&doc.network)
+            p.network_for(&doc.sender) == Some(&doc.network)
                 && doc.target == p.id
                 && (st.offline_peer(&doc.sender) || st.approved(&doc.sender)),
             "pair_mismatch"
         );
         ensure!(doc.hints.at >= st.signed_at(&doc.sender), "pair_expired");
-        if let Some(pair) = p.personal.pair.as_mut() {
+        if let Some(pair) = p
+            .personal
+            .pair
+            .as_mut()
+            .and_then(|b| b.peers.get_mut(&doc.sender))
+        {
             pair.hints = doc.hints.clone();
         }
         return Ok((
@@ -427,16 +521,10 @@ pub async fn import(
             Some((doc.sender, doc.hints)),
         ));
     }
+    can_pair(node, p)?;
     ensure!(
-        !node.store.separated() || node.store.network(p) == crate::store::NetworkKind::Independent,
-        "wrong_network"
-    );
-    ensure!(
-        p.network_id().is_none()
-            && p.trusted.is_empty()
-            && node.identity.get().is_none()
-            && node.opts.mode != Mode::Relay,
-        "already_joined"
+        p.trusted.len() < 64 || p.trusted.contains_key(&doc.sender),
+        "capacity"
     );
     let (credential, output) = if doc.kind == "offer" {
         let result = export(
@@ -446,6 +534,7 @@ pub async fn import(
             None,
             fixed,
             Some((&doc.network, doc.until, doc.expires, &hash, &doc.sender)),
+            vec![],
         )
         .await?;
         let answer = Packet::open(result["document"].as_str().context("invalid_pair")?)?;
@@ -458,17 +547,63 @@ pub async fn import(
             json!({"id":doc.sender,"kind":"paired","until":doc.until}),
         )
     };
-    let pair = Pair {
-        network: doc.network,
-        peer: doc.sender.clone(),
+    // The local invitation determines a new device’s own network. A scanner
+    // can already belong to a different group, recorded on this edge only.
+    let grant = Grant {
         issuer: doc.credential.context("invalid_pair")?.issuer,
-        credential,
         hints: doc.hints,
         until: doc.until,
+        home: doc.home,
     };
-    let identity = Arc::new(Identity::standalone(&node.store, &p.id, &pair)?);
-    p.personal.offer = None;
-    p.trusted.insert(doc.sender, doc.name);
-    p.personal.pair = Some(pair);
+    let identity = install(
+        node,
+        p,
+        doc.sender,
+        doc.name,
+        credential,
+        doc.network,
+        grant,
+    )?;
     Ok((output, Some(identity), None))
+}
+
+pub(crate) fn install(
+    node: &Engine,
+    p: &mut Profile,
+    peer: String,
+    name: String,
+    credential: Credential,
+    offered: String,
+    mut grant: Grant,
+) -> Result<Arc<Identity>> {
+    can_pair(node, p)?;
+    ensure!(
+        p.trusted.len() < 64 || p.trusted.contains_key(&peer),
+        "capacity"
+    );
+    ensure!(grant.until > now() && p.id != peer, "pair_expired");
+    let book = p.personal.pair.get_or_insert_with(|| Book {
+        credential: credential.clone(),
+        network: offered.clone(),
+        peers: Default::default(),
+    });
+    ensure!(
+        credential.certificate == book.credential.certificate,
+        "pair_mismatch"
+    );
+    let remote = grant.home.take().unwrap_or(offered);
+    grant.home = (remote != book.network).then_some(remote);
+    if let Some(previous) = book.peers.get(&peer) {
+        // A newer invitation must never silently move an already trusted
+        // device to a different realm or replace its issuer.
+        ensure!(
+            previous.issuer == grant.issuer && previous.home == grant.home,
+            "pair_mismatch"
+        );
+    }
+    book.peers.insert(peer.clone(), grant);
+    let identity = Arc::new(Identity::standalone(&node.store, &p.id, book)?);
+    p.personal.offer = None;
+    p.trusted.insert(peer, name);
+    Ok(identity)
 }

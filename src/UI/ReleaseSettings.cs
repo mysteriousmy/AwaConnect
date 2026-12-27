@@ -9,7 +9,8 @@ public sealed partial class Dashboard
     private const string Releases="https://github.com/mysteriousmy/AwaConnect/releases";
     private bool checkingRelease;
     private double nextAutoCheck=15;
-    private string? seenRelease,releaseError;
+    private string? seenRelease,requestedRelease,releaseError;
+    private UiPreferences releasePreview=new();
 
     private static bool IsNewer(string? latest)
     {
@@ -45,7 +46,10 @@ public sealed partial class Dashboard
             {
                 releaseError=null;
                 string version=response.Read("latest");
-                if(!automatic && !IsNewer(version))Notify("当前已是最新正式版");
+                if(!automatic){
+                    requestedRelease=IsNewer(version)?version:null;
+                    if(requestedRelease==null)Notify("当前已是最新正式版");
+                }
             }
             else releaseError=response.Error switch {
                 "update_timeout"=>"检查超时，请稍后重试。",
@@ -59,9 +63,37 @@ public sealed partial class Dashboard
         });
     }
 
-    private async Task OpenRelease(bool download)
+    private void ShowRelease()
     {
-        var address=ReleaseLink(preferences.Latest,download?preferences.Asset:null);
+        requestedRelease=null;
+        seenRelease=preferences.Latest;
+        // A later background check must not change the download behind a dialog.
+        releasePreview=preferences;
+        Open(Sheet.ReleaseNotes);
+    }
+
+    private Node ReleaseDialog()
+    {
+        var release=releasePreview;
+        var notes=Box("stack connection-stats",T("本次更新","strong"));
+        if(string.IsNullOrWhiteSpace(release.ReleaseNotes))
+            notes.Children.Add(T("暂无更新摘要，可查看 GitHub 上的完整发行说明。","paragraph"));
+        else foreach(var line in release.ReleaseNotes.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Take(6))
+            notes.Children.Add(Box("row",T("•","fg-mint"),T(line,"grow paragraph")));
+        return Box("stack form",
+            Box("row",Box("tile mint",Glyph(RefreshCw,20,"fg-mint")),
+                Box("stack tight grow",T("AwaConnect  v"+release.Latest,"strong fg-mint"),
+                    T("当前版本 v"+UiVersions.Client,"small muted"))),
+            notes,
+            LinkButton("release-full","查看完整发行说明",()=>_=OpenRelease(false,release)),
+            T("将在浏览器中打开 GitHub。下载不会中断连接。","small muted"),
+            Actions(release.Asset!=null?"下载新版":"选择安装包",()=>{CloseSheet();_=OpenRelease(true,release);},back:"稍后"));
+    }
+
+    private async Task OpenRelease(bool download,UiPreferences? preview=null)
+    {
+        var release=preview??preferences;
+        var address=ReleaseLink(release.Latest,download?release.Asset:null);
         try
         {
             if(await Platform.Launcher.LaunchUriAsync(address,lifetime.Token).ConfigureAwait(false))return;
@@ -84,7 +116,7 @@ public sealed partial class Dashboard
                 new Arc.Switch{Id="auto-update",Rest=new(){{"aria-label","自动检查更新"}},Checked=preferences.AutoUpdate,
                     CheckedChanged=v=>ChangeLook(preferences with {AutoUpdate=v})}));
         if(releaseError!=null)panel.Children.Add(Warning(releaseError));
-        panel.Children.Add(Box("row end",LinkButton("release-notes","发行说明",()=>_=OpenRelease(false)),
+        panel.Children.Add(Box("row end",LinkButton("release-notes",available?"查看更新内容":"发行说明",()=>{if(available)ShowRelease();else _=OpenRelease(false);}),
             available?Button(preferences.Asset!=null?"下载新版":"选择安装包",()=>_=OpenRelease(true),null,true):null));
         return panel;
     }

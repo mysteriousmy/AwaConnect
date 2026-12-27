@@ -18,6 +18,7 @@ use std::{
     time::Duration,
 };
 use tokio::{net::UdpSocket, sync::oneshot, time::timeout};
+pub mod behavior;
 const COOKIE: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
 
 fn request() -> [u8; 20] {
@@ -28,6 +29,16 @@ fn request() -> [u8; 20] {
     msg
 }
 fn parse(req: &[u8; 20], packet: &[u8]) -> Option<SocketAddr> {
+    binding(req, packet).map(|b| b.mapped)
+}
+#[derive(Debug)]
+struct Binding {
+    mapped: SocketAddr,
+    other: Option<SocketAddr>,
+    origin: Option<SocketAddr>,
+}
+
+fn binding(req: &[u8; 20], packet: &[u8]) -> Option<Binding> {
     if packet.len() < 20
         || packet[..2] != [1, 1]
         || packet[4..20] != req[4..20]
@@ -35,6 +46,7 @@ fn parse(req: &[u8; 20], packet: &[u8]) -> Option<SocketAddr> {
     {
         return None;
     }
+    let (mut mapped, mut other, mut origin) = (None, None, None);
     let mut pos = 20;
     while pos + 4 <= packet.len() {
         let kind = u16::from_be_bytes([packet[pos], packet[pos + 1]]);
@@ -42,26 +54,42 @@ fn parse(req: &[u8; 20], packet: &[u8]) -> Option<SocketAddr> {
         pos += 4;
         let raw = packet.get(pos..pos + len)?;
         pos += len.next_multiple_of(4);
-        if kind != 0x20 {
+        if !matches!(kind, 0x20 | 0x802b | 0x802c) {
             continue;
         }
         if !((len == 8 && raw[..2] == [0, 1]) || (len == 20 && raw[..2] == [0, 2])) {
             return None;
         }
-        let port = u16::from_be_bytes([raw[2] ^ COOKIE[0], raw[3] ^ COOKIE[1]]);
+        let key = if kind == 0x20 {
+            &req[4..]
+        } else {
+            &[0; 16][..]
+        };
+        let port = u16::from_be_bytes([raw[2] ^ key[0], raw[3] ^ key[1]]);
         let mut addr = [0u8; 16];
         for (i, b) in raw[4..].iter().enumerate() {
-            addr[i] = *b ^ req[4 + i];
+            addr[i] = *b ^ key[i];
         }
         let ip = if len == 8 {
             IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(&addr[..4]).ok()?))
         } else {
             IpAddr::V6(Ipv6Addr::from(addr))
         };
-        let mapped = SocketAddr::new(ip, port);
-        return direct::allowed(mapped, false).then_some(mapped);
+        let field = match kind {
+            0x20 => &mut mapped,
+            0x802b => &mut origin,
+            _ => &mut other,
+        };
+        if field.replace(SocketAddr::new(ip, port)).is_some() {
+            return None;
+        }
     }
-    None
+    let mapped = mapped?;
+    (pos == packet.len() && direct::allowed(mapped, false)).then_some(Binding {
+        mapped,
+        other,
+        origin,
+    })
 }
 
 #[derive(Debug)]
@@ -154,11 +182,14 @@ impl AsyncUdpSocket for Shared {
 }
 // Hold an explicitly requested mapping while the user transfers an offer.
 // Only the sender's reserved QUIC socket may be used. No response is needed.
-pub fn keep_offer(node: &Engine, peer: SocketAddr) {
+pub fn indicate(socket: &std::net::UdpSocket, peer: SocketAddr) {
     let mut msg = request();
     msg[1] = 0x11;
+    let _ = socket.send_to(&msg, peer);
+}
+pub fn keep_offer(node: &Engine, peer: SocketAddr) {
     if let Some(sock) = node.pending_udp.lock().unwrap()[usize::from(peer.is_ipv6())].as_ref() {
-        let _ = sock.socket.send_to(&msg, peer);
+        indicate(&sock.socket, peer);
     }
 }
 

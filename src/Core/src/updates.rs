@@ -43,6 +43,8 @@ pub struct Preferences {
     pub last_success: u64,
     pub latest: Option<String>,
     pub asset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release_notes: Option<String>,
 }
 
 impl Default for Preferences {
@@ -56,6 +58,7 @@ impl Default for Preferences {
             last_success: 0,
             latest: None,
             asset: None,
+            release_notes: None,
         }
     }
 }
@@ -77,7 +80,7 @@ impl Preferences {
             .latest
             .as_deref()
             .is_some_and(|v| newer(v, env!("CARGO_PKG_VERSION")));
-        json!({"latest":self.latest,"asset":self.asset,"newer":newer,"lastSuccess":self.last_success})
+        json!({"latest":self.latest,"asset":self.asset,"releaseNotes":self.release_notes,"newer":newer,"lastSuccess":self.last_success})
     }
 }
 
@@ -122,6 +125,7 @@ pub fn newer(available: &str, installed: &str) -> bool {
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
+    body: Option<String>,
     draft: bool,
     prerelease: bool,
     assets: Vec<Asset>,
@@ -150,6 +154,68 @@ fn target() -> String {
         _ => String::new(),
     }
 }
+// The dashboard displays text only. Never fetch links or render release
+// HTML. Keep the IPC snapshot small even for long, bilingual package lists.
+fn highlights(body: &str) -> Option<String> {
+    fn chinese(s: &str) -> bool {
+        s.chars().any(|ch| ('\u{3400}'..='\u{9fff}').contains(&ch))
+    }
+    let mut fenced = false;
+    let mut lines = Vec::new();
+    for raw in body.lines().take(160) {
+        let text = raw.trim();
+        if text.starts_with("```") || text.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced || text.is_empty() || text.starts_with(['|', '<', '!', '[']) {
+            continue;
+        }
+        if text.starts_with('#')
+            && (text.contains("下载")
+                || text.contains("Downloads")
+                || text.contains("校验")
+                || text.contains("Checksums"))
+        {
+            break;
+        }
+        let mut s = text
+            .trim_start_matches(['#', ' ', '-', '+', '*', '>'])
+            .to_owned();
+        if let Some((_, zh)) = s.split_once(" · ")
+            && text.starts_with('#')
+            && chinese(zh)
+        {
+            s = zh.to_owned();
+        }
+        if s.len() > 2048 {
+            continue;
+        }
+        while let Some(i) = s.find("](") {
+            let Some(end) = s[i + 2..].find(')') else {
+                break;
+            };
+            s.replace_range(i..=i + 2 + end, "");
+        }
+        s.retain(|ch|!ch.is_control() && !matches!(ch,'['|']'|'`'|'*'|'<'|'>'|'\u{061C}'|'\u{200B}'..='\u{200F}'|'\u{202A}'..='\u{202E}'|'\u{2066}'..='\u{2069}'));
+        if !s.trim().is_empty() {
+            lines.push(s.trim().to_owned())
+        }
+    }
+    let has_zh = lines.iter().filter(|s| chinese(s)).count() >= 2;
+    let mut out = String::new();
+    for s in lines.into_iter().filter(|s| !has_zh || chinese(s)).take(6) {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.extend(s.chars().take(180));
+        if s.chars().count() > 180 {
+            out.push('…');
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 impl Release {
     fn parse(data: &[u8]) -> Result<Self> {
         let mut r: Self = serde_json::from_slice(data).context("invalid_release")?;
@@ -293,6 +359,7 @@ pub async fn check(node: &Arc<Engine>, automatic: bool) -> Result<Value> {
         if let Ok(release) = &result {
             prefs.last_success = time;
             prefs.latest = Some(release.tag_name[1..].to_owned());
+            prefs.release_notes = release.body.as_deref().and_then(highlights);
             prefs.asset = release.select(&target()).map(|a| a.name.clone());
         }
     })
@@ -364,6 +431,21 @@ pub async fn download(out: &Path, package: Option<String>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn release_text_excludes_command_blocks_and_download_links() {
+        let text = "## Notes · 新版变化\n- First change\n- **支持**两台手机\n- [操作说明](https://example.invalid)\n```sh\n保持隐藏\n```\n### Downloads · 下载\n下载表";
+        assert_eq!(
+            highlights(text).as_deref(),
+            Some("新版变化\n支持两台手机\n操作说明")
+        );
+        assert_eq!(highlights("\n```\nignored\n```"), None);
+        assert_eq!(
+            highlights("- Small update\n- New option").as_deref(),
+            Some("Small update\nNew option")
+        );
+        assert!(highlights(&"可见".repeat(400)).is_none());
+        assert_eq!(highlights("a\u{202e}b\u{2069}").as_deref(), Some("ab"));
+    }
     #[test]
     fn check_interval_is_persistent_and_bounded() {
         let mut p = Preferences {

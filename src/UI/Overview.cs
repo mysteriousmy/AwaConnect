@@ -153,7 +153,9 @@ public sealed partial class Dashboard
                 T(download?"下载":"上传","small muted"),T(number,"rate-num"),T(unit+"/s","micro muted"));
         }
         return Box("panel traffic grow",
-            Section("实时流量",Box("row realtime",Dot(),T("最近 60 秒","small muted"))),
+            Section("实时流量",videoIssue is { } route?
+                LinkButton("stream-stats","串流丢包",()=>Open(Sheet.Connection,route)):
+                Box("row realtime",Dot(),T("最近 60 秒","small muted"))),
             Box("row rates",Rate(true,art.ReceiveRate),Rate(false,art.SendRate)),
             Box("plot-row",Box("plot-labels",T(Labels.Bytes(art.Scale),"tiny dim"),Space(),T("0 B","tiny dim")),
                 new DrawingSurface(art.Traffic){Class="plot",PaintVersion=unchecked((int)state.Now)}),

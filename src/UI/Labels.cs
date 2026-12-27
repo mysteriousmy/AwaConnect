@@ -156,6 +156,7 @@ public static class Labels
         "expired" => "授权已到期", "capacity" => "已达到容量上限",
         "unknown_route" => "映射已移除", "unknown_session" => "此连接已结束",
         "not_trusted" => "请先在设备页核验公钥指纹", "already_joined" => "此设备已登记",
+        "bundle_pending" => "同组其他端口未就绪，正在等待恢复",
         "port_busy" => "指定端口已被占用，请更换端口", "loopback_only" => "本地端口只允许绑定回环地址",
         "stale_share" => "共享码已过期，请从发布设备导出新版本",
         "config_changed" => "配置已在其他操作中更新。本次未保存，请关闭后重新核对。",

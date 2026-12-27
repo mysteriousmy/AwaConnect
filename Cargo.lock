@@ -139,6 +139,7 @@ dependencies = [
  "qrcodegen",
  "quick-xml",
  "quinn",
+ "quinn-proto",
  "quircs",
  "rcgen",
  "rpassword",

@@ -11,6 +11,9 @@ internal static partial class Lab
             body(root, a, b);
         });
         Test("Single scan needs approval before QUIC", ApproveScan);
+        Case("Additional independent phones and selective removal", AdditionalPhones);
+        Case("Independent legacy pairing and last removal", LegacyPairing);
+        Case("Reverse invitations between independent groups", ReverseInvitations);
         Test("Cancel and reject do not install trust", CancelScan);
         Test("Replacement invalidates pending request", ReplaceOffer);
         Test("Contact survives short catalogs", ContactLifetime);

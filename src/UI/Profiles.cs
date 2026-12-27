@@ -48,6 +48,11 @@ public sealed partial class Dashboard
             else Notify(client.Browser?"请在本机客户端切换网络":"请先更新并重启设备服务",true);
             return;
         }
+        if(state.Personal.Pair&&!state.MultiPair)
+        {
+            Notify("请更新并重启本机设备服务后添加设备，原配对会保留。",true);
+            return;
+        }
         Open(Sheet.PairStart);
     }
 

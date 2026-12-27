@@ -26,12 +26,17 @@ public sealed partial class Dashboard
 
     private Node? AdvancedNetworkOptions(bool family,bool lan)
     {
-        if(Simple)return null;
+        bool link=state.MemberRouting&&family&&!lan&&permitted.Count>=2&&interconnect;
+        if(Simple&&!link)return null;
         var list=Box("stack field",LinkButton("network-advanced",
             showNetworkOptions?"收起高级选项":networkKind=="classic"&&networkMtu==""?"高级选项":
                 $"{NetworkName(networkKind)} · MTU {(networkMtu==""?"1420":networkMtu)}",
             ()=>{showNetworkOptions=!showNetworkOptions;Invalidate();}));
         if(!showNetworkOptions)return list;
+        if(link)list.Children.Add(SwitchOption("members-direct","优先直连",
+            "经本机协调打洞。成员会获知彼此的连接地址，虚拟 IP 不变。打洞失败仍经本机转发。",
+            memberDirect,v=>memberDirect=v));
+        if(Simple)return list;
         if(!lan)
         {
             void Select(string next)=>networkKind=next;

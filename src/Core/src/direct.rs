@@ -27,9 +27,38 @@ use tokio::{
     time::{sleep, timeout},
 };
 
+/// Prepare the complete configuration before committing a pairing change.
+pub(crate) struct Handshake {
+    pub(crate) server: quinn::ServerConfig,
+    pub(crate) clients: [quinn::ClientConfig; 2],
+}
+
+impl Handshake {
+    pub fn new(id: &Identity, congestion: Congestion) -> Result<Self> {
+        let config = transport(congestion, 120);
+        let mut server = quinn::ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(
+            id.server.clone(),
+        )?));
+        server
+            .transport_config(config.clone())
+            .max_incoming(64)
+            .incoming_buffer_size(64 * 1024)
+            .incoming_buffer_size_total(1024 * 1024);
+        let mut client =
+            quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(id.client.clone())?));
+        client.transport_config(config);
+        let mut low_rtt_client = client.clone();
+        low_rtt_client.transport_config(transport(congestion, 60));
+        Ok(Self {
+            server,
+            clients: [client, low_rtt_client],
+        })
+    }
+}
+
 struct Interface {
     endpoint: Endpoint,
-    low_rtt_client: quinn::ClientConfig,
+    clients: std::sync::RwLock<[quinn::ClientConfig; 2]>,
     sender: UdpSocket,
     probe: Arc<crate::stun::Probe>,
     port: u16,
@@ -79,6 +108,25 @@ impl EndpointIo {
             portable,
         })
     }
+}
+
+/// A scanner may dial from an existing socket, but must never change its
+/// server configuration. A paired host uses a separate, invitation-only port.
+pub(crate) fn invitation_clients(node: &Engine) -> Vec<Endpoint> {
+    if let Some(direct) = node.direct.get() {
+        return direct
+            .interfaces
+            .iter()
+            .map(|i| i.endpoint.clone())
+            .collect();
+    }
+    invitation_endpoints(node)
+}
+
+pub(crate) fn invitation_socket(ipv6: bool) -> Result<(UdpSocket, EndpointIo)> {
+    let socket = Interface::socket(ipv6, 0)?;
+    let io = EndpointIo::new(&socket)?;
+    Ok((socket, io))
 }
 
 pub(crate) fn invitation_endpoints(node: &Engine) -> Vec<Endpoint> {
@@ -213,6 +261,9 @@ impl DialTiming {
 fn transport(congestion: Congestion, initial_ms: u64) -> Arc<TransportConfig> {
     let mut params = TransportConfig::default();
     match congestion {
+        Congestion::Auto => {
+            params.congestion_controller_factory(Arc::new(crate::streaming::Adaptive))
+        }
         Congestion::Cubic => params
             .congestion_controller_factory(Arc::new(quinn::congestion::CubicConfig::default())),
         Congestion::Bbr => {
@@ -246,13 +297,11 @@ fn transport(congestion: Congestion, initial_ms: u64) -> Arc<TransportConfig> {
 
 impl Interface {
     async fn connect(&self, addr: SocketAddr, expected: &str, low_rtt: bool) -> Result<Connection> {
-        let opening = if low_rtt {
-            self.endpoint
-                .connect_with(self.low_rtt_client.clone(), addr, PEER_NAME)
-        } else {
-            self.endpoint.connect(addr, PEER_NAME)
-        }
-        .context("direct_unreachable")?;
+        let client = self.clients.read().unwrap()[usize::from(low_rtt)].clone();
+        let opening = self
+            .endpoint
+            .connect_with(client, addr, PEER_NAME)
+            .context("direct_unreachable")?;
         match opening.await {
             Ok(conn) => {
                 if peer_id(&conn).context("peer_tls")? != expected {
@@ -341,33 +390,19 @@ impl Interface {
     ) -> Result<Self> {
         let Reserved { socket: sender, io } = reserved;
         let port = sender.local_addr()?.port();
-        let config = transport(congestion, 120);
-        let mut server = quinn::ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(
-            id.server.clone(),
-        )?));
-        server
-            .transport_config(config.clone())
-            .max_incoming(64)
-            .incoming_buffer_size(64 * 1024)
-            .incoming_buffer_size_total(1024 * 1024);
-        let mut client =
-            quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(id.client.clone())?));
-        client.transport_config(config);
-        let mut low_rtt_client = client.clone();
-        low_rtt_client.transport_config(transport(congestion, 60));
+        let tls = Handshake::new(id, congestion)?;
         let EndpointIo {
-            mut endpoint,
+            endpoint,
             probe,
             portable,
         } = match io {
             Some(io) => io,
             None => EndpointIo::new(&sender)?,
         };
-        endpoint.set_server_config(Some(server));
-        endpoint.set_default_client_config(client);
+        endpoint.set_server_config(Some(tls.server));
         Ok(Self {
             endpoint,
-            low_rtt_client,
+            clients: std::sync::RwLock::new(tls.clients),
             sender,
             probe,
             port,
@@ -632,6 +667,15 @@ impl Direct {
         }
     }
 
+    pub fn update_handshake(&self, next: Handshake) {
+        for interface in &self.interfaces {
+            *interface.clients.write().unwrap() = next.clients.clone();
+            interface
+                .endpoint
+                .set_server_config(Some(next.server.clone()));
+        }
+    }
+
     pub fn start(&self, node: &Arc<Engine>) {
         for interface in &self.interfaces {
             let endpoint = interface.endpoint.clone();
@@ -644,7 +688,14 @@ impl Direct {
                         Some(incoming)=endpoint.accept()=>incoming,
                         else=>break,
                     };
-                    let expected = node.state().allow_incoming();
+                    let expected = {
+                        let st = node.state();
+                        st.allow_incoming()
+                            || st.adapters.values().any(|a| {
+                                a.plan.publish
+                                    && a.plan.network.members.as_ref().is_some_and(|g| g.direct())
+                            })
+                    };
                     if !expected {
                         pending.ignore();
                         continue;
@@ -666,6 +717,17 @@ impl Direct {
                             return;
                         };
                         let Ok(peer) = peer_id(&conn) else { return };
+                        if conn
+                            .handshake_data()
+                            .and_then(|h| h.downcast::<quinn::crypto::rustls::HandshakeData>().ok())
+                            .is_some_and(|h| {
+                                h.protocol.as_deref() == Some(crate::mesh::peering::ALPN)
+                            })
+                        {
+                            let _ = crate::mesh::peering::broker(&node, &conn, &peer).await;
+                            conn.close(0u32.into(), b"finished");
+                            return;
+                        }
                         let valid = {
                             let st = node.state();
                             st.offline_peer(&peer)

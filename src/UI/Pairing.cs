@@ -56,13 +56,17 @@ public sealed partial class Dashboard
         ()=>Open(Sheet.PairInput));
 
     private Node PairStartForm()=>Box("stack form pair-form",
-        T(state.AutoPair?"在电脑上生成邀请，手机扫码发送请求。两端核对配对码后，在电脑上确认即可。":"一端生成邀请，另一端扫码生成应答，邀请端再导入应答。","paragraph"),
+        T(state.Personal.Pair?"每次邀请一台设备。新设备扫码后，在这里核对并确认。已有连接不受影响。":
+            state.AutoPair?"在电脑上生成邀请，手机扫码发送请求。两端核对配对码后，在电脑上确认即可。":"一端生成邀请，另一端扫码生成应答，邀请端再导入应答。","paragraph"),
+        state.Personal.Pair?Note("新设备默认没有共享权限。配对后，可在「共享」里选择允许访问的设备。"):null,
         client.CanScanPair?Button("扫一扫",()=>StartCamera(""),Camera):null,
         PairImportOption("import-pair"),
         Choices("新邀请 · 配对有效期",offlineDays.ToString(CultureInfo.InvariantCulture),v=>offlineDays=int.Parse(v,CultureInfo.InvariantCulture),
             ("1","24 小时"),("7","7 天"),("30","30 天")),
         Note("邀请 10 分钟内有效。建议连接同一 Wi-Fi。无法直达时仍可手动交换应答。"),
         OptionalAddress(true),
+        state.Personal.Pair&&state.MultiPair&&showFixed?
+            LinkButton("pair-legacy","生成兼容旧版的邀请（手动交换应答）",()=>ExportPair(null,false)):null,
         state.Personal.Inviting?Warning("重新生成邀请后，旧应答将失效。"):null,
         Actions("生成邀请二维码",()=>ExportPair(null)));
 
@@ -75,8 +79,8 @@ public sealed partial class Dashboard
         Note("只更新对端地址，保留原有的身份、权限和期限。请私下传递二维码或文件。"),
         Option("read-address",PairIcon,"导入新地址","识别二维码或导入签名文件。",()=>Open(Sheet.PairInput,selected)),
         FixedEntry(),Actions("生成地址二维码",()=>ExportPair(selected)));
-    private void ExportPair(string? peer)=>_=Execute(new("pairExport")
-        {Peer=peer,Days=peer==null?offlineDays:null,Fixed=FixedEntries(),AutoReply=peer==null&&state.AutoPair?true:null},ShowDocument);
+    private void ExportPair(string? peer,bool automatic=true)=>_=Execute(new("pairExport")
+        {Peer=peer,Days=peer==null?offlineDays:null,Fixed=FixedEntries(),AutoReply=automatic&&peer==null&&state.AutoPair?true:null},ShowDocument);
 
     private void ShowDocument(Reply reply)
     {
@@ -217,8 +221,8 @@ public sealed partial class Dashboard
             var kind=r.Read("kind");
             if(kind!="addresses" && (state.Center!=null || state.NetworkSeparated&&!state.Independent))
             {Error("当前使用中心网络。请在设置中切换到独立配对后再扫码。");return;}
-            if(kind!="addresses" && state.Personal.Pair)
-            {Error("本机已有独立配对。更新地址请使用对方生成的地址二维码。");return;}
+            if(kind!="addresses" && state.Personal.Pair && !state.MultiPair)
+            {Error("请先更新并重启本机设备服务，再添加其他设备。");return;}
             if(expected=="reply" && kind!="reply"){Error("这里需要对方生成的应答二维码或应答文件。");return;}
             if(expected.Length>0 && expected!="reply" && (kind!="addresses" || expected!=r.Read("id")))
             {Error("地址信息与所选设备不匹配");return;}

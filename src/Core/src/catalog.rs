@@ -224,7 +224,7 @@ pub struct Bundle {
     pub slot: u8,
 }
 
-pub fn valid(protocol: Protocol, network: Option<mesh::Network>, bundle: Option<&Bundle>) -> bool {
+pub fn valid(protocol: Protocol, network: Option<&mesh::Network>, bundle: Option<&Bundle>) -> bool {
     match (protocol, network, bundle) {
         (Protocol::Ip, Some(net), None) => net.valid(),
         (p, None, Some(b)) => {
@@ -332,7 +332,7 @@ fn open(
     let instance = node
         .state()
         .profile
-        .network_id()
+        .network_for(&peer)
         .context("not_ready")?
         .to_string();
     let share = Share {
@@ -385,79 +385,107 @@ pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode) -> Result<Va
     .await
     .context("discovery_failed")??;
     guard.disarm();
-    let state = node.state();
-    ensure!(
-        state.approved(&peer) || state.offline_peer(&peer),
-        "forbidden"
-    );
-    let mut items = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
-    for s in &list {
-        s.validate_with(name_ok)?;
+    let (items, changes) = {
+        let state = node.state();
         ensure!(
-            s.peer == peer && s.instance == instance && seen.insert(&s.mapping),
-            "invalid_share"
+            state.approved(&peer) || state.offline_peer(&peer),
+            "forbidden"
         );
-    }
-    for s in &list {
-        if s.bundle.is_none() {
-            items.push(describe(std::slice::from_ref(s))?);
-            continue;
-        }
-        if s.bundle.as_ref().unwrap().slot != 0 {
-            continue;
-        }
-        let mut group: Vec<_> = list
-            .iter()
-            .filter(|o| same(&o.bundle, &s.bundle))
-            .cloned()
-            .collect();
-        group.sort_by_key(|s| s.bundle.as_ref().unwrap().slot);
-        if complete(&group) {
-            items.push(describe(&group)?);
-        }
-    }
-    if full && state.config_tag == tag && ticket == state.catalog_notice(&peer) {
-        let mut close = Vec::new();
-        let imports = &state.profile.accesses;
-        for a in imports.iter().filter(|a| a.enabled && a.share.peer == peer) {
-            if !seen.contains(&a.share.mapping) {
-                close.push(a.id.clone());
-            }
-        }
-        if !close.is_empty() {
-            // Complete bundles are a single local action. Do not apply
-            // partial lists from a defective peer to individual ports.
+        let mut items = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for s in &list {
+            s.validate_with(name_ok)?;
             ensure!(
-                imports
-                    .iter()
-                    .filter(|a| a.enabled && a.share.peer == peer && a.share.bundle.is_some())
-                    .all(|a| !close.contains(&a.id)
-                        || !imports.iter().any(|b| b.share.peer == peer
-                            && same(&a.share.bundle, &b.share.bundle)
-                            && seen.contains(&b.share.mapping))),
+                s.peer == peer && s.instance == instance && seen.insert(&s.mapping),
                 "invalid_share"
             );
-            let node = node.clone();
-            tokio::spawn(async move {
-                if withdraw(&node, &peer, tag, ticket, close).await.is_err() {
-                    node.state().event("save_failed", None);
-                }
-            });
         }
+        for s in &list {
+            if s.bundle.is_none() {
+                items.push(describe(std::slice::from_ref(s))?);
+                continue;
+            }
+            if s.bundle.as_ref().unwrap().slot != 0 {
+                continue;
+            }
+            let mut group: Vec<_> = list
+                .iter()
+                .filter(|o| same(&o.bundle, &s.bundle))
+                .cloned()
+                .collect();
+            group.sort_by_key(|s| s.bundle.as_ref().unwrap().slot);
+            if complete(&group) {
+                items.push(describe(&group)?);
+            }
+        }
+        let mut changes = None;
+        if full && state.config_tag == tag && ticket == state.catalog_notice(&peer) {
+            let mut close = Vec::new();
+            let imports = &state.profile.accesses;
+            for a in imports.iter().filter(|a| a.enabled && a.share.peer == peer) {
+                if !seen.contains(&a.share.mapping) {
+                    close.push(a.id.clone());
+                }
+            }
+            if !close.is_empty() {
+                // Complete bundles are a single local action. Do not apply
+                // partial lists from a defective peer to individual ports.
+                ensure!(
+                    imports
+                        .iter()
+                        .filter(|a| a.enabled && a.share.peer == peer && a.share.bundle.is_some())
+                        .all(|a| !close.contains(&a.id)
+                            || !imports.iter().any(|b| b.share.peer == peer
+                                && same(&a.share.bundle, &b.share.bundle)
+                                && seen.contains(&b.share.mapping))),
+                    "invalid_share"
+                );
+            }
+            let repair = imports.iter().any(|a| {
+                a.share.peer == peer
+                    && a.share.protocol.port()
+                    && a.source.is_none()
+                    && seen.contains(&a.share.mapping)
+                    && (state.profile.personal.withdrawn.contains(&a.id)
+                        || a.enabled && !listening(&state, a))
+            });
+            if !close.is_empty() || repair {
+                changes = Some(close);
+            }
+        }
+        (items, changes)
+    };
+    if let Some(close) = changes {
+        // Complete the commit even when the requester goes away. A caller
+        // that stays should see the repaired listeners before opening an app.
+        let writer = node.clone();
+        let result =
+            tokio::spawn(async move { reconcile(&writer, &peer, tag, ticket, close, list).await })
+                .await?;
+        if result.is_err() {
+            node.state().event("save_failed", None);
+        }
+        result?;
     }
     Ok(json!({"items":items}))
 }
 
-// Only a fresh, authenticated and complete listing can disable an existing
-// listener. Hints cannot grant access, create a listener or remove a record.
-// This task owns the write even when the UI that initiated the read closes.
-async fn withdraw(
+fn listening(st: &State, a: &Access) -> bool {
+    st.listeners
+        .get(&a.id)
+        .is_some_and(|l| l.fault.is_none() && !l.stop.is_cancelled())
+}
+
+// Only a fresh, authenticated, complete inventory may change listeners.
+// Restore exact previously accepted loopback grants, never a new share, a
+// changed authorization, a LAN forward, a virtual network or a manual stop.
+async fn reconcile(
     node: &Arc<Engine>,
     peer: &str,
     tag: String,
     ticket: Option<Notice>,
     close: Vec<String>,
+    list: Vec<Share>,
 ) -> Result<()> {
     let _operation = node.operations.lock().await;
     let mut profile = {
@@ -477,26 +505,116 @@ async fn withdraw(
             profile.personal.withdrawn.insert(a.id.clone());
         }
     }
-    let writer = node.clone();
-    let updated = tokio::task::spawn_blocking(move || {
-        writer.store.save(&profile)?;
-        Ok::<_, anyhow::Error>(profile)
-    })
-    .await??;
-    let mut st = node.state();
-    st.profile = updated;
-    st.config_tag = id(16);
-    st.personal_status.dirty = true;
-    st.prune_offline();
-    st.commit_offline(&node.store);
-    for key in &close {
-        st.cancel_route(key);
-        mesh::detach(&mut st, key);
-        if let Some(listener) = st.listeners.remove(key) {
-            listener.stop.cancel();
+    let mut prepared = Vec::new();
+    let mut restored = Vec::new();
+    let mut candidates: Vec<_> = profile
+        .accesses
+        .iter()
+        .filter(|a| {
+            a.share.peer == peer
+                && a.share.protocol.port()
+                && a.source.is_none()
+                && a.listen.ip().is_loopback()
+        })
+        .cloned()
+        .collect();
+    while let Some(first) = candidates.pop() {
+        let (mut batch, rest): (Vec<_>, _) = candidates
+            .into_iter()
+            .partition(|a| api::same_access(&first, a));
+        candidates = rest;
+        batch.push(first);
+        let mut offered = Vec::with_capacity(batch.len());
+        for a in &batch {
+            if !a.enabled && !profile.personal.withdrawn.contains(&a.id) {
+                break;
+            }
+            let Some(s) = list.iter().find(|s| {
+                s.mapping == a.share.mapping
+                    && s.instance == a.share.instance
+                    && s.revision == a.share.revision
+                    && s.protocol == a.share.protocol
+                    && s.bundle == a.share.bundle
+                    && s.name == a.share.name
+                    && s.network.is_none()
+            }) else {
+                break;
+            };
+            offered.push(s.clone());
+        }
+        if offered.len() != batch.len() {
+            continue;
+        }
+        offered.sort_by_key(|s| s.bundle.as_ref().map(|b| b.slot));
+        if !complete(&offered) {
+            continue;
+        }
+        let mut held = Vec::new();
+        let mut failed = false;
+        for mut a in batch {
+            if a.enabled && listening(&node.state(), &a) {
+                continue;
+            }
+            a.enabled = true;
+            match api::reserve(node, &a).await {
+                Ok(socket) => held.push((socket, a)),
+                Err(e) => {
+                    node.state().event(crate::engine::reason(&e), Some(&a.id));
+                    failed = true;
+                    break;
+                }
+            }
+        }
+        if failed {
+            continue;
+        }
+        for (_, a) in &held {
+            if profile.personal.withdrawn.remove(&a.id) {
+                if let Some(saved) = profile.accesses.iter_mut().find(|x| x.id == a.id) {
+                    saved.enabled = true;
+                }
+                restored.push(a.id.clone());
+            }
+        }
+        prepared.extend(held);
+    }
+    {
+        let st = node.state();
+        if node.reopen.get().is_some()
+            || st.config_tag != tag
+            || st.catalog_notice(peer) != ticket
+            || !(st.approved(peer) || st.profile.personal.pair.is_some() && st.offline_peer(peer))
+        {
+            return Ok(());
         }
     }
-    st.event("share_withdrawn", close.first().map(String::as_str));
+    if !close.is_empty() || !restored.is_empty() {
+        let writer = node.clone();
+        let updated = tokio::task::spawn_blocking(move || {
+            writer.store.save(&profile)?;
+            Ok::<_, anyhow::Error>(profile)
+        })
+        .await??;
+        let mut st = node.state();
+        st.profile = updated;
+        st.config_tag = id(16);
+        st.personal_status.dirty = true;
+        st.prune_offline();
+        st.commit_offline(&node.store);
+        for key in &close {
+            st.cancel_route(key);
+            mesh::detach(&mut st, key);
+            if let Some(listener) = st.listeners.remove(key) {
+                listener.stop.cancel();
+            }
+        }
+        if let Some(id) = close.first() {
+            st.event("share_withdrawn", Some(id));
+        }
+    }
+    for (socket, access) in prepared {
+        socket.start(node, access);
+    }
     Ok(())
 }
 pub async fn transfer(
@@ -506,6 +624,19 @@ pub async fn transfer(
     mut link: Link,
 ) -> Result<()> {
     timeout(Duration::from_secs(5), async {
+        if !session.is_notice() && link.negotiated().groups() {
+            let local = {
+                let st = node.state();
+                ensure!(session.usable_path(&st) && session.valid(), "forbidden");
+                st.nat.local(&st, node.opts.mode)
+            };
+            link.wire.write_u8(local).await?;
+            link.wire.flush().await?;
+            let peer = link.wire.read_u8().await?;
+            let mut st = node.state();
+            ensure!(session.usable_path(&st) && session.valid(), "forbidden");
+            st.nat.received(&session.peer, peer);
+        }
         if session.is_notice() {
             if let Some(Response::Notify(update)) = response {
                 link.wire.write_all(update.bytes()).await?;
@@ -539,7 +670,8 @@ pub async fn transfer(
             let _ = response.send((entries, full));
         } else {
             ensure!(response.is_none(), "peer_protocol");
-            let networks = link.supports_networks();
+            let protocol = link.negotiated();
+            let networks = protocol.extended();
             let entries = {
                 let st = node.state();
                 ensure!(session.usable_path(&st), "forbidden");
@@ -548,7 +680,9 @@ pub async fn transfer(
                     .iter()
                     .filter(|b| {
                         b.allow.contains(&session.peer)
-                            && (networks || b.network.is_none_or(|net| !net.extended()))
+                            && (protocol.groups()
+                                || b.network.as_ref().is_none_or(|n| n.members.is_none()))
+                            && (networks || b.network.as_ref().is_none_or(|net| !net.extended()))
                             && (!session.is_offline()
                                 || st
                                     .offline_until(

@@ -29,7 +29,7 @@ public sealed record CatalogNotice(string Id,string Change);
 public sealed record PeerContact(long At,string Path,string Carrier,bool QuicOpen,string? Failure=null,
     bool Interrupted=false,CatalogNotice? Catalog=null);
 public sealed record Device(string Id, string Name, bool Online, bool Trusted, bool Approved, long? LastSeen,
-    bool Offline=false,PeerContact? Contact=null);
+    bool Offline=false,PeerContact? Contact=null,long? PairUntil=null);
 internal readonly record struct PeerStatus(string Text,bool Connected=false,bool Connecting=false,int Streams=0,bool Interrupted=false);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record Share(int Version, string Instance, string Peer, string Mapping, int Revision, string Name, string Protocol,
@@ -53,10 +53,47 @@ public sealed record Share(int Version, string Instance, string Peer, string Map
     }
 }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false, string Kind="classic", int Mtu=1420)
+public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false, string Kind="classic", int Mtu=1420, string? Members=null)
 {
     [JsonIgnore] public bool Dual=>Kind is "dual" or "discovery";
-    [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420;
+    [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420 || Members!=null;
+    [JsonIgnore] public bool PreferMemberDirect=>Members is ['d',..];
+    internal bool ValidMembers(string guest)
+    {
+        if(Members==null)return true;
+        if(!Mesh || Subnet!=null || Members.Length is <44 or >993 || Members[0] is not ('d' or 'r'))return false;
+        var parts=Members.Split('.');
+        if(parts.Length is <3 or >65 || parts[0].Length!=33 || !WireFormat.IsHex(parts[0][1..],32))return false;
+        int previous=-1;
+        bool found=false;
+        foreach(var item in parts.AsSpan(1)){
+            if(!WireFormat.IsHex(item,Dual?14:4))return false;
+            int suffix=Convert.ToInt32(item[..4],16);
+            if(suffix<=previous || (suffix&255) is 0 or 255)return false;
+            previous=suffix;
+            string ip=MemberIp(suffix);
+            if(ip==Host)return false;
+            if(ip==Client){
+                if(Dual&&!guest.StartsWith(item[4..],StringComparison.Ordinal))return false;
+                found=true;
+            }
+        }
+        return found;
+    }
+    private string MemberIp(int suffix)
+    {
+        var octets=System.Net.IPAddress.Parse(Host).GetAddressBytes();
+        return FormattableString.Invariant($"10.{octets[1]}.{suffix>>8}.{suffix&255}");
+    }
+    public IEnumerable<(string V4,string? V6)> OtherMembers()
+    {
+        if(Members==null || !System.Net.IPAddress.TryParse(Host,out var host) || host.GetAddressBytes().Length!=4)yield break;
+        foreach(var item in Members.Split('.').Skip(1)){
+            if(!WireFormat.IsHex(item,Dual?14:4))yield break;
+            string ip=MemberIp(Convert.ToInt32(item[..4],16));
+            if(ip!=Client)yield return (ip,Dual?Virtual6(item[4..],ip):null);
+        }
+    }
     [JsonIgnore] public bool Special=>Kind is "bridge" or "exit";
     [JsonIgnore] public string? DirectedBroadcast
     {
@@ -103,6 +140,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
         if(net.Kind is not ("classic" or "dual" or "discovery" or "bridge" or "exit") ||
             net.Mtu is <1280 or >1500 || (net.Kind!="classic" && net.Subnet!=null) ||
             (net.Special && net.Mesh) || (net.Kind=="bridge" && last%16!=1))return false;
+        if(!net.ValidMembers(p.Publish?p.Peer:p.Device))return false;
         if(net.Mesh)
         {
             if(high is <64 or >=160 || high!=group || last is 0 or 255 || end is 0 or 255 || net.Host==net.Client)return false;
@@ -130,6 +168,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
         if(net.Subnet is { } subnet)expected.AddRange(["--subnet",subnet]);
         if(net.Extended)expected.AddRange(["--kind",net.Kind,"--mtu",net.Mtu.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if(net.Mesh)expected.AddRange(["--client",net.Client]);
+        if(net.Members!=null)expected.AddRange(["--members",net.Members]);
         var ids=new HashSet<string>{Plan.Id};
         foreach(var p in Links)
         {
@@ -137,6 +176,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
                 (p.Publish?p.Network.Host:p.Network.Client)!=Local)return false;
             string spec=FormattableString.Invariant($"{p.Id}:{p.Peer}:{p.Revision}:{(p.Publish?"P":"C")}:{p.Network.Host}:{p.Network.Client}:{p.Network.Subnet??"-"}");
             if(p.Network.Extended)spec+=FormattableString.Invariant($":{p.Network.Kind}:{p.Network.Mtu}");
+            if(p.Network.Members!=null)spec+=":"+p.Network.Members;
             expected.AddRange(["--link",spec]);
         }
         return Mtu==Plans().Min(p=>p.Network.Mtu) && Running.All(ids.Contains) && Args.SequenceEqual(expected);
@@ -150,9 +190,11 @@ public sealed record AccessAttempt(string Route, long At, long? GrantUs, string?
 public sealed record QuicPath(long MinRttUs, long Cwnd, int Mtu, long PacketsSent, long PacketsLost, long CongestionEvents);
 public sealed record Session(string Id, string Peer, string Route, string Path, bool Outgoing, string Protocol,
     long Started, long Until, long Sent, long Received, long? RttUs, long SetupUs, string? Family, bool Draining,
-    QuicPath? Quic = null, string? Carrier = null, bool Offline = false, bool Interrupted = false);
+    QuicPath? Quic = null, string? Carrier = null, bool Offline = false, bool Interrupted = false, bool Video = false, long? VideoDrops = null, string? SenderControl = null);
 public sealed record Pressure(int PendingControl, int LiveTasks, int ReadyGlobal, int Workers, int QuicConnections);
 public sealed record Totals(long Sent, long Received, long Dropped, long Failed, long Direct, long Relay);
+public sealed record NatSample(string Mapping, string Filtering, string Reason, long Age);
+public sealed record NatStatus(bool Enabled, string State, NatSample? Sample, Dictionary<string,NatSample> Peers, bool Observed, bool Mapped);
 public sealed record UdpDrops(long Oversized, long Capacity, long Expired, long Closed);
 public sealed record Incident(long At, string Code, string? Route);
 
@@ -192,13 +234,18 @@ public sealed class PersonalSettings
     public bool MappedTcp { get; init; }
 }
 public sealed record UiPreferences(string Theme="mint", bool Dark=true, bool Reduced=false,
-    bool AutoUpdate=true, long LastAttempt=0, long LastSuccess=0, string? Latest=null, string? Asset=null);
+    bool AutoUpdate=true, long LastAttempt=0, long LastSuccess=0, string? Latest=null, string? Asset=null, string? ReleaseNotes=null);
 public sealed class Snapshot
 {
     public int[] UdpPorts { get; init; } = [];
     public int DiscoveryPort { get; init; }
     public UiPreferences? Preferences { get; init; }
     public bool AutoPair { get; init; }
+    public bool MultiPair { get; init; }
+    public bool MemberRouting { get; init; }
+    public NatStatus? Nat { get; init; }
+    public Dictionary<string,string[]> MemberPaths { get; init; }=[];
+    public string? PairedTicket { get; init; }
     public PairExchange? PairExchange { get; init; }
     public PersonalSettings Personal { get; init; } = new();
     public PersonalAccount? Account { get; init; }
@@ -265,9 +312,10 @@ public sealed class Snapshot
         return status;
     }
     public string Presence(Device peer) => LinkTo(peer).Text;
+    public bool PairExpired(Device peer) => Independent && (peer.PairUntil is long until ? until<=Now : Phase=="pair_expired");
     private PeerStatus DescribePeer(Device peer)
     {
-        if (Independent && Phase=="pair_expired") return new("配对已过期");
+        if (PairExpired(peer)) return new("配对已过期");
         if (Online && !peer.Approved) return new("已移出名册");
         if (!peer.Trusted) return new(peer.Online?"在线 · 未核验":"未核验");
         string? direct=null,relay=null;
@@ -338,6 +386,8 @@ public sealed record Request(string? Op = null)
     public bool? Tcp { get; init; }
     public string? Helper { get; init; }
     public bool? HelperRelay { get; init; }
+    public bool? NatCheck { get; init; }
+    public bool? Refresh { get; init; }
     public string? Card { get; init; }
     public string? Stun { get; init; }
     public string? Gateway { get; init; }
@@ -351,6 +401,8 @@ public sealed record Request(string? Op = null)
     public string? Ticket { get; init; }
     public bool? AutoReply { get; init; }
     public bool? Manual { get; init; }
+    public bool? Interconnect { get; init; }
+    public bool? MemberDirect { get; init; }
     public bool? Reject { get; init; }
     public string[]? Fixed { get; init; }
     public string? Id { get; init; }

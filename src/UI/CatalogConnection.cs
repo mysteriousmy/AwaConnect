@@ -80,8 +80,8 @@ public sealed partial class Dashboard
     internal static bool RetryDiscovery(string? error) =>
         error is "direct_unreachable" or "peer_unreachable" or "relay_unreachable" or "path_timeout";
 
-    // Discover is a read-only request. Keep the normal status poll running
-    // while it waits, without holding the mutation channel across a handover.
+    // A complete catalog can repair already authorized listeners. Keep the
+    // status poll running during a handover and read the post-repair state.
     private void Discover(string peer,bool quick=false)
     {
         if(busy)return;
@@ -110,6 +110,7 @@ public sealed partial class Dashboard
     {
         var command=new Request("discover"){Id=peer};
         Reply response;
+        Snapshot? refreshed=null;
         try
         {
             for(int round=1;;round++)
@@ -122,12 +123,15 @@ public sealed partial class Dashboard
                 int next=round+1;
                 Ui(()=>{if(request==operation&&discovery!=null){discoveryRound=next;Invalidate();}});
             }
+            if(response.Ok)refreshed=(await client.GetStatusAsync(token).ConfigureAwait(false)).Data;
         }
         catch(OperationCanceledException){response=Reply.Fail("connection_timeout");}
         var items=ReadOfferings(response,peer);
         Ui(()=>{
             if(request!=operation||discovery==null)return;
-            var quick=quickConnect;
+            if(refreshed!=null && refreshed.Id==state.Id)Update(refreshed,null);
+            if(request!=operation||discovery==null)return;
+            var quick=quickConnect && refreshed!=null;
             bool changed=pendingChange;
             CancelCatalogWork();
             busy=false;

@@ -158,8 +158,11 @@ public sealed partial class Dashboard
         return compact?Box("page",panel,PathSummary(),Traffic()):Box("page",Box("split",Traffic(),PathSummary()),panel);
     }
 
-    private string CongestionName => state.Congestion switch
+    private string CongestionName => ControlName(null);
+    private string ControlName(string? active) => (active??state.Congestion) switch
     {
+        "auto" => "自动 · 按应用调整",
+        "stream" => "实时串流",
         "cubic" => "CUBIC",
         "bbr" => "BBR · 实验性",
         _ => "—"
@@ -231,13 +234,14 @@ public sealed partial class Dashboard
     private Node SettingsPage()
     {
         var connection=Box("panel padded",Section(state.Independent?"独立配对":"控制中心",LinkButton("my-instance","本机身份",()=>Open(Sheet.Identity))),
-            state.Personal.Pair?Info("配对有效至",Labels.LocalTime(state.Personal.PairUntil??0,"yyyy-MM-dd HH:mm")):state.Independent?
+            state.Personal.PairUntil is long deadline?Info("配对有效至",Labels.LocalTime(deadline,"yyyy-MM-dd HH:mm")):
+                state.Personal.Pair?Info("已配对设备",$"{state.Devices.Length} 台 · 分别到期"):state.Independent?
                 Info("配对状态",PairStatus):Info("实例地址",state.Center?.Endpoint??"未加入"),
             state.Center!=null?Info("实例指纹",Labels.Short(state.Center.Fingerprint),()=>_=CopyAsync(state.Center.Fingerprint)):null,
             state.Center!=null?Info("设备证书有效期",Labels.LocalTime(state.Center.Expires,"yyyy-MM-dd")):null,
             Info("连接策略",Labels.Mode(state.Mode)));
-        if(state.Center==null&&!state.Personal.Pair&&(!state.NetworkSeparated||state.Independent))
-            connection.Children.Add(Button("独立配对",StartPairing,Link2));
+        if(state.Center==null&&(!state.NetworkSeparated||state.Independent))
+            connection.Children.Add(Button(state.Independent?"添加设备":"独立配对",StartPairing,Plus));
         if (state.Online)
         {
             connection.Children.Add(Box("row setting-row",Box("stack grow tight",T("设备证书续期","strong"),

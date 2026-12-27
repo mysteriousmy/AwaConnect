@@ -128,12 +128,15 @@ pub async fn supervise(node: Arc<Engine>) {
             _=node.changed.notified()=>{},
         }
     }
+    // Prevent missing a trust update between constructing Direct and
+    // installing its live endpoints on the first pairing.
+    let startup = node.operations.lock().await;
     let identity = node.identity.get().unwrap();
     if node.state().profile.center.is_some() {
         tokio::spawn(manage_certificate(node.clone()));
     }
     if node.opts.mode != Mode::Relay {
-        match Direct::create(identity, &node) {
+        match Direct::create(&identity, &node) {
             Ok(direct) => {
                 let _ = node.direct.set(direct);
                 node.direct.get().unwrap().start(&node);
@@ -141,6 +144,7 @@ pub async fn supervise(node: Arc<Engine>) {
             Err(e) => node.state().event(reason(&e), None),
         }
     }
+    drop(startup);
     if node.opts.mode != Mode::Relay {
         for v6 in [false, true] {
             tokio::spawn(crate::tcp::supervise(node.clone(), v6));
@@ -183,7 +187,7 @@ pub async fn supervise(node: Arc<Engine>) {
             };
             let (mut ws, routes) = timeout(
                 Duration::from_secs(8),
-                http::control(identity, &endpoint, &run),
+                http::control(&identity, &endpoint, &run),
             )
             .await
             .context("center_timeout")??;

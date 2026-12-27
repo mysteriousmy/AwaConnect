@@ -20,8 +20,11 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
+mod members;
+pub use members::Members;
 mod packet;
-pub(crate) use packet::{Budget, Filter, Replies, Scope};
+pub(crate) mod peering;
+pub(crate) use packet::{Budget, Filter, Replies, Scope, internet};
 #[cfg(target_os = "linux")]
 pub(crate) use packet::{SPECIAL, mac};
 
@@ -122,9 +125,11 @@ impl Prefix {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Network {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Members>,
     pub host: Ipv4Addr,
     pub client: Ipv4Addr,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -166,6 +171,7 @@ impl Network {
             subnet,
             mesh: false,
             kind: Kind::Classic,
+            members: None,
             mtu: default_mtu(),
         };
         ensure!(n.valid(), "invalid_network");
@@ -177,11 +183,12 @@ impl Network {
             client: address(instance, guest),
             mesh: true,
             kind: Kind::Classic,
+            members: None,
             mtu: default_mtu(),
             subnet,
         }
     }
-    pub fn bound(self, instance: &str, owner: &str, guest: &str) -> bool {
+    pub fn bound(&self, instance: &str, owner: &str, guest: &str) -> bool {
         !self.mesh
             || (self.host == address(instance, owner) && self.client == address(instance, guest))
     }
@@ -191,12 +198,12 @@ impl Network {
         ensure!(self.valid(), "invalid_network");
         Ok(self)
     }
-    pub fn extended(self) -> bool {
-        !self.kind.classic() || !standard_mtu(&self.mtu)
+    pub fn extended(&self) -> bool {
+        self.members.is_some() || !self.kind.classic() || !standard_mtu(&self.mtu)
     }
     // Only links that own the full segment have a directed broadcast.
     // Multi-peer links use disjoint /32 routes, never a synthetic LAN.
-    pub fn segment(self) -> Option<Prefix> {
+    pub fn segment(&self) -> Option<Prefix> {
         let bits = match self.kind {
             Kind::Bridge => 28,
             Kind::Discovery if !self.mesh => 30,
@@ -207,10 +214,11 @@ impl Network {
             bits,
         })
     }
-    pub fn valid(self) -> bool {
+    pub fn valid(&self) -> bool {
         let host = self.host.octets();
         let client = self.client.octets();
-        (1280..=1500).contains(&self.mtu)
+        self.members.as_ref().is_none_or(|m| m.valid(self))
+            && (1280..=1500).contains(&self.mtu)
             && (self.subnet.is_none() || self.kind.classic())
             && (!self.mesh || !matches!(self.kind, Kind::Bridge | Kind::Exit))
             && (self.kind != Kind::Bridge || host[3] % 16 == 1)
@@ -230,7 +238,7 @@ impl Network {
     /// The old 13-byte declaration is unchanged for a classic link. Bit 6
     /// commits both endpoints to the exact profile and MTU before activation.
     /// No target address can be supplied by a remote packet or catalog entry.
-    pub fn declaration(self) -> Vec<u8> {
+    pub fn declaration(&self) -> Vec<u8> {
         let mut data = vec![0u8; if self.extended() { 16 } else { 13 }];
         data[..4].copy_from_slice(&self.host.octets());
         data[4..8].copy_from_slice(&self.client.octets());
@@ -245,12 +253,21 @@ impl Network {
             data[12] |= 64;
             data[13] = self.kind as u8;
             data[14..].copy_from_slice(&self.mtu.to_be_bytes());
+            if let Some(m) = &self.members {
+                data[13] |= 128;
+                data.extend_from_slice(
+                    &aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, m.wire().as_bytes())
+                        .as_ref()[..16],
+                );
+            }
         }
         data
     }
     #[cfg(test)]
-    fn packet(self, from_client: bool, p: &[u8]) -> bool {
-        Filter::classic(self).classify(from_client, p).is_some()
+    fn packet(&self, from_client: bool, p: &[u8]) -> bool {
+        Filter::classic(self.clone())
+            .classify(from_client, p)
+            .is_some()
     }
 }
 
@@ -310,7 +327,7 @@ impl Plan {
     pub fn read(p: &Profile, id: &str) -> Result<Self> {
         let device = p.id.clone();
         if let Some(s) = p.services.iter().find(|s| s.id == id) {
-            let network = s.network.context("invalid_network")?;
+            let network = s.network.clone().context("invalid_network")?;
             let peer = s.allow.first().context("not_trusted")?;
             ensure!(
                 s.allow.len() == 1 && s.permits(peer, Protocol::Ip, s.revision),
@@ -330,7 +347,7 @@ impl Plan {
             .iter()
             .find(|a| a.id == id && a.enabled)
             .context("unknown_route")?;
-        let network = a.share.network.context("invalid_network")?;
+        let network = a.share.network.clone().context("invalid_network")?;
         Ok(Self {
             id: id.into(),
             device,
@@ -381,6 +398,17 @@ impl Plan {
                     && a.peer != a.device
                     && a.revision > 0
                     && a.network.valid()
+                    && a.network
+                        .members
+                        .as_ref()
+                        .is_none_or(|m| !a.network.kind.dual()
+                            || m.v6_owner(
+                                a.network.host,
+                                Self::ipv6(
+                                    if a.publish { &a.peer } else { &a.device },
+                                    a.network.client
+                                )
+                            ) == Some(a.network.client))
                     && (plans.len() == 1 || a.network.mesh)
                     && a.local() == plans[0].local()
                     && a.device == plans[0].device,
@@ -399,6 +427,14 @@ impl Plan {
                     );
                 }
                 for (x, y) in [(a, b), (b, a)] {
+                    for (ip, _) in x.member_routes() {
+                        ensure!(
+                            ip != y.remote()
+                                && !y.member_routes().any(|(other, _)| ip == other)
+                                && y.network.subnet.is_none_or(|s| !s.contains(ip)),
+                            "subnet_overlap"
+                        );
+                    }
                     if let Some(s) = x.network.subnet {
                         ensure!(!s.contains(y.remote()), "subnet_overlap");
                         if let Some(t) = y.network.subnet {
@@ -417,9 +453,10 @@ impl Plan {
     #[cfg(not(target_os = "android"))]
     pub fn overlaps6(&self, base: Ipv6Addr, bits: u8) -> bool {
         (1..=128).contains(&bits)
-            && [self.local6(), self.remote6()]
+            && self
+                .local6()
                 .into_iter()
-                .flatten()
+                .chain(self.routes6())
                 .any(|ip| (ip.to_bits() ^ base.to_bits()) >> (128 - bits) == 0)
     }
     // Android checks LinkProperties before asking VpnService to create the TUN.
@@ -436,6 +473,9 @@ impl Plan {
             .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
             || (lo..=hi).contains(&u32::from(self.local()))
             || (lo..=hi).contains(&u32::from(self.remote()))
+            || self
+                .member_routes()
+                .any(|(ip, _)| (lo..=hi).contains(&ip.to_bits()))
             || !self.publish
                 && self
                     .network
@@ -453,7 +493,7 @@ pub struct Writer {
     tx: mpsc::Sender<Packet>,
 }
 impl Writer {
-    pub fn submit(&self, s: &Session, p: &[u8]) -> Result<(), DatagramDrop> {
+    pub fn submit(&self, node: &Engine, s: &Session, p: &[u8]) -> Result<(), DatagramDrop> {
         if !s.valid() {
             return Err(DatagramDrop::Closed);
         }
@@ -461,6 +501,12 @@ impl Writer {
             None => return Err(DatagramDrop::Closed),
             Some(Scope::Group) if !self.budget.lock().unwrap().allow() => {
                 return Err(DatagramDrop::Capacity);
+            }
+            Some(Scope::Member(dst)) if self.publish => return self.forward(node, s, Some(dst), p),
+            Some(Scope::Group) if self.publish && self.filter.network.members.is_some() => {
+                // Deliver one copy to the host too. Only explicitly enabled
+                // discovery frames can be fanned out within this roster.
+                let _ = self.forward(node, s, None, p);
             }
             _ => {}
         }
@@ -475,6 +521,7 @@ pub struct PacketPort {
 }
 pub struct Adapter {
     pub plan: Plan,
+    pub(super) paths: peering::Paths,
     pub stop: CancellationToken,
     ready: std::sync::atomic::AtomicBool,
     from_os: Mutex<Option<mpsc::Sender<PendingPacket>>>,
@@ -584,6 +631,7 @@ pub async fn register(
     let (tx, mut output) = mpsc::channel(64);
     let adapter = Arc::new(Adapter {
         plan: plan.clone(),
+        paths: Default::default(),
         stop: CancellationToken::new(),
         ready: std::sync::atomic::AtomicBool::new(plan.publish || plan.network.kind != Kind::Exit),
         from_os: Mutex::new(None),
@@ -615,6 +663,13 @@ pub async fn register(
                 reader.read_exact(&mut buf[..n]).await?;
                 match filter.classify(!plan.publish, &buf[..n]) {
                     None => continue,
+                    Some(Scope::Member(_)) if plan.publish => continue,
+                    Some(Scope::Member(target)) if adapter.paths.try_direct(target, &buf[..n]) => {
+                        node.totals
+                            .sent
+                            .fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+                        continue;
+                    }
                     Some(Scope::Group) if !budget.allow() => continue,
                     _ => {}
                 }
@@ -750,7 +805,7 @@ mod tests {
         };
         assert!(plan.overlaps([192, 168, 41, 7].into(), 32));
         assert!(plan.overlaps([192, 168, 0, 0].into(), 16));
-        assert!(plan.overlaps(network.host, 32));
+        assert!(plan.overlaps(plan.network.host, 32));
         assert!(!plan.overlaps([192, 168, 40, 0].into(), 24));
         assert!(!plan.overlaps([0, 0, 0, 0].into(), 0));
     }

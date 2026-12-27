@@ -47,7 +47,7 @@ public sealed partial class Dashboard
         string? action = null;
         if (access.Error != null) action = Labels.Event(access.Error);
         else if (!access.Enabled) action = "映射已停用。请先启用本地访问。";
-        else if (state.Phase=="pair_expired") action = "配对已过期，请重新配对。";
+        else if (peer!=null && state.PairExpired(peer)) action = "配对已过期，请重新配对。";
         else if (!state.Online && peer?.Offline!=true) action = state.Independent?"请检查当前配对是否有效。":"控制中心暂未连接，无法申请新的访问许可。";
         else if (peer?.Trusted != true) action = "请先在「我的设备」中核验对端指纹。";
         else if (!peer.Offline && !peer.Approved) action = "中心名册已不包含该设备。请核对其审批状态和设备指纹。";

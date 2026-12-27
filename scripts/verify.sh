@@ -149,6 +149,7 @@ case ${1:-unit} in
         require_tools nft nsenter
         net_test test_personal
         net_test connection_health
+        net_test session_recovery
         net_test peer_updates
         net_test console
         net_test carriers --quic
@@ -177,6 +178,16 @@ case ${1:-unit} in
         ;;
     matrix) network_checks 100 ;;
     datagrams) datagram_checks ;;
+    streaming)
+        peers
+        require_tools tc nft nsenter ethtool
+        stream=(--feedback --ipv6 --limit 512 --key 240 --seconds 8 --loss 0.6)
+        net_test stream_quality "${stream[@]}" --raw --min-percent 90
+        net_test stream_quality "${stream[@]}" --reports --min-percent 90
+        net_test stream_quality "${stream[@]}" --reports --initial-delay 9 --delay 17 --min-percent 90
+        net_test stream_quality "${stream[@]}" --reports --delay 9 --delay-step 8 --min-percent 80
+        net_test stream_quality "${stream[@]}" --reports --dip 6000 --min-percent 70
+        ;;
     latency) latency_checks ;;
     mixed) mixed_checks ;;
     performance)
@@ -216,7 +227,7 @@ case ${1:-unit} in
         dotnet test tests/AwaConnect.Build.Tests -c Release -p:RestoreLockedMode=true
         ;;
     *)
-        echo "Usage: $0 [unit|integration|mesh|personal|personal-soak|network|traversal|matrix|datagrams|latency|mixed|performance|desktop|web|release]" >&2
+        echo "Usage: $0 [unit|integration|mesh|personal|personal-soak|network|traversal|matrix|datagrams|streaming|latency|mixed|performance|desktop|web|release]" >&2
         exit 2
         ;;
 esac

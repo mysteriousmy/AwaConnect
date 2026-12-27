@@ -28,18 +28,22 @@ fn declaration_binds_profile_and_mtu_without_changing_classic() {
         Kind::Bridge,
         Kind::Exit,
     ] {
-        let other = n.with_options(kind, 1280).unwrap();
+        let other = n.clone().with_options(kind, 1280).unwrap();
         assert_eq!(&other.declaration()[12..], &[64, kind as u8, 5, 0]);
         assert_ne!(
             other.declaration(),
-            n.with_options(kind, 1500).unwrap().declaration()
+            n.clone().with_options(kind, 1500).unwrap().declaration()
         );
     }
     let group = Network::group("test", "a", "b", None);
-    assert!(group.with_options(Kind::Bridge, 1420).is_err());
-    assert!(group.with_options(Kind::Exit, 1420).is_err());
+    assert!(group.clone().with_options(Kind::Bridge, 1420).is_err());
+    assert!(group.clone().with_options(Kind::Exit, 1420).is_err());
     assert_eq!(
-        group.with_options(Kind::Discovery, 1420).unwrap().segment(),
+        group
+            .clone()
+            .with_options(Kind::Discovery, 1420)
+            .unwrap()
+            .segment(),
         None
     );
 }

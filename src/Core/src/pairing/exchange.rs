@@ -1,7 +1,7 @@
 //! Short-lived delivery of an existing signed reply. Receiving bytes cannot
 //! register a device. Only the local approval path commits the offered pair.
 //! A pending scanner has no identity installed, permissions or service routes.
-use super::{Packet, Pair, Pending, import, local_ips};
+use super::{Credential, Grant, Packet, Pending, import, local_ips};
 use crate::{
     api::{self, Action},
     direct,
@@ -45,8 +45,10 @@ struct Incoming {
 
 struct Draft {
     name: String,
-    pair: Pair,
-    identity: Arc<Identity>,
+    peer: String,
+    remote: String,
+    credential: Credential,
+    grant: Grant,
     reply: Value,
     phase: &'static str,
     deadline: Instant,
@@ -188,7 +190,47 @@ fn transport() -> TransportConfig {
     t
 }
 
-pub fn listen(node: &Arc<Engine>) -> Result<String> {
+/// Return sockets exist only for the lifetime of the displayed invitation.
+/// The existing QUIC endpoint keeps mandatory mTLS throughout the exchange.
+#[derive(Default)]
+pub struct Callback {
+    pub addresses: Vec<SocketAddr>,
+    sockets: Vec<Endpoint>,
+    keep: Option<(std::net::UdpSocket, SocketAddr)>,
+}
+pub async fn prepare(node: &Engine, p: &Profile) -> Result<Callback> {
+    super::can_pair(node, p)?;
+    let mut cb = Callback::default();
+    if p.personal.pair.is_none() {
+        return Ok(cb);
+    }
+    ensure!(node.direct.get().is_some(), "not_ready");
+    let local = super::local_candidates(node);
+    for ipv6 in [false, true] {
+        let Ok((socket, io)) = direct::invitation_socket(ipv6) else {
+            continue;
+        };
+        let port = socket.local_addr()?.port();
+        for &ip in local.iter().filter(|ip| ip.is_ipv6() == ipv6) {
+            let a = SocketAddr::new(ip, port);
+            if direct::allowed(a, true) && !cb.addresses.contains(&a) {
+                cb.addresses.push(a)
+            }
+        }
+        if let Some(server) = p.personal.stun.filter(|a| a.is_ipv6() == ipv6)
+            && let Ok(observed) = io.probe.query(&socket, server).await
+        {
+            cb.addresses.insert(0, observed);
+            cb.keep = Some((socket, server));
+        }
+        cb.sockets.push(io.endpoint);
+    }
+    cb.addresses.truncate(8);
+    ensure!(!cb.addresses.is_empty(), "no_candidates");
+    Ok(cb)
+}
+
+pub fn listen(node: &Arc<Engine>, callback: Callback) -> Result<String> {
     let (local, offer) = {
         let st = node.state();
         (
@@ -196,10 +238,7 @@ pub fn listen(node: &Arc<Engine>) -> Result<String> {
             st.profile.personal.offer.clone().context("pair_mismatch")?,
         )
     };
-    ensure!(
-        offer.expires > now() && node.identity.get().is_none(),
-        "pair_expired"
-    );
+    ensure!(offer.expires > now(), "pair_expired");
     let tls =
         identity::invitation_server(&node.store, &local, &offer.credential.certificate, ALPN)?;
     let mut cfg = quinn::ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(tls)?));
@@ -207,7 +246,11 @@ pub fn listen(node: &Arc<Engine>) -> Result<String> {
         .max_incoming(8)
         .incoming_buffer_size(16384)
         .incoming_buffer_size_total(65536);
-    let sockets = direct::invitation_endpoints(node);
+    let sockets = if node.identity.get().is_none() {
+        direct::invitation_endpoints(node)
+    } else {
+        callback.sockets
+    };
     ensure!(!sockets.is_empty(), "no_candidates");
     let session = Exchange::new(
         node,
@@ -220,6 +263,17 @@ pub fn listen(node: &Arc<Engine>) -> Result<String> {
     let ticket = session.ticket.clone();
     let stop = session.stop.clone();
     node.state().exchange = Some(session);
+    if let Some((socket, addr)) = callback.keep {
+        let stop = stop.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _=stop.cancelled()=>return,
+                    _=sleep(Duration::from_secs(15))=>crate::stun::indicate(&socket,addr)
+                }
+            }
+        });
+    }
     let context = Arc::new(ContextIn {
         node: node.clone(),
         ticket: ticket.clone(),
@@ -359,8 +413,9 @@ pub async fn send(
         offer.kind == "offer" && digest(document.trim().as_bytes()) == fingerprint,
         "pair_mismatch"
     );
-    let (reply, identity, _) = import(node, &mut sandbox, document, fingerprint, fixed).await?;
-    let pair = sandbox.personal.pair.take().context("pair_mismatch")?;
+    let (reply, _, _) = import(node, &mut sandbox, document, fingerprint, fixed).await?;
+    let mut book = sandbox.personal.pair.take().context("pair_mismatch")?;
+    let grant = book.peers.remove(&offer.sender).context("pair_mismatch")?;
     let response = reply["document"]
         .as_str()
         .context("pair_mismatch")?
@@ -375,8 +430,10 @@ pub async fn send(
         node,
         offer.expires,
         Role::Scanner(Box::new(Draft {
-            pair,
-            identity: identity.context("invalid_pair")?,
+            peer: offer.sender.clone(),
+            remote: offer.network.clone(),
+            credential: book.credential,
+            grant,
             name: offer.name.clone(),
             reply,
             phase: "sending",
@@ -469,10 +526,15 @@ fn set_phase(node: &Engine, ticket: &str, phase: &'static str) -> bool {
 }
 
 async fn connect(node: &Engine, offer: &Packet, cfg: &quinn::ClientConfig) -> Result<Connection> {
-    let sockets = direct::invitation_endpoints(node);
+    let sockets = direct::invitation_clients(node);
     let local = local_ips(node);
     let mut attempts = FuturesUnordered::new();
-    for (i, &addr) in offer.hints.udp.iter().take(8).enumerate() {
+    let destinations = if offer.callback.is_empty() {
+        &offer.hints.udp
+    } else {
+        &offer.callback
+    };
+    for (i, &addr) in destinations.iter().take(8).enumerate() {
         if !direct::allowed(addr, local.iter().flatten().any(|ip| ip.is_loopback())) {
             continue;
         }
@@ -591,10 +653,7 @@ pub async fn finish(
     fp: &str,
     manual: bool,
 ) -> Result<(Value, Arc<Identity>)> {
-    ensure!(
-        node.identity.get().is_none() && p.network_id().is_none() && p.trusted.is_empty(),
-        "already_joined"
-    );
+    super::can_pair(node, p)?;
     let (document, remote) = {
         let st = node.state();
         let exchange = st
@@ -613,15 +672,21 @@ pub async fn finish(
                         || manual && d.phase == "unreachable",
                     "pair_mismatch"
                 );
-                p.personal.offer = None;
-                p.personal.pair = Some(d.pair.clone());
-                p.trusted.insert(d.pair.peer.clone(), d.name.clone());
                 let result = if manual {
                     d.reply.clone()
                 } else {
-                    json!({"kind":"paired","id":d.pair.peer,"until":d.pair.until})
+                    json!({"kind":"paired","id":d.peer,"until":d.grant.until})
                 };
-                return Ok((result, d.identity.clone()));
+                let (peer, name, credential, remote, grant) = (
+                    d.peer.clone(),
+                    d.name.clone(),
+                    d.credential.clone(),
+                    d.remote.clone(),
+                    d.grant.clone(),
+                );
+                drop(st);
+                let id = super::install(node, p, peer, name, credential, remote, grant)?;
+                return Ok((result, id));
             }
             _ => bail!("pair_mismatch"),
         }
@@ -629,7 +694,11 @@ pub async fn finish(
     let (output, id, _) = import(node, p, &document, fp, vec![]).await?;
     // A scanner behind a NAT may have no public candidate in its QR. Only
     // use the observed mapping after the user approved the signed reply.
-    if let Some(pair) = &mut p.personal.pair
+    if let Some(pair) = p
+        .personal
+        .pair
+        .as_mut()
+        .and_then(|b| b.peers.get_mut(output["id"].as_str()?))
         && direct::allowed(remote, false)
         && !pair.hints.udp.contains(&remote)
     {

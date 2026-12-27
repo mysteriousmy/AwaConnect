@@ -23,7 +23,7 @@ public sealed partial class Dashboard
     private void UpdateExchange(Snapshot previous)
     {
         if(exchangeTicket.Length==0 || busy)return;
-        if(state.Personal.Pair && state.Phase=="paired")
+        if(state.MultiPair ? state.PairedTicket==exchangeTicket : state.Personal.Pair && state.Phase=="paired")
         {
             exchangeTicket="";
             CloseSheet();

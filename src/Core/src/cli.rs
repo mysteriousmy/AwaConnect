@@ -176,8 +176,8 @@ enum Command {
         init_name: Option<String>,
         #[arg(long,value_enum,default_value_t=Mode::Auto)]
         mode: Mode,
-        /// QUIC sender congestion controller. BBR is experimental in Quinn.
-        #[arg(long,value_enum,default_value_t=Congestion::Cubic)]
+        /// Auto uses CUBIC, with delay-based control while sending Moonlight video.
+        #[arg(long,value_enum,default_value_t=Congestion::Auto)]
         congestion: Congestion,
         /// By default reuse the previous auto-assigned port if free. 0 asks
         /// the OS for fresh ports. 1024..65535 requests a fixed port.

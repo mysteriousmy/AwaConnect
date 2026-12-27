@@ -199,7 +199,11 @@ impl Store {
     }
 
     pub fn load(&self) -> Result<Profile> {
-        let p: Profile = read_json(&self.path(PROFILE)).context("profile_unavailable")?;
+        let mut p: Profile = read_json(&self.path(PROFILE)).context("profile_unavailable")?;
+        if let Some(book) = &mut p.personal.pair {
+            // Old "untrust" removed the pin but left a stale pair behind.
+            book.peers.retain(|id, _| p.trusted.contains_key(id));
+        }
         p.validate()?;
         self.check_network(&p)?;
         #[cfg(target_os = "android")]

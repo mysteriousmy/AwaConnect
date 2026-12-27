@@ -185,7 +185,7 @@ async function exercise() {
     const capture = async key => {
       const targets={
         preset:['远程桌面',['应用名称','textbox']],
-        network:[['本机直连的私有网段','textbox']],
+        network:[['本机可路由的私有网段','textbox']],
         peer:[/^(连接此设备|查看共享)$/],
         catalog:['一键连接']
       }
@@ -203,7 +203,7 @@ async function exercise() {
     await click("关闭");
     await click("添加映射");
     await click("点对网访问");
-    await ready("本机直连的私有网段", "textbox");
+    await ready("本机可路由的私有网段", "textbox");
     await capture("network");
     await click("关闭");
     await click("我的设备");

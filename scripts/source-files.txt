@@ -89,6 +89,7 @@ docs/verification/data/linux-ui.json
 docs/verification/data/network.json
 docs/verification/data/openwrt-optimization.json
 docs/verification/data/openwrt.json
+docs/verification/data/streaming.json
 docs/verification/data/tcp.json
 docs/verification/data/udp.json
 docs/verification/distribution.md
@@ -100,6 +101,7 @@ docs/verification/openwrt.md
 docs/verification/performance.md
 docs/verification/personal.md
 docs/verification/stability.md
+docs/verification/streaming.md
 docs/verification/virtual-networks.en.md
 docs/verification/virtual-networks.md
 docs/wiki/Advanced-mode-zh-CN.md
@@ -436,8 +438,10 @@ src/Core/src/local.rs
 src/Core/src/main.rs
 src/Core/src/mesh.rs
 src/Core/src/mesh/exit-exclusions.txt
+src/Core/src/mesh/members.rs
 src/Core/src/mesh/packet.rs
 src/Core/src/mesh/packet/tests.rs
+src/Core/src/mesh/peering.rs
 src/Core/src/model.rs
 src/Core/src/offline.rs
 src/Core/src/pairing.rs
@@ -449,7 +453,9 @@ src/Core/src/routes.rs
 src/Core/src/security_tests.rs
 src/Core/src/store.rs
 src/Core/src/store/profiles.rs
+src/Core/src/streaming.rs
 src/Core/src/stun.rs
+src/Core/src/stun/behavior.rs
 src/Core/src/tcp.rs
 src/Core/src/tcp/mux.rs
 src/Core/src/updates.rs
@@ -530,6 +536,7 @@ src/UI/Pages.cs
 src/UI/PairExchange.cs
 src/UI/PairQr.cs
 src/UI/Pairing.cs
+src/UI/PathDetails.cs
 src/UI/Personal.cs
 src/UI/Profiles.cs
 src/UI/ReleaseSettings.cs
@@ -557,6 +564,7 @@ tests/AwaConnect.Build.Tests/Suite.cs
 tests/AwaConnect.Build.Tests/WebAndCompressionTests.cs
 tests/AwaConnect.Build.Tests/packages.lock.json
 tests/AwaConnect.Lab/AccountChecks.cs
+tests/AwaConnect.Lab/AdditionalPhones.cs
 tests/AwaConnect.Lab/AndroidHealth.cs
 tests/AwaConnect.Lab/AndroidKeys.cs
 tests/AwaConnect.Lab/AndroidLifecycle.cs
@@ -608,7 +616,9 @@ tests/AwaConnect.Lab/Render.cs
 tests/AwaConnect.Lab/RouterTraffic.cs
 tests/AwaConnect.Lab/RouterVm.cs
 tests/AwaConnect.Lab/Routes.cs
+tests/AwaConnect.Lab/SessionRecovery.cs
 tests/AwaConnect.Lab/Sockets.cs
+tests/AwaConnect.Lab/StreamQuality.cs
 tests/AwaConnect.Lab/StreamStart.cs
 tests/AwaConnect.Lab/Titlebar.cs
 tests/AwaConnect.Lab/Topology.cs

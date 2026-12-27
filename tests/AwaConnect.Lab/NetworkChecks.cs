@@ -236,7 +236,7 @@ internal static partial class Lab
         var a = c.Add("computer", ["--congestion", "bbr"], Native);
         var b = c.Add("router");
         c.Trust(a, b);
-        Check(a.Status().S("congestion") == "bbr" && b.Status().S("congestion") == "cubic");
+        Check(a.Status().S("congestion") == "bbr" && b.Status().S("congestion") == "auto");
         Check(a.Call("diagnose").S("congestion") == "bbr");
         using var tcp = Tcp(echo.Link(a, b, "direct").Dest);
         using var client = Udp(udp.Link(a, b, "direct").Dest);

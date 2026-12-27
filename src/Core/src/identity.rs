@@ -16,6 +16,7 @@ use url::Url;
 
 const ALPN: &[u8] = b"awaconnect-data/2";
 const NETWORK_ALPN: &[u8] = b"awaconnect-data/3";
+const GROUP_ALPN: &[u8] = b"awaconnect-data/4";
 
 /// A v2 peer rejects unknown fields even inside a single network offer. Only
 /// advertise those offers on a mutually negotiated v3 (or new mux) channel.
@@ -23,6 +24,7 @@ const NETWORK_ALPN: &[u8] = b"awaconnect-data/3";
 pub enum PeerProtocol {
     Legacy,
     Networks,
+    Groups,
     Multiplex,
 }
 
@@ -31,9 +33,13 @@ impl PeerProtocol {
         match value {
             Some(ALPN) => Ok(Self::Legacy),
             Some(NETWORK_ALPN) => Ok(Self::Networks),
+            Some(GROUP_ALPN) => Ok(Self::Groups),
             Some(crate::tcp::mux::ALPN) if mux => Ok(Self::Multiplex),
             _ => anyhow::bail!("peer_protocol"),
         }
+    }
+    pub fn groups(self) -> bool {
+        matches!(self, Self::Groups | Self::Multiplex)
     }
     pub fn extended(self) -> bool {
         self != Self::Legacy
@@ -57,6 +63,28 @@ fn roots(der: &str) -> Result<RootCertStore> {
     let mut roots = RootCertStore::empty();
     roots.add(CertificateDer::from(STANDARD.decode(der)?))?;
     Ok(roots)
+}
+
+/// A new set of independent peer issuers only affects future handshakes.
+/// The operation lock serializes updates. Never hold this lock across I/O.
+#[derive(Default)]
+pub struct Active(RwLock<Option<Arc<Identity>>>);
+
+impl Active {
+    pub fn get(&self) -> Option<Arc<Identity>> {
+        self.0.read().unwrap().clone()
+    }
+
+    pub fn set(&self, next: Arc<Identity>) -> Result<()> {
+        let mut current = self.0.write().unwrap();
+        ensure!(current.is_none(), "already_joined");
+        *current = Some(next);
+        Ok(())
+    }
+
+    pub fn replace_paired(&self, next: Arc<Identity>) {
+        *self.0.write().unwrap() = Some(next);
+    }
 }
 
 pub struct Identity {
@@ -218,28 +246,53 @@ impl Identity {
             store,
             user,
             &membership.certificate,
-            &membership.issuer,
+            roots(&membership.issuer)?,
             Some(&membership.root),
         )
     }
 
-    pub fn standalone(store: &Store, user: &str, pair: &crate::pairing::Pair) -> Result<Self> {
-        Self::from_parts(
-            store,
-            user,
-            &pair.credential.certificate,
-            &pair.issuer,
-            None,
-        )
+    pub fn standalone(store: &Store, user: &str, book: &crate::pairing::Book) -> Result<Self> {
+        let mut issuers = RootCertStore::empty();
+        for grant in book.peers.values() {
+            issuers.add(CertificateDer::from(STANDARD.decode(&grant.issuer)?))?;
+        }
+        // WebPKI requires a nonempty store. Only this device holds the key
+        // for its own leaf, and the local ID cannot be its own peer.
+        if issuers.is_empty() {
+            issuers = roots(&book.credential.issuer)?;
+        }
+        Self::from_parts(store, user, &book.credential.certificate, issuers, None)
     }
     fn from_parts(
         store: &Store,
         user: &str,
         cert: &str,
-        issuer: &str,
+        issuers: RootCertStore,
         controller: Option<&str>,
     ) -> Result<Self> {
         let current = local_certificate(store, user, cert)?;
+        Self::configs(current, issuers, controller, false)
+    }
+    /// A private configuration for a single active group. Its issuers are
+    /// never installed in the device, controller, pairing or service endpoint.
+    pub(crate) fn member_only<'a>(&self, issuers: impl Iterator<Item = &'a str>) -> Result<Self> {
+        let mut roots = RootCertStore::empty();
+        for issuer in issuers {
+            roots.add(CertificateDer::from(STANDARD.decode(issuer)?))?;
+        }
+        Self::configs(self.current.clone(), roots, None, true)
+    }
+    fn configs(
+        current: Arc<CurrentCertificate>,
+        issuers: RootCertStore,
+        controller: Option<&str>,
+        members: bool,
+    ) -> Result<Self> {
+        let protocols = if members {
+            vec![b"awaconnect-members/1".to_vec()]
+        } else {
+            vec![GROUP_ALPN.to_vec(), NETWORK_ALPN.to_vec(), ALPN.to_vec()]
+        };
         let provider = Arc::new(default_provider());
         let base = ClientConfig::builder_with_provider(provider.clone())
             .with_protocol_versions(&[&rustls::version::TLS13])?;
@@ -255,21 +308,26 @@ impl Identity {
         center.resumption = Resumption::disabled();
 
         let mut client = base
-            .with_root_certificates(roots(issuer)?)
+            .with_root_certificates(issuers.clone())
             .with_client_cert_resolver(current.clone());
-        client.alpn_protocols = vec![NETWORK_ALPN.to_vec(), ALPN.to_vec()];
+        client.alpn_protocols = protocols.clone();
         client.enable_early_data = false;
         // Peer certificates use a common SAN. Require fresh mutual authentication
         // at every transport handshake, including connections over a relay.
         client.resumption = Resumption::disabled();
         let verifier =
-            WebPkiClientVerifier::builder_with_provider(Arc::new(roots(issuer)?), provider.clone())
+            WebPkiClientVerifier::builder_with_provider(Arc::new(issuers), provider.clone())
                 .build()?;
         let mut server = ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .with_client_cert_verifier(verifier)
             .with_cert_resolver(current.clone());
-        server.alpn_protocols = vec![NETWORK_ALPN.to_vec(), ALPN.to_vec()];
+        server.alpn_protocols = protocols;
+        if !members {
+            server
+                .alpn_protocols
+                .push(crate::mesh::peering::ALPN.to_vec());
+        }
         server.send_tls13_tickets = 0;
         server.max_early_data_size = 0;
         Ok(Self {

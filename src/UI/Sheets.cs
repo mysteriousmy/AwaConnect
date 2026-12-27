@@ -64,7 +64,7 @@ public sealed partial class Dashboard
             enableTcp=prefs.Tcp;enablePunch=prefs.Punch;enableLan=prefs.Lan;carrier=prefs.Carrier;
             outbound=prefs.Transport??"auto";
         }
-        if(next==Sheet.Assistant){stunAddress=state.Personal.Stun??"";helperRelay=state.Personal.Helper?.Relay==true;}
+        if(next==Sheet.Assistant){detectNat=state.Nat?.Enabled==true;stunAddress=state.Personal.Stun??"";helperRelay=state.Personal.Helper?.Relay==true;}
         if(next==Sheet.PairStart)offlineDays=7;
         if(next==Sheet.Attach)target="127.0.0.1:0";
         if(next==Sheet.Publish)target="127.0.0.1:";
@@ -157,6 +157,7 @@ public sealed partial class Dashboard
     {
         (string title,Node body)=sheet switch
         {
+            Sheet.ReleaseNotes=>("发现新版本",ReleaseDialog()),
             Sheet.SystemService=>("系统服务",ServiceForm()),
             Sheet.LoginItem=>("登录自启",LoginForm()),
             Sheet.Firewall=>("入站防火墙",FirewallForm()),
@@ -170,7 +171,7 @@ public sealed partial class Dashboard
             Sheet.Review=>("确认设备",ReviewForm()),
             Sheet.QuickShare=>("共享应用",QuickShareForm()),
             Sheet.Offline=>("离线访问",OfflineForm()),
-            Sheet.PairStart=>("独立配对",PairStartForm()),
+            Sheet.PairStart=>(state.Personal.Pair?"添加设备":"独立配对",PairStartForm()),
             Sheet.AddressUpdate=>("更新连接地址",AddressForm()),
             Sheet.PairInput=>(selected=="reply"?"导入应答":selected.Length>0?"导入新地址":"导入邀请或应答",PairInputForm()),
             Sheet.PairView=>("核对配对信息",PairCheckForm()),
@@ -185,6 +186,7 @@ public sealed partial class Dashboard
             Sheet.Join=>("加入实例",InviteForm()),
             Sheet.VerifyInstance=>("核对中心身份",VerifyCenter()),
             Sheet.Device=>("设备详情",DeviceDetails()),
+            Sheet.PathDetails=>("网络诊断",PathDetails()),
             Sheet.VerifyPeer=>("核验设备",VerifyDevice()),
             Sheet.Create=>("添加映射",CreateMapping()),
             Sheet.Presets=>("应用预设",PresetSheet()),
@@ -366,12 +368,16 @@ public sealed partial class Dashboard
         {
             body.Children.Add(Box("stack connection-stats",T("QUIC 路径统计","strong"),
                 Info(s.Interrupted?"上次 / 最低往返":"当前 / 最低往返",Labels.Latency(s.RttUs)+" / "+Labels.Latency(q.MinRttUs)+" ms"),
-                Info("本机拥塞控制",CongestionName),Info("拥塞窗口",Labels.Bytes(q.Cwnd)),
+                Info("本机拥塞控制",ControlName(s.SenderControl)),Info("拥塞窗口",Labels.Bytes(q.Cwnd)),
                 Info("外层 UDP 载荷上限",$"{q.Mtu} B"),
                 Info("已发送 / 判丢包数",$"{q.PacketsSent} / {q.PacketsLost}"),
                 Info("拥塞事件",$"{q.CongestionEvents} 次")));
             body.Children.Add(T("共用此路径的映射共享计数。判丢包数为估计值。","small muted"));
         }
+        if(s.Video && s.VideoDrops is long drops)
+            body.Children.Add(Info(s.Outgoing?"对端视频发送队列丢弃":"本机视频发送队列丢弃",$"{drops:N0} 个"));
+        if(videoIssue==s.Id && s.Video)
+            body.Children.Add(Warning("近期视频发送队列出现丢包。建议先在 Moonlight 降低码率或帧率，再观察是否恢复。"));
         if(s.Protocol=="udp") body.Children.Add(Info("UDP 映射报文上限","16,384 B"));
         if(s.Protocol=="udp" && s.Path=="relay")
             body.Children.Add(Warning("中继会按序传输 UDP 报文。网络丢包时，后续报文可能需要等待较早的报文重传。"));
@@ -407,8 +413,13 @@ public sealed partial class Dashboard
         }
         bool duplicate = state.Devices.Any(d=>d.Id!=p.Id && d.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
         var link=state.LinkTo(p);
+        bool paired=state.Independent&&p.Trusted;
+        bool expired=state.PairExpired(p);
         return Box("stack form",Info("设备名称",p.Name),Info("连接状态",link.Text),
+            p.PairUntil is long deadline?Info("配对有效至",Labels.LocalTime(deadline,"yyyy-MM-dd HH:mm")):null,
+            expired?Button("重新配对",StartPairing,PairIcon,true):null,
             link.Connected?Info("业务连接",link.Streams>0?$"{link.Streams} 条":"等待应用访问"):null,
+            p.Trusted?LinkButton("path-details","网络诊断",()=>Open(Sheet.PathDetails,p.Id)):null,
             p.Contact is { At:>0 } c?Info("最近连通",Labels.LocalTime(c.At,"MM-dd HH:mm:ss")+" · "+Labels.Transport(c.Path,c.Carrier)):null,
             !link.Connected&&!link.Connecting&&p.Contact?.Failure is string failure?Warning(Labels.Event(failure)):
                 p.Offline&&link.Streams==0?Note("空闲时通道会自动释放。访问本机入口时会重新连接，也可随时读取对端共享列表。"):null,
@@ -416,10 +427,16 @@ public sealed partial class Dashboard
             state.Online && !p.Approved ? Warning("中心名册中已没有此公钥。本机仍保留核验记录，无法建立新连接。"):null,
             duplicate ? Warning("存在同名设备。请按完整公钥指纹分辨，重新安装的设备需要重新核验。"):null,
             p.Trusted && (p.Approved||p.Offline) ? Button(busy?"正在读取…":link.Connected?"查看共享":"连接此设备",()=>Discover(p.Id),Link2,true,disabled:busy||!p.Offline&&(!p.Online||!state.Online)):null,
+            paired && link.Connected && state.MultiPair ? Button("断开当前连接",()=>_=Execute(new("disconnectPeer"){Id=p.Id},_=>{
+                CloseSheet();
+                Notify("已断开，配对和权限已保留。应用访问时会重新连接。");
+            }),Unlink,disabled:busy):null,
             p.Trusted && (p.Online||p.Offline) ? Button("更新连接地址",()=>Open(Sheet.AddressUpdate,p.Id),RefreshCw):null,
             FingerprintBox("设备公钥指纹",p.Id),shared,
+            paired?Note("断开连接会保留配对。解除配对会撤销这台设备的访问权限，其他设备不受影响。"):
             p.Trusted?Note("已固定对端公钥。取消信任会停止与该设备的连接并移除访问权限。"):
                 Note("核验对端指纹后才能向它共享服务或导入它的共享码。"),
+            paired?Button("解除配对",()=>Confirm("解除配对",$"本机将断开与「{p.Name}」的连接并撤销它的权限。可随时在设备列表点「添加设备」重新配对。",new("untrust"){Id=p.Id},"解除配对"),Unlink,danger:true):
             p.Trusted?Button("取消信任",()=>Confirm("取消设备信任",$"将断开与 {p.Name} 的连接，并从本机共享服务中移除它。",new("untrust"){Id=p.Id},"取消信任"),Unlink,danger:true):
                 Button("核验设备",()=>Open(Sheet.VerifyPeer,p.Id),Fingerprint,true,disabled:!state.Online||!p.Approved));
     }
@@ -434,10 +451,10 @@ public sealed partial class Dashboard
         Option("new-service",Share2,"共享本机服务","指定目标地址和可以访问它的设备。",()=>Open(Sheet.Publish)),
         Option("new-access",ArrowDownUp,"访问其他设备","导入共享码。也可在「我的设备」中直接连接。",()=>Open(Sheet.Attach)),
         Option("new-preset",Layers,"应用预设","一次配置串流、远程桌面或开发服务。",()=>Open(Sheet.Presets)),
-        Option("family-network",Link2,"家庭网络","多台设备使用同一张虚拟网卡。",()=>Open(Sheet.NewNetwork,"mesh")),
+        Option("family-network",Link2,"家庭网络","与选中的设备分别互访，设备之间默认隔离。",()=>Open(Sheet.NewNetwork,"mesh")),
         state.GatewayAvailable?Option("family-nas",Server,"家庭内网","仅转发指定 NAS 或网段。",()=>Open(Sheet.NewNetwork,"nas")):null,
         Option("new-network",Link2,"双机组网","用虚拟 IP 连接一台已核验的设备。",()=>Open(Sheet.NewNetwork,"host")),
-        state.GatewayAvailable?Option("new-gateway",Laptop,"点对网访问","让指定设备访问本机直连的家庭网段。",()=>Open(Sheet.NewNetwork,"lan")):null,
+        state.GatewayAvailable?Option("new-gateway",Laptop,"点对网访问","开放直连或经内网路由器可达的私有网段。",()=>Open(Sheet.NewNetwork,"lan")):null,
         state.Center==null?Note("可以先保存私有服务，加入实例并核验设备后再分配权限。"):null);
     private static Node Option(string id,AwAUI.Svg.SvgDocument glyph,string label,string text,Action onClick)=>
         Click(id,label,"option click row",onClick,Box("tile green",Glyph(glyph,20)),
@@ -461,11 +478,16 @@ public sealed partial class Dashboard
         foreach(var d in state.Devices.Where(d=>d.Trusted))
         {
             var device=d;
-            list.Children.Add(Box("row permit-row",Glyph(Laptop,17,"muted"),T(device.Name,"grow ellipsis"),
+            if(state.PairExpired(device)&&!permitted.Contains(device.Id)){
+                list.Children.Add(Box("row permit-row",Glyph(PhoneLabel(device.Name)?Smartphone:Laptop,17,"muted"),T(device.Name,"grow ellipsis"),T("配对已过期","small fg-amber")));
+                continue;
+            }
+            list.Children.Add(Box("row permit-row",Glyph(PhoneLabel(device.Name)?Smartphone:Laptop,17,"muted"),T(device.Name,"grow ellipsis"),
                 T(Labels.Short(device.Id),"mono micro muted"),
                 new Arc.Switch{Id="permit-"+device.Id,Rest=new(){{"aria-label",$"允许 {device.Name} {Labels.Short(device.Id)} 访问"}},
                     Checked=permitted.Contains(device.Id),CheckedChanged=v=>{
                     if(v){if(single)permitted.Clear();permitted.Add(device.Id);}else permitted.Remove(device.Id);
+                    if(permitted.Count<2)interconnect=memberDirect=false;
                     Invalidate();
                 }}));
         }

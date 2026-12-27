@@ -69,7 +69,7 @@ impl Device {
                 ],
             )?;
         }
-        if let Some(dst) = p.remote6() {
+        for dst in p.routes6() {
             command(
                 "/sbin/route",
                 &[
@@ -82,17 +82,17 @@ impl Device {
                     &self.name,
                 ],
             )?;
-            if others.iter().all(|p| p.local6().is_none()) {
-                command(
-                    "/sbin/ifconfig",
-                    &[
-                        &self.name,
-                        "inet6",
-                        &p.local6().context("invalid_network")?.to_string(),
-                        "-alias",
-                    ],
-                )?;
-            }
+        }
+        if p.local6().is_some() && others.iter().all(|p| p.local6().is_none()) {
+            command(
+                "/sbin/ifconfig",
+                &[
+                    &self.name,
+                    "inet6",
+                    &p.local6().context("invalid_network")?.to_string(),
+                    "-alias",
+                ],
+            )?;
         }
         Ok(())
     }
@@ -219,7 +219,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
                 "alias",
             ],
         )?;
-        for dst in plans.iter().filter_map(Plan::remote6) {
+        for dst in plans.iter().flat_map(Plan::routes6) {
             command(
                 "/sbin/route",
                 &[

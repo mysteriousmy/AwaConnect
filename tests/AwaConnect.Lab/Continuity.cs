@@ -17,7 +17,7 @@ internal static partial class Lab
         var b = c.Add("家庭节点", flags);
         c.Trust(a, b);
         Agent[] peers = [a, b];
-        Check(peers.All(n => n.Status().S("congestion") == (congestion ?? "cubic")));
+        Check(peers.All(n => n.Status().S("congestion") == (congestion ?? "auto")));
         Dictionary<string, Socket> sockets = [];
         foreach (var mode in TrafficPaths)
         {

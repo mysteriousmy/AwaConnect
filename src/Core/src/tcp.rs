@@ -130,7 +130,7 @@ pub fn measure(node: &Arc<Engine>) {
             sock.bind(bind_addr(false, port))?;
             let stream = sock.connect(server).await?;
             let identity = node.identity.get().context("not_ready")?;
-            http::observed_tcp(stream, &endpoint, identity).await
+            http::observed_tcp(stream, &endpoint, &identity).await
         };
         let result = tokio::select! {
             _=node.shutdown.cancelled()=>return,
@@ -293,7 +293,7 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
     let identity = node.identity.get().context("not_ready")?;
     stream.set_nodelay(true)?;
     let allowed = consenting(&node.state());
-    let mut tls = tokio_rustls::TlsAcceptor::from(mux::server(identity, allowed))
+    let mut tls = tokio_rustls::TlsAcceptor::from(mux::server(&identity, allowed))
         .accept(stream)
         .await?;
     let protocol = PeerProtocol::negotiated(tls.get_ref().1.alpn_protocol(), allowed)?;
@@ -323,11 +323,7 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
         let s = st.sessions.get(&id).context("unknown_session")?;
         if s.is_offline() {
             ensure!(
-                st.profile
-                    .personal
-                    .pair
-                    .as_ref()
-                    .is_some_and(|p| p.peer == peer)
+                st.profile.personal.paired(&peer).is_some()
                     && st.profile.personal.punch
                     && st.offline_peer(&peer),
                 "forbidden"
@@ -392,7 +388,7 @@ async fn contact(
         false
     };
     let (wire, protocol) = http::negotiated_peer_tls(
-        node.identity.get().context("not_ready")?,
+        node.identity.get().as_deref().context("not_ready")?,
         peer,
         !simultaneous,
         stream,

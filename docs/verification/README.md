@@ -8,6 +8,8 @@
 
 | 要判断的问题 | 记录 |
 | --- | --- |
+| Moonlight 限速、切换网络、重连及地址族 | [串流与映射恢复实验](streaming.md) |
+| 独立配对多台手机、允许成员互访、跨网段访问 | [虚拟网络预览](virtual-networks.md) |
 | 双层 NAT、对称 NAT 和受限 UDP 的本地对照结果 | [跨网络连接实验](connectivity-lab.md) |
 | 什么网络能直连，何时中继，切网后旧流会怎样 | [网络和恢复](network.md) |
 | 一条新连接要等多久，持续传输能跑多快，弱网 UDP 会丢多少 | [延迟、吞吐与资源](performance.md) |
@@ -41,6 +43,7 @@
 | `network` | 拓扑、握手、端口碰撞、IPv6、弱网、空闲与撤销的短回归 | util-linux、iproute2、nftables |
 | `matrix` | 主要场景每组 100 次，另有一次性故障用例。含 200 次断网 10 秒和 200 次移除地址 18 秒，预计两小时以上 | 同上 |
 | `latency` | 比较新请求与已有流，双 NAT 和禁止 UDP 两种环境 | 同上 |
+| `streaming` | IPv6 模拟视频、音频和控制，比较直发、变时延、临时降速和反馈恢复 | 网络组工具和 ethtool，需要 netem seed |
 | `datagrams` | 在网关注入时延、丢包、重复及乱序。5 个种子、两条路径、3 种网络 | 同上，还需 ethtool 与支持 netem seed 的 tc 和内核 |
 | `mixed` | 大文件、小请求和两路 UDP 并行。交替比较两种 QUIC 拥塞控制与中继 | 网络组工具和 ethtool |
 | `performance` | 隔离千兆桥接网络。含明文基线、进程冷启动、短请求和双向大流量 | 网络组工具和 ethtool |

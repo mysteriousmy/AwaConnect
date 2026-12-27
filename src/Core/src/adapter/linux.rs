@@ -47,9 +47,107 @@ fn safe_device(name: &str) -> bool {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
 }
-/// Reject any overlapping route, including a more specific route inside the
-/// proposed LAN. A gateway must already have the LAN directly on one device.
-fn inspect(plan: &Plan, routes: &str) -> Result<Option<String>> {
+#[derive(Debug, PartialEq, Eq)]
+struct Uplink {
+    dev: String,
+    via: Option<Ipv4Addr>,
+}
+
+fn valid_lan(dev: &str) -> bool {
+    safe_device(dev) && dev != "lo" && !dev.starts_with("awa") && !dev.starts_with("awb")
+}
+
+// Require an explicit unicast route in the main table. A default route,
+// tunnel owned by AwaConnect, policy table or ambiguous next hop cannot
+// establish that this machine is the gateway for an advertised private LAN.
+fn uplink(prefix: super::Prefix, routes: &str) -> Result<Uplink> {
+    let mut best: Option<(u8, Uplink)> = None;
+    let mut links = Vec::new();
+    for line in routes.lines() {
+        let row: Vec<_> = line.split_whitespace().collect();
+        let value = |key: &str| row.windows(2).find(|w| w[0] == key).map(|w| w[1]);
+        let Some(first) = row.first().copied() else {
+            continue;
+        };
+        if matches!(first, "local" | "broadcast" | "multicast" | "default")
+            || value("table") == Some("local")
+        {
+            continue;
+        }
+        let special = matches!(first, "unreachable" | "blackhole" | "throw" | "prohibit");
+        let dest = if special || first == "unicast" {
+            row.get(1).copied().unwrap_or("")
+        } else {
+            first
+        };
+        let (addr, mask) = dest.split_once('/').unwrap_or((dest, "32"));
+        let (Ok(base), Ok(bits)) = (addr.parse::<Ipv4Addr>(), mask.parse::<u8>()) else {
+            continue;
+        };
+        if !(1..=32).contains(&bits) {
+            continue;
+        }
+        let dev = value("dev").unwrap_or("");
+        let directly = value("scope") == Some("link") && value("via").is_none();
+        let main = value("table").is_none_or(|t| matches!(t, "main" | "254"));
+        let route = super::Prefix { base, bits };
+        if directly && main && !special && valid_lan(dev) && !row.contains(&"linkdown") {
+            links.push((route, dev));
+        }
+        if !route.contains(prefix.base) && !prefix.contains(base) {
+            continue;
+        }
+        ensure!(
+            bits <= prefix.bits
+                && main
+                && !special
+                && !row.contains(&"nexthop")
+                && !row.contains(&"linkdown")
+                && valid_lan(dev),
+            "subnet_overlap"
+        );
+        if best.as_ref().is_some_and(|(width, _)| *width > bits) {
+            continue;
+        }
+        let via = if directly {
+            None
+        } else {
+            let gateway = value("via")
+                .and_then(|s| s.parse::<Ipv4Addr>().ok())
+                .context("gateway_unavailable")?;
+            ensure!(
+                base.is_private()
+                    && route.last().is_private()
+                    && gateway.is_private()
+                    && !prefix.contains(gateway),
+                "gateway_unavailable"
+            );
+            Some(gateway)
+        };
+        let next = Uplink {
+            dev: dev.to_owned(),
+            via,
+        };
+        ensure!(
+            best.as_ref()
+                .is_none_or(|(width, previous)| bits > *width || next == *previous),
+            "subnet_overlap"
+        );
+        best = Some((bits, next));
+    }
+    let (_, uplink) = best.context("gateway_unavailable")?;
+    if let Some(gateway) = uplink.via {
+        ensure!(
+            links.iter().any(|(link, dev)| *dev == uplink.dev
+                && link.contains(gateway)
+                && (link.bits >= 31 || gateway != link.base && gateway != link.last())),
+            "gateway_unavailable"
+        );
+    }
+    Ok(uplink)
+}
+
+fn inspect(plan: &Plan, routes: &str) -> Result<Option<Uplink>> {
     let mut lan = None;
     let prefix = plan.network.subnet.filter(|_| plan.publish);
     for line in routes.lines() {
@@ -73,33 +171,19 @@ fn inspect(plan: &Plan, routes: &str) -> Result<Option<String>> {
             continue;
         };
         ensure!(!plan.overlaps(addr, bits), "subnet_overlap");
-        if let Some(net) = prefix
-            && (1..=net.bits).contains(&bits)
-            && !row.contains(&"via")
-            && row.windows(2).any(|a| a == ["scope", "link"])
-            && addr.to_bits() >> (32 - bits) == net.base.to_bits() >> (32 - bits)
-            && let Some(device) = row.windows(2).find(|a| a[0] == "dev").map(|a| a[1])
-        {
-            ensure!(
-                safe_device(device)
-                    && device != "lo"
-                    && !device.starts_with("awa")
-                    && !device.starts_with("awb"),
-                "gateway_unavailable"
-            );
-            ensure!(lan.as_deref().is_none_or(|d| d == device), "subnet_overlap");
-            lan = Some(device.to_owned());
-        }
     }
-    if prefix.is_some() {
-        ensure!(lan.is_some(), "gateway_unavailable");
+    if let Some(net) = prefix {
+        lan = Some(uplink(net, routes)?);
         ensure!(
             fs::read_to_string("/proc/sys/net/ipv4/ip_forward")?.trim() == "1",
             "forwarding_disabled"
         );
     }
     if plan.network.kind == Kind::Exit && plan.publish {
-        return Ok(Some(advanced::outbound()?));
+        return Ok(Some(Uplink {
+            dev: advanced::outbound()?,
+            via: None,
+        }));
     }
     Ok(lan)
 }
@@ -125,7 +209,7 @@ pub struct Rules {
     name: String,
     label: String,
     fw4: bool,
-    lans: std::collections::BTreeMap<String, String>,
+    lans: std::collections::BTreeMap<String, Uplink>,
 }
 
 impl Rules {
@@ -167,7 +251,7 @@ impl Rules {
     fn install(
         plans: &[Plan],
         name: &str,
-        lans: std::collections::BTreeMap<String, String>,
+        lans: std::collections::BTreeMap<String, Uplink>,
     ) -> Result<Self> {
         let mut rules = Self::for_plan(name, &plans[0].id);
         rules.fw4 = nft(&["list", "chain", "inet", "fw4", "forward"]).is_ok();
@@ -237,10 +321,15 @@ add chain ip {table} local {{ type filter hook input priority -5; policy accept;
             } else {
                 p.network.subnet.context("invalid_network")?.to_string()
             };
-            let lan = self.lans.get(&p.id).context("gateway_unavailable")?;
+            let uplink = self.lans.get(&p.id).context("gateway_unavailable")?;
+            let lan = &uplink.dev;
+            let next = uplink
+                .via
+                .map(|via| format!(" rt ip nexthop {via}"))
+                .unwrap_or_default();
             let client = p.network.client;
             let forward = format!(
-                "meta iif {index} iifname \"{name}\" oifname \"{lan}\" ip saddr {client} ip daddr {net}"
+                "meta iif {index} iifname \"{name}\" oifname \"{lan}\" ip saddr {client} ip daddr {net}{next}"
             );
             let reverse = format!(
                 "meta oif {index} oifname \"{name}\" iifname \"{lan}\" ip saddr {net} ip daddr {client} ct state established,related"
@@ -296,7 +385,7 @@ impl Device {
                 &self.name,
             ])?;
         }
-        if let Some(address) = p.remote6() {
+        for address in p.routes6() {
             ip(&[
                 "-6",
                 "route",
@@ -305,16 +394,16 @@ impl Device {
                 "dev",
                 &self.name,
             ])?;
-            if !others.iter().any(|other| other.network.kind.dual()) {
-                ip(&[
-                    "-6",
-                    "addr",
-                    "del",
-                    &format!("{}/128", p.local6().context("invalid_network")?),
-                    "dev",
-                    &self.name,
-                ])?;
-            }
+        }
+        if p.local6().is_some() && !others.iter().any(|other| other.network.kind.dual()) {
+            ip(&[
+                "-6",
+                "addr",
+                "del",
+                &format!("{}/128", p.local6().context("invalid_network")?),
+                "dev",
+                &self.name,
+            ])?;
         }
         Ok(())
     }
@@ -401,7 +490,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             &name,
             "nodad",
         ])?;
-        for dst in plans.iter().filter_map(Plan::remote6) {
+        for dst in plans.iter().flat_map(Plan::routes6) {
             ip(&[
                 "-6",
                 "route",

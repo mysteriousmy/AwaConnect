@@ -50,6 +50,8 @@ pub struct Args {
     #[arg(long)]
     link: Vec<String>,
     #[arg(long)]
+    members: Option<String>,
+    #[arg(long)]
     subnet: Option<Prefix>,
     #[arg(long, value_enum, default_value = "classic")]
     kind: Kind,
@@ -107,6 +109,9 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
     let plans = Plan::group(&st.profile, &plan)?;
     if plan.network.mesh {
         args.extend(["--client".into(), plan.network.client.to_string()]);
+        if let Some(m) = &plan.network.members {
+            args.extend(["--members".into(), m.wire().into()]);
+        }
         for edge in &plans[1..] {
             args.extend(["--link".into(), describe_link(edge)]);
         }
@@ -176,7 +181,7 @@ pub fn serve(node: &Arc<Engine>) -> Result<()> {
 async fn handshake(node: &Arc<Engine>, mut io: impl AsyncRead + AsyncWrite + Unpin) -> Result<()> {
     let plan = timeout(Duration::from_secs(8), async {
         let n = io.read_u16().await? as usize;
-        ensure!((1..=1024).contains(&n), "invalid_request");
+        ensure!((1..=2048).contains(&n), "invalid_request");
         let mut data = vec![0; n];
         io.read_exact(&mut data).await?;
         let plan: Plan = serde_json::from_slice(&data)?;
@@ -214,6 +219,10 @@ fn describe_link(edge: &Plan) -> String {
             edge.network.mtu
         ));
     }
+    if let Some(m) = &edge.network.members {
+        spec.push(':');
+        spec.push_str(m.wire());
+    }
     spec
 }
 
@@ -224,7 +233,7 @@ fn parse_link(input: &str, device: &str) -> Result<Plan> {
     };
     let (kind, mtu) = match options {
         [] => (Kind::Classic, mesh::default_mtu()),
-        [kind, mtu] => (
+        [kind, mtu] | [kind, mtu, _] => (
             <Kind as clap::ValueEnum>::from_str(kind, false).map_err(anyhow::Error::msg)?,
             mtu.parse()?,
         ),
@@ -238,6 +247,10 @@ fn parse_link(input: &str, device: &str) -> Result<Plan> {
         publish: *role == "P",
         network: Network {
             mesh: true,
+            members: options
+                .get(2)
+                .map(|v| v.to_string().try_into().map_err(anyhow::Error::msg))
+                .transpose()?,
             kind,
             mtu,
             host: host.parse()?,
@@ -312,6 +325,7 @@ pub fn routes(plans: &[Plan]) -> std::collections::BTreeSet<(Ipv4Addr, u8)> {
         if p.host_route() {
             out.insert((p.remote(), 32));
         }
+        out.extend(p.member_routes().map(|(ip, _)| (ip, 32)));
         if let Some(net) = p.network.subnet.filter(|_| !p.publish) {
             out.insert((net.base, net.bits));
         }
@@ -327,6 +341,10 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
     );
     let network = if let Some(client) = args.client {
         Network {
+            members: args
+                .members
+                .map(|s| s.try_into().map_err(anyhow::Error::msg))
+                .transpose()?,
             host: args.host,
             client,
             subnet: args.subnet,
@@ -335,10 +353,11 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
             mtu: args.mtu,
         }
     } else {
+        ensure!(args.members.is_none(), "invalid_network");
         Network::new(Some(args.host), args.subnet, &args.id)?.with_options(args.kind, args.mtu)?
     };
     let mut plans = vec![Plan {
-        network,
+        network: network.clone(),
         id: args.id,
         device: args.device.clone(),
         peer: args.peer,
@@ -443,7 +462,7 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                 if let Ok(n)=n {
                     let p=&plans[i];
                     let scope=filters[i].classify(p.publish,&frame[4..4+n]).context("invalid_network")?;
-                    if (scope!=Scope::Group || incoming[i].allow()) &&
+                    if !(p.publish && matches!(scope,Scope::Member(_))) && (scope!=Scope::Group || incoming[i].allow()) &&
                         replies.as_mut().is_none_or(|flows|flows.returning(&frame[4..4+n])) {
                         dev.write(&mut frame[..4+n]).await?;
                     }
@@ -464,6 +483,7 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                 for (i,slot) in writes.iter_mut().enumerate(){
                     let Some(pipe)=slot else {continue};
                     let Some(scope)=filters[i].classify(!plans[i].publish,data) else {continue};
+                    if plans[i].publish && matches!(scope, Scope::Member(_)){continue;}
                     if !copied {
                         if replies.as_mut().is_some_and(|flows|!flows.forward(data)){break}
                         if scope==Scope::Group && !groups.allow(){ break }
@@ -478,7 +498,7 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                         let _=pipe.shutdown().await;
                         *slot=None;
                     }
-                    if scope==Scope::One {break}
+                    if scope!=Scope::Group {break}
                 }
             }
         }

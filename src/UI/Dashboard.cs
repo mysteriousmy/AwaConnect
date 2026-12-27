@@ -16,7 +16,7 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
     private enum Sheet { None, Join, VerifyInstance, VerifyPeer, Device, Create, Publish, Attach, Import,
         Access, Service, Permit, Confirm, Export, WebCode, Report, Identity, Edit, Login, Connection, Relocate, Inspection, Versions, DatagramStats, Presets, NewNetwork, Catalog, Connect, Adapter, AccountLogin, Review, QuickShare, Offline,
         PairStart, PairInput, PairView, PairResult, AddressUpdate, Router, Transport, Assistant, AssistantReview, Transfer,
-        PairSending, CodeImage, Scan, SwitchNetwork, ResetDevice, Connecting, SystemService, LoginItem, Firewall, RemoveRules }
+        PairSending, CodeImage, Scan, SwitchNetwork, ResetDevice, Connecting, SystemService, LoginItem, Firewall, RemoveRules, ReleaseNotes, PathDetails }
     private readonly CancellationTokenSource lifetime = new();
     private readonly NetworkArt art = new();
     private readonly Ref<Element> backdrop = new();
@@ -158,9 +158,10 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
         bool changed = phase != state.Phase;
         var previous=state;
         state = snapshot ?? new Snapshot { Phase=phase };
-        if (snapshot!=null) SyncPreferences(snapshot);
+        if (snapshot!=null) ObserveVideo(previous);
         if (snapshot!=null) UpdateExchange(previous);
         if (snapshot!=null) UpdateCatalog(previous);
+        if (snapshot!=null) SyncPreferences(snapshot);
         if (snapshot!=null && LocalCodeOnly && state.Account is not {Pending:true,Code:{Length:8}})
             CloseSheet();
         if (sheet is Sheet.PairResult or Sheet.PairView or Sheet.PairSending or Sheet.CodeImage && pairExpires > 0 && state.Now >= pairExpires)
@@ -178,7 +179,7 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
         if (snapshot is not null) art.Sample(snapshot.Totals);
         if (changed || state.Sessions.Length > 0 && state.Sessions.Length != previous.Sessions.Length) Animate(1.8);
         if (changed || sheet is Sheet.None or Sheet.Service or Sheet.Access or Sheet.Device or Sheet.WebCode
-            or Sheet.Offline or Sheet.Connection or Sheet.Inspection or Sheet.DatagramStats or Sheet.Adapter or Sheet.Catalog or Sheet.Connecting) Invalidate();
+            or Sheet.Offline or Sheet.Connection or Sheet.Inspection or Sheet.DatagramStats or Sheet.Adapter or Sheet.Catalog or Sheet.Connecting or Sheet.PathDetails) Invalidate();
     }
 
     private async Task Execute(Request command, Action<Reply> success)

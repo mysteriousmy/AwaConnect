@@ -39,6 +39,7 @@ public sealed partial class Dashboard
     private GatewayInfo? router;
     private bool mapTcp,helperRelay;
     private string stunAddress="";
+    private bool detectNat;
     private int offlineDays;
     private bool enableLan,enableTcp,enablePunch;
 
@@ -46,7 +47,7 @@ public sealed partial class Dashboard
     {
         accountName=secret="";
         ResetPairFields();
-        offlineDays=0;router=null;mapTcp=helperRelay=false;stunAddress="";
+        offlineDays=0;router=null;mapTcp=helperRelay=detectNat=false;stunAddress="";
         outbound=carrier="auto";
         enableLan=enableTcp=enablePunch=false;
     }
@@ -70,7 +71,7 @@ public sealed partial class Dashboard
     {
         if(StartRegistered)return Button("启动系统服务",Refresh,Server,true,disabled:hostWriting);
         if(CanRestart(state.Phase))return Button("重试",Refresh,RefreshCw);
-        if(!Joined&&state.Independent)return Button("独立配对",StartPairing,Link2,true);
+        if(!Joined&&state.Independent)return Button(state.MultiPair?"添加设备":"独立配对",StartPairing,Plus,true);
         if(!Joined)return Button(mobile?"登录":"个人登录",()=>Open(Sheet.AccountLogin),Laptop,true,disabled:state.Id.Length==0);
         if(state.Account is {Pending:true,Code:null})return Button("重新登录",()=>Open(Sheet.AccountLogin),RefreshCw);
         if(!CanShare)return Button("查看身份",()=>Open(Sheet.Identity),Fingerprint);
@@ -91,7 +92,7 @@ public sealed partial class Dashboard
         if(!Joined)detail=standalone?"扫码或交换配对文件，无需登录中心。":"登录同一个设备账号，确认后即可共享应用。";
         else if(state.Account is {Pending:true})detail="请在中心或管理设备上核对确认码。";
         else if(connected>0)detail=$"{connected} 台设备已连接  ·  "+(live>0?$"{live} 条业务连接":"等待应用访问");
-        else if(standalone && state.Phase=="pair_expired")detail="配对已过期，请重新配对。";
+        else if(standalone && state.Phase=="pair_expired")detail="配对已过期，可在设备列表重新配对。";
         else if((discoveringPeer!=null&&busy)||state.Devices.Any(p=>state.LinkTo(p).Connecting))detail="正在与对端建立加密连接…";
         else if(standalone&&state.Devices.Any(p=>p.Contact?.Failure!=null))detail="上次连接未成功，请检查对端网络后重试。";
         else if(standalone&&state.Devices.Any(p=>p.Contact is {At:>0}))detail="空闲通道会自动释放，访问时重新连接。";
@@ -107,7 +108,7 @@ public sealed partial class Dashboard
                 Box("separator"),T(state.Account is {Manager:true}?"管理设备":"AWACONNECT","hero-tag")),
             T(title,"hero-title ellipsis"),T(detail,"hero-desc"),
             Box("row hero-meta",Glyph(ShieldCheck,15,"fg-mint"),
-                T(state.Personal.Pair?"配对至 "+Labels.LocalTime(state.Personal.PairUntil??0,mobile?"MM-dd HH:mm":"yyyy-MM-dd HH:mm"):
+                T(state.Personal.Pair?state.Personal.PairUntil is long deadline?"配对至 "+Labels.LocalTime(deadline,mobile?"MM-dd HH:mm":"yyyy-MM-dd HH:mm"):$"已配对 {state.Devices.Length} 台":
                     standalone?"使用独立身份":state.Account is { } account?"设备账号  "+account.Account:Joined?"已核验设备密钥":"每台设备独立确认","small ellipsis"),
                 CanManageProfiles&&(Joined||standalone)?LinkButton("home-network",standalone?"切回中心":"切换网络",SwitchNetwork):null));
         return Box("panel hero personal-hero",Box("hero-scene",Artwork(),intro));
@@ -124,6 +125,12 @@ public sealed partial class Dashboard
             T($"让管理设备扫描确认二维码，或在管理后台输入这 8 位数字。有效至 {Labels.LocalTime(account.Expires)}。","paragraph"),
             LinkButton("verify-identity","核对完整指纹",()=>Open(Sheet.Identity)));
     }
+
+    // Device names only select the icon. Always use the public key for identity.
+    private static bool PhoneLabel(string name) => name.Contains("手机",StringComparison.Ordinal)
+        || name.Contains("Android",StringComparison.OrdinalIgnoreCase)
+        || name.Contains("OnePlus",StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Phone",StringComparison.OrdinalIgnoreCase);
 
     private Node PersonalDevices()
     {
@@ -159,13 +166,17 @@ public sealed partial class Dashboard
             page.Children.Add(pending);
         }
         if(state.Account?.Failure is string problem)page.Children.Add(Warning("设备名单同步未完成。"+Labels.Event(problem)));
-        if(state.Phase=="pair_expired")page.Children.Add(Warning("独立配对已经失效，请勿继续使用原有配对文件。"));
+        if(state.Phase=="pair_expired"&&!state.MultiPair)page.Children.Add(Warning("请更新两端的设备服务以重新配对。"));
         if(state.Center is { } c&&c.Expires-state.Now<7*86400)page.Children.Add(Warning("设备证书即将到期，请在设置中检查续期。"));
         var peers=state.Devices.Where(p=>p.Trusted||state.Account==null||state.Account.Members.Contains(p.Id))
             .OrderByDescending(p=>state.LinkTo(p).Connected).ThenByDescending(p=>p.Online).ThenBy(p=>p.Name,StringComparer.Ordinal).ToArray();
-        var list=Box("panel padded personal-list",Section("设备列表",LinkButton("whoami","本机身份",()=>Open(Sheet.Identity))));
+        var list=Box("panel padded personal-list",Section("设备列表",state.Independent?
+            LinkButton("new-independent-device","添加设备",StartPairing,Plus):
+            LinkButton("whoami","本机身份",()=>Open(Sheet.Identity))));
         if(CanShowLogin)list.Children.Add(LinkButton("add-account-device","添加设备二维码",ShowLoginCard,PairIcon));
-        if(peers.Length==0)list.Children.Add(Empty(Laptop,"还没有其他设备",
+        if(peers.Length==0&&state.Independent)
+            list.Children.Add(Option("pair-again",PairIcon,"配对新设备","生成邀请二维码，或导入对方的邀请。",StartPairing));
+        else if(peers.Length==0)list.Children.Add(Empty(Laptop,"还没有其他设备",
             state.Account!=null?"请在另一台设备登录相同账号，再确认新设备申请。":"在其他设备加入同一个中心后，在此核验公钥。"));
         foreach(var peer in peers)
         {
@@ -182,17 +193,19 @@ public sealed partial class Dashboard
             }
             bool duplicate=false;
             foreach(var other in peers)
-                if(other.Id!=peer.Id&&other.Name==peer.Name){duplicate=true;break;}
-            bool canReach=CanReach(peer);
-            var details=Box("stack grow tight",T(peer.Name,"personal-name ellipsis"),
+                if(other.Id!=peer.Id&&string.Equals(other.Name,peer.Name,StringComparison.OrdinalIgnoreCase)){duplicate=true;break;}
+            bool expired=state.PairExpired(peer);
+            bool canReach=!expired&&CanReach(peer);
+            var details=Box("stack grow tight",duplicate?Box("row",T(peer.Name,"grow personal-name ellipsis"),
+                T(peer.Id[..Math.Min(6,peer.Id.Length)],"mono micro muted")):T(peer.Name,"personal-name ellipsis"),
                 Box("row",Dot(link.Connected?"mint":reading||link.Connecting||link.Interrupted||peer.Contact?.Failure!=null?"amber":"grey"),
-                    T(status+(duplicate?" · "+Labels.Short(peer.Id):""),"grow small ellipsis "+(link.Connected?"fg-mint":link.Interrupted?"fg-amber":"muted"))));
+                    T(status,"grow small ellipsis "+(link.Connected?"fg-mint":link.Interrupted?"fg-amber":"muted"))));
             list.Children.Add(Box("row personal-device",
-                Click("peer-"+peer.Id,peer.Name,"click row grow",()=>Open(Sheet.Device,peer.Id),
-                    Box("tile blue",Glyph(Laptop,18)),details),
-                Button(reading?"读取中":!canReach?"详情":link.Connected?"查看共享":peer.Contact?.Failure!=null?"重试":"连接",
-                    ()=>{if(!canReach)Open(Sheet.Device,peer.Id);else Discover(peer.Id,quick:!link.Connected);},
-                    !compact&&canReach&&!link.Connected?Link2:null,canReach&&!link.Connected,disabled:busy),
+                Click("peer-"+peer.Id,duplicate?peer.Name+" "+Labels.Short(peer.Id):peer.Name,"click row grow",()=>Open(Sheet.Device,peer.Id),
+                    Box("tile blue",Glyph(PhoneLabel(peer.Name)?Smartphone:Laptop,18)),details),
+                Button(expired?"重新配对":reading?"读取中":!canReach?"详情":link.Connected?"查看共享":peer.Contact?.Failure!=null?"重试":"连接",
+                    ()=>{if(expired)StartPairing();else if(!canReach)Open(Sheet.Device,peer.Id);else Discover(peer.Id,quick:!link.Connected);},
+                    !compact&&canReach&&!link.Connected?Link2:null,expired||canReach&&!link.Connected,disabled:busy),
                 compact?null:IconButton("identity-"+peer.Id,ChevronRight,"设备详情",()=>Open(Sheet.Device,peer.Id))));
         }
         // Keep the graph in view without stretching it to the height of a long device list.
@@ -223,7 +236,9 @@ public sealed partial class Dashboard
     private Node PersonalAccess(Access access)
     {
         var share=access.Share;
-        var routes=share.Bundle!=null && state.Sessions.Length>0 ? BundleIds(access,null) : null;
+        var routes=share.Bundle!=null ? BundleIds(access,null) : null;
+        bool broken=routes!=null && ((share.Bundle?.App=="moonlight" && routes.Count!=7) ||
+            state.Accesses.Any(x=>routes.Contains(x.Id) && (!x.Enabled || x.Bound==null || x.Error!=null)));
         Session? active=null;
         foreach(var session in state.Sessions)
             if(routes?.Contains(session.Route) ?? session.Route==access.Id)
@@ -233,18 +248,36 @@ public sealed partial class Dashboard
             }
         var addr=share.Network is { Special:true } special?NetworkName(special.Kind):
             share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
-        var status=active!=null?Labels.Path(active):!access.Enabled?"已停用":access.Error!=null?"入口异常":
+        var status=!access.Enabled?"已停用":broken||access.Error!=null?"入口异常":active!=null?Labels.Path(active):
             share.Network!=null&&!state.Adapters.Contains(access.Id)?client.SystemVpn?"待启动 VPN":"待启动网卡":access.Bound==null&&share.Network==null?"未监听":"入口就绪";
         return Click("access-"+access.Id,share.Name,"click row personal-device",()=>Open(Sheet.Access,access.Id),
             Box("tile green",Glyph(Link2,17)),
             Box("stack grow tight",T(share.Name+" · "+state.NameOf(share.Peer),"strong ellipsis"),T(addr,"small mono muted ellipsis")),
-            T(status,active?.Interrupted==true?"small fg-amber":active!=null?"small fg-mint":"small muted"),Glyph(ChevronRight,15,"muted"));
+            T(status,broken&&access.Enabled || active?.Interrupted==true?"small fg-amber":active!=null?"small fg-mint":"small muted"),Glyph(ChevronRight,15,"muted"));
     }
 
     private void QuickConnect(string peer,Offering only)
     {
         var current=state.Accesses.FirstOrDefault(a=>a.Share.Peer==peer&&a.Share.Mapping==only.Mapping&&a.Source==null);
-        if(current is {Enabled:true,Error:null} && current.Share.Revision==only.Revision && (current.Bound!=null||only.Network!=null))
+        if(current is {Enabled:false,Withdrawn:false}){
+            Open(Sheet.Access,current.Id);
+            Notify("此前已手动停用，可在此启用");
+            return;
+        }
+        if(current!=null && (current.Share.Revision!=only.Revision || current.Share.Name!=only.Name)){
+            OpenOffer(only);
+            return;
+        }
+        if(current is {Enabled:true} && only.Network==null){
+            var group=current.Share.Bundle==null?null:BundleIds(current,null);
+            bool ready=group==null?current is {Bound:not null,Error:null}:
+                group.Count==only.Ports.Length && state.Accesses.Where(x=>group.Contains(x.Id)).All(x=>
+                    x.Enabled && x.Bound!=null && x.Error==null && x.Share.Revision==only.Revision);
+            Open(Sheet.Access,current.Id);
+            if(!ready)Notify("部分端口未就绪，请检查占用后重试",true);
+            return;
+        }
+        if(current is {Enabled:true,Error:null} && only.Network!=null)
         {
             if(only.Network!=null && state.AdapterAvailable && !state.Adapters.Contains(current.Id)) PreviewAdapter(current.Id);
             else Open(Sheet.Access,current.Id);
@@ -525,7 +558,12 @@ public sealed partial class Dashboard
             if(address.Length>0&&(!IPEndPoint.TryParse(address,out var addr)||addr.Port<1024)){
                 Error("请输入探测服务器的 IP 和端口，例如 203.0.113.5:3478");return;
             }
-            Apply(new("paths"){Stun=address.Length==0?"off":address,IfMatch=editingTag},address.Length==0?"已停用外部探测":"已设置 STUN 探测地址");
+            if(detectNat && address.Length!=0 && IPEndPoint.Parse(address).AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork){
+                Error("NAT 检测需要 IPv4 探测地址。也可关闭检测，仅使用 IPv6 寻址。");return;
+            }
+            Apply(new("paths"){Stun=address.Length==0?"off":address,IfMatch=editingTag,
+                NatCheck=state.Nat==null?null:address.Length!=0&&detectNat},
+                address.Length==0?"已停用外部探测":detectNat?"已开启 NAT 检测，可在设备详情查看结果":"已设置 STUN 探测地址");
         }
         var form=Box("stack form network-form",Note("辅助节点和 STUN 能看到公网地址，不能给设备授权。独立配对需另外扫码或交换文件。"),
             state.Personal.Pair?null:state.Center!=null||state.NetworkSeparated&&!state.Independent?
@@ -549,6 +587,8 @@ public sealed partial class Dashboard
         }
         form.Children.Add(Field("独立配对的 STUN 服务",stunAddress,"IP:端口，留空停用",v=>stunAddress=v,submit:SaveStun));
         form.Children.Add(T("生成二维码或文件时探测公网地址。邀请有效期内会尝试维持端口映射。","small muted"));
+        if(state.Nat!=null)form.Children.Add(SwitchOption("nat-check","定期检测 IPv4 NAT",
+            "每 30 分钟访问上方 STUN 及其备用地址。读取共享列表时，仅与已授权设备交换检测类别。",detectNat,v=>detectNat=v));
         form.Children.Add(Button("保存探测地址",SaveStun,Server,disabled:busy));
         return form;
     }

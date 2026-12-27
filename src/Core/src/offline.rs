@@ -76,17 +76,23 @@ pub struct Settings {
     pub punch: bool,
     pub lan: bool,
     pub stun: Option<SocketAddr>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub nat_check: bool,
     pub helper: Option<crate::helper::Config>,
     pub gateway: Option<crate::gateway::Consent>,
     #[serde(skip_serializing_if = "Outbound::automatic")]
     pub transport: Outbound,
     pub carrier: Carrier,
     pub days: BTreeMap<String, BTreeMap<String, u8>>,
-    pub pair: Option<crate::pairing::Pair>,
+    #[serde(default, deserialize_with = "crate::pairing::read_book")]
+    pub pair: Option<crate::pairing::Book>,
     pub offer: Option<crate::pairing::Pending>,
 }
 
 impl Settings {
+    pub fn paired(&self, peer: &str) -> Option<&crate::pairing::Grant> {
+        self.pair.as_ref()?.peers.get(peer)
+    }
     pub fn validate(&self, p: &Profile) -> Result<()> {
         ensure!(self.transport != Outbound::Tcp || self.tcp, "path_conflict");
         ensure!(
@@ -139,7 +145,10 @@ impl Settings {
             pair.validate(p)?;
         }
         if self.offer.is_some() {
-            ensure!(p.network_id().is_none(), "invalid_profile");
+            ensure!(
+                p.center.is_none() && self.account.is_none(),
+                "invalid_profile"
+            );
         }
         Ok(())
     }
@@ -500,7 +509,7 @@ impl State {
             })
             .unwrap_or_default();
         json!({"nearby":self.nearby.iter().filter(|(_,h)|pref.lan && h.expires>now()).map(|(p,_)|p).collect::<Vec<_>>(),"addresses":addresses,"simple":pref.simple,"paused":pref.paused,"resumable":pref.resume.len(),"lan":pref.lan,"tcp":pref.tcp,"punch":pref.punch,
-            "transport":pref.transport,"carrier":pref.carrier,"days":pref.days,"permits":active,"pair":pref.pair.is_some(),"pairUntil":pref.pair.as_ref().map(|p|p.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
+            "transport":pref.transport,"carrier":pref.carrier,"days":pref.days,"permits":active,"pair":pref.pair.is_some() && !self.profile.trusted.is_empty(),"pairUntil":pref.pair.as_ref().filter(|b|b.peers.len()==1).and_then(|b|b.peers.values().next()).map(|g|g.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
             "extended":!self.proof_key.is_empty(),"tcpPorts":self.tcp_ports,"observedTcp":crate::tcp::observed(self).is_some(),
             "stun":pref.stun,"helper":pref.helper.as_ref().map(|c|json!({"address":c.card.address,"fingerprint":c.card.fingerprint(),
                 "connected":self.helper.connected,"relay":c.relay,"active":self.helper.relay,"observed":self.helper.peers.keys().collect::<Vec<_>>() })),"gateway":pref.gateway,"mapping":self.gateway,"mappedUdp":self.mapped[0].is_some(),"mappedTcp":self.mapped[1].is_some()})
@@ -561,9 +570,8 @@ impl State {
             && (self
                 .profile
                 .personal
-                .pair
-                .as_ref()
-                .is_some_and(|p| p.peer == peer && p.until > now())
+                .paired(peer)
+                .is_some_and(|g| g.until > now())
                 || (self
                     .profile
                     .center
@@ -587,7 +595,7 @@ impl State {
         if !self.offline_peer(peer) {
             return None;
         }
-        if let Some(pair) = &self.profile.personal.pair {
+        if let Some(pair) = self.profile.personal.paired(peer) {
             return Some(pair.until);
         }
         self.offline
@@ -606,14 +614,11 @@ impl State {
             .filter(|t| *t > now())
     }
     pub fn signed_at(&self, peer: &str) -> u64 {
-        self.offline.signed.get(peer).map_or(0, |h| h.at).max(
-            self.profile
-                .personal
-                .pair
-                .as_ref()
-                .filter(|p| p.peer == peer)
-                .map_or(0, |p| p.hints.at),
-        )
+        self.offline
+            .signed
+            .get(peer)
+            .map_or(0, |h| h.at)
+            .max(self.profile.personal.paired(peer).map_or(0, |p| p.hints.at))
     }
     pub fn remember_signed(&mut self, peer: &str, h: Hints) {
         self.offline.signed.insert(peer.to_owned(), h);
@@ -667,9 +672,7 @@ impl State {
         if let Some(remote) = self.offline.hints.get(peer) {
             h.merge(remote)
         }
-        if let Some(pair) = &self.profile.personal.pair
-            && pair.peer == peer
-        {
+        if let Some(pair) = self.profile.personal.paired(peer) {
             h.merge(&pair.hints)
         }
         h
@@ -789,6 +792,7 @@ pub async fn run(node: Arc<Engine>) {
         let stopping = tokio::select! {_=node.shutdown.cancelled()=>true,_=tick.tick()=>false};
         if !stopping {
             crate::catalog::Publisher::update(&node);
+            crate::stun::behavior::schedule(&node, false);
         }
         if !stopping && node.opts.mode != Mode::Relay {
             let time = now();
@@ -866,16 +870,11 @@ pub async fn run(node: Arc<Engine>) {
         let persist = {
             let mut st = node.state();
             issue(&node, &mut st);
-            if st.profile.personal.pair.is_some()
-                && st.phase == "paired"
-                && !st
-                    .profile
-                    .personal
-                    .pair
-                    .as_ref()
-                    .is_some_and(|p| st.offline_peer(&p.peer))
-            {
-                st.set_phase("pair_expired");
+            if st.profile.personal.pair.is_some() && st.phase == "paired" {
+                let phase = crate::pairing::phase(&st);
+                if phase != st.phase {
+                    st.set_phase(phase);
+                }
             }
             if now() >= last + 300 || stopping {
                 st.prune_offline();

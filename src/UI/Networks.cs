@@ -8,7 +8,7 @@ namespace AwaConnect.UI;
 public sealed partial class Dashboard
 {
     private string preset="moonlight", subnet="", localIp="", sourceIp="", localPort="";
-    private bool bridge;
+    private bool bridge,interconnect,memberDirect;
     private Offering[] offered=[];
     private Offering? chosen;
     private AdapterRequest? adapter;
@@ -17,7 +17,7 @@ public sealed partial class Dashboard
     {
         preset="moonlight";subnet=localIp=sourceIp=localPort="";
         offered=[];chosen=null;bridge=false;adapter=null;
-        showNetworkOptions=false;networkKind="classic";networkMtu=exitUid="";
+        interconnect=memberDirect=showNetworkOptions=false;networkKind="classic";networkMtu=exitUid="";
     }
 
     private static string AppName(string app)=>app switch
@@ -64,8 +64,18 @@ public sealed partial class Dashboard
             Actions("共享应用",Save,disabled:permitted.Count==0));
     }
 
+    private static string MemberScope(string[] names)
+    {
+        if(names.Length==2)
+            return $"「{names[0]}」和「{names[1]}」都能与本机互访。此共享不开放它们之间的访问。";
+        return $"这 {names.Length} 台设备都能与本机互访。此共享不开放成员之间的访问。";
+    }
+
     private Node FamilySheet(bool lan)
     {
+        bool multiple=!lan&&state.MemberRouting&&permitted.Count>=2;
+        bool linked=multiple&&interconnect;
+        bool direct=linked&&memberDirect;
         void Save()
         {
             if(permitted.Count==0){Error("请选择允许访问的设备");return;}
@@ -75,19 +85,24 @@ public sealed partial class Dashboard
                 if(!PrivateSubnet(scope)){Error(Labels.Event("invalid_subnet"));return;}
             }
             if(!TryOptions(lan,out var kind,out var mtu))return;
-            _=Execute(new("publishMesh"){Name=name.Trim(),Allow=permitted.ToArray(),Subnet=scope,Kind=kind,Mtu=mtu,
+            _=Execute(new("publishMesh"){Interconnect=linked?true:null,MemberDirect=direct?true:null,Name=name.Trim(),Allow=permitted.ToArray(),Subnet=scope,Kind=kind,Mtu=mtu,
                 Days=offlineDays==0?null:offlineDays,IfMatch=editingTag},r=>{
                     Notify(client.SystemVpn?"已保存。请核对并启动系统 VPN":"已保存。请核对并启动本机网卡");
                     PreviewAdapter(r.Read("id"));
                 });
         }
         return Box("stack form network-form",
-            Note(lan?"只向选定设备转发到指定地址，不包含本机服务。":"多台设备使用同一张虚拟网卡。每台获准设备可以和本机互访，设备之间不自动互通。"),
+            Note(lan?"只开放填写的地址，不包含本机服务。跨网段需要本机已配置指向该私网的路由。":linked?
+                $"本机和选中的 {permitted.Count} 台设备均可互访。加入后使用原虚拟 IP，无需互相配对。":permitted.Count>1?MemberScope(permitted.Select(state.NameOf).ToArray()):"选中的设备可与本机双向访问。设备之间默认隔离。"),
             Info("本机虚拟 IP",state.Personal.Addresses.GetValueOrDefault(state.Id)??"准备中"),
             Field("共享名称",name,"家庭网络",v=>name=v),
-            lan?Field("NAS 地址或本机直连的私有网段",subnet,"192.168.10.20 或 192.168.10.0/24",v=>subnet=v):null,
-            AllowList(),CanIssue?DayOptions():null,AdvancedNetworkOptions(true,lan),
-            Warning(lan?"建议填单台 NAS 的 IP。填整个网段会允许对端访问其中多台主机的服务。":"双方均可访问对方虚拟 IP 上的服务。只需要串流时，建议使用应用共享。"),
+            lan?Field("NAS 地址或私有网段",subnet,"192.168.5.20 或 192.168.5.0/24",v=>subnet=v):null,
+            AllowList(),
+            multiple?SwitchOption("members-allow","允许成员互访",linked?
+                direct?"优先直连，失败时经本机转发。":"经本机转发，仅限本次选中的设备。":"关闭时，成员只能和本机互访。",
+                interconnect,v=>{interconnect=v;if(!v)memberDirect=false;}):null,
+            CanIssue?DayOptions():null,AdvancedNetworkOptions(true,lan),
+            Warning(lan?"建议填单台 NAS 的 IP。填整个网段会允许对端访问其中多台主机的服务。" :linked?"组网会开放成员虚拟地址上的服务。请只选择相互信任的设备，并保持本机在线。":"双方均可访问对方虚拟 IP 上的服务。只需要串流时，建议使用应用共享。"),
             Actions(client.SystemVpn?"保存并检查 VPN":"保存并检查网卡",Save,disabled:permitted.Count==0));
     }
 
@@ -95,6 +110,14 @@ public sealed partial class Dashboard
     {
         var list=Box("stack form",Info("本机虚拟 IP",launch.Local+"/32"),
             Note(client.SystemVpn?VpnNotice:"使用一张网卡。以下为本机将启用的全部连接，不会更改系统 DNS。"));
+        foreach(var group in launch.Plans().Where(p=>p.Network.Members!=null).GroupBy(p=>p.Network.Members)){
+            var first=group.First();
+            var names=first.Publish?string.Join("、",group.Select(p=>state.NameOf(p.Peer))):string.Join("、",first.Network.OtherMembers().Select(m=>m.V4));
+            list.Children.Add(Note($"成员互访 · {(first.Network.PreferMemberDirect?"优先直连，失败时转发":first.Publish?"经本机转发":"经共享设备转发")}\n{names}"));
+        }
+        var guests=launch.Plans().Where(p=>p.Publish&&p.Network.Subnet==null&&p.Network.Members==null)
+            .Select(p=>p.Peer).Distinct().Select(state.NameOf).ToArray();
+        if(guests.Length>1)list.Children.Add(Note(MemberScope(guests)));
         if(launch.Plans().Any(p=>p.Network.Extended))
         {
             list.Children.Add(Info("网卡 MTU",launch.Mtu.ToString()));
@@ -139,7 +162,7 @@ public sealed partial class Dashboard
             Note(lan?"本机作为网关。对端可访问指定网段的所有主机及本机虚拟 IP。":
                 networkKind=="exit"?"本机将作为一台已授权设备的上网出口。":"每条虚拟网络连接两台设备。启动后，双方可通过虚拟 IP 访问彼此开放的服务。"),
             Field("网络名称",name,"例如 家庭网络",v=>name=v),
-            lan?Field("本机直连的私有网段",subnet,"192.168.50.0/24",v=>subnet=v):null,
+            lan?Field("本机可路由的私有网段",subnet,"192.168.50.0/24",v=>subnet=v):null,
             Field("本机虚拟 IP（选填）",target,"自动分配，例如 10.213.4.1",v=>target=v),
             T(networkKind=="bridge"?"请选择 10.x.x.x 下 /28 的首个主机地址，例如 10.213.4.1。":"可使用 10.x.x.1 或同一 /30 的首个主机地址。另一端使用下一个地址。","small muted"),
             AdvancedNetworkOptions(false,lan),
@@ -284,7 +307,9 @@ public sealed partial class Dashboard
             foreach(var x in state.Accesses.Where(x=>ids.Contains(x.Id)))
             {
                 var addr=x.Bound??x.Listen;
-                list.Children.Add(Info(x.Share.Protocol.ToUpperInvariant(),x.Error==null?addr:Labels.Event(x.Error),()=>_=CopyAsync(addr)));
+                list.Children.Add(Info(x.Share.Protocol.ToUpperInvariant(),x.Error switch{
+                    "port_busy"=>addr+" · 已占用","bundle_pending"=>addr+" · 待恢复",
+                    null=>addr,_=>Labels.Event(x.Error)},()=>_=CopyAsync(addr)));
             }
         }
         else foreach(var x in state.Services.Where(x=>ids.Contains(x.Id)))
@@ -294,12 +319,26 @@ public sealed partial class Dashboard
             a!=null?Info("发布设备",state.NameOf(a.Share.Peer)):Info("授权设备",string.Join("、",b!.Allow.Select(state.NameOf))),
             a?.Source!=null?Info("仅允许来源",a.Source):null,
             a!=null?Info("连接策略",Labels.Mode(a.Mode)):Info("有效期",b!.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")),
-            list,Note("启用、停用和删除会同时应用到上面的所有端口。"),
+            list,a is {Enabled:true} && state.Accesses.Any(x=>ids.Contains(x.Id) && (x.Error!=null || x.Bound==null))?
+                Button("重试开启端口",()=>Apply(new("enable"){Id=a.Id,IfMatch=editingTag},"本机入口已恢复"),RefreshCw,disabled:busy):null,
+            Note("启用、停用和删除会同时应用到上面的所有端口。"),
             OfflineButton(b),
             b!=null?Button("管理访问权限",()=>Open(Sheet.Permit,b.Id),ShieldCheck):null,
             b is { Enabled:true, Allow.Length:>0 }?Button("查看共享码",()=>ShowCode(b.Id),Share2,true):null,
             Management(a?.Id??b!.Id,a?.Enabled??b!.Enabled));
     }
+    private Node MemberLinks(string id,NetworkSpec net,bool active)
+    {
+        var list=Box("stack connection-stats",T("其他成员 · 虚拟 IP","small strong"));
+        var paths=state.MemberPaths.GetValueOrDefault(id)??[];
+        foreach(var (ip,ipv6) in net.OtherMembers()){
+            var path=paths.Contains(ip)?"直连":active?"经共享设备":"未启动";
+            list.Children.Add(Info(path,ip,()=>_=CopyAsync(ip)));
+            if(ipv6!=null)list.Children.Add(Info("IPv6",ipv6,()=>_=CopyAsync(ipv6)));
+        }
+        return list;
+    }
+
     private Node NetworkDetails(string id,string label,NetworkSpec net,Access? a,Service? b)
     {
         bool active=state.Adapters.Contains(id);
@@ -314,12 +353,14 @@ public sealed partial class Dashboard
             Box("stack connection-stats",Info("本机虚拟 IP",local,()=>_=CopyAsync(local)),
                 net.Kind!="exit"?Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)):Info("出口范围","公网 IPv4"),
                 net.Extended?Info("组网方式",NetworkName(net.Kind)):null,
+                net.Members==null?null:Info("成员互访",net.PreferMemberDirect?"优先直连，失败时转发":b!=null?"经本机转发":"经共享设备转发"),
                 net.Extended?Info("链路 MTU",net.Mtu.ToString()):null,
                 net.DirectedBroadcast is { } dst?Info("网段广播地址",dst,()=>_=CopyAsync(dst)):null,
                 net.Dual?Info("本机 IPv6",NetworkSpec.Virtual6(state.Id,local),()=>_=CopyAsync(NetworkSpec.Virtual6(state.Id,local))):null,
                 net.Dual&&opposite is { Length:64 }?Info("对端 IPv6",NetworkSpec.Virtual6(opposite,remote),()=>_=CopyAsync(NetworkSpec.Virtual6(opposite,remote))):null,
                 net.Subnet!=null?Info("授权网段",net.Subnet):null,
                 Info("对端设备",a!=null?state.NameOf(a.Share.Peer):b!.Allow.Length==1?state.NameOf(b.Allow[0]):"未授权")),
+            a!=null&&net.Members!=null?MemberLinks(id,net,active):null,
             b!=null?Info("有效期",b.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")):Info("连接策略",Labels.Mode(a!.Mode)),
             active?Button(net.Mesh?"断开此连接":client.SystemVpn?"断开 VPN":"断开网卡",()=>Apply(new("networkDown"){Id=id},net.Mesh?"此连接已断开":client.SystemVpn?"已停止本机 VPN":"已停止本机网卡"),Unlink,danger:true):
                 Button("检查并启动",()=>PreviewAdapter(id),Link2,true,disabled:!canStart||busy||!state.AdapterAvailable),

@@ -335,7 +335,11 @@ pub(super) async fn start(root: &Path, name: Option<String>) -> Result<Value> {
 // Keep this in sync with DescribePeer in the desktop. A pool entry can
 // outlive a transport change, and the last contact may be on another path.
 fn peer_summary<'a>(data: &'a Value, peer: &Value) -> (&'static str, &'a str) {
-    if data["phase"] == "pair_expired" {
+    if data["phase"] == "pair_expired"
+        || peer["pairUntil"]
+            .as_u64()
+            .is_some_and(|until| until <= model::now())
+    {
         return ("expired / 配对已过期", "");
     }
     if peer["trusted"] != true {
@@ -436,6 +440,9 @@ fn summary(data: &Value) -> Result<()> {
     }
     if rows(&data["devices"]).is_empty() {
         println!("  awaconnect pair   ·   awaconnect auth <center> <account>");
+    }
+    if data["personal"]["pair"] == true && data["multiPair"] == true {
+        println!("  awaconnect pair   ·   Add another device / 添加设备");
     }
     for d in rows(&data["devices"]) {
         let (state, carrier) = peer_summary(data, d);

@@ -8,7 +8,7 @@ use crate::{
     model::*,
     offline::Hints,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use bytes::Bytes;
 use quinn::Connection;
 use std::{
@@ -37,13 +37,16 @@ pub struct Control {
     dialing: bool,
 }
 
+impl Control {
+    pub fn close(self) {
+        if let Some(c) = self.path.upgrade() {
+            c.close(1u32.into(), b"disconnect");
+        }
+    }
+}
+
 fn paired(st: &State, peer: &str) -> bool {
-    st.profile
-        .personal
-        .pair
-        .as_ref()
-        .is_some_and(|p| p.peer == peer)
-        && st.offline_peer(peer)
+    st.profile.personal.paired(peer).is_some() && st.offline_peer(peer)
 }
 
 // Never accept an address supplied by a control message. The IP always comes
@@ -100,12 +103,13 @@ fn learn(
         return None;
     }
     let tcp = parse(remote, &buf, st.local.is_some_and(|ip| ip.is_loopback()))?;
-    st.coord.timed_out = None;
+    let control = st.coord.entry(peer.to_owned()).or_default();
+    control.timed_out = None;
     if buf[4] != 0 && tcp.is_empty() {
         return Some(tcp);
     } // listener is starting
     let time = now();
-    if let Some((previous, old, at)) = st.coord.last {
+    if let Some((previous, old, at)) = control.last {
         if previous == remote && old == buf && at.saturating_add(3600) > time {
             return Some(tcp);
         }
@@ -114,7 +118,7 @@ fn learn(
             return Some(tcp);
         }
     }
-    st.coord.last = Some((remote, buf, time));
+    control.last = Some((remote, buf, time));
     let mut hints = Hints::new(vec![remote], tcp.clone());
     hints.expires = time + TTL;
     st.remember_path(peer, hints);
@@ -141,8 +145,13 @@ impl Announce {
             if !paired(&st, peer) {
                 return;
             }
-            if st.coord.path.strong_count() == 0 || self.previous.is_none() {
-                st.coord.path = Arc::downgrade(conn);
+            if self.previous.is_none()
+                || st
+                    .coord
+                    .get(peer)
+                    .is_none_or(|c| c.path.strong_count() == 0)
+            {
+                st.coord.entry(peer.to_owned()).or_default().path = Arc::downgrade(conn);
             }
             ports(&st, addr)
         };
@@ -182,7 +191,7 @@ pub async fn answer(
             && let Some(dest) = tcp.first()
         {
             ensure!(crate::flow::can_coordinate(&st, peer, &header), "forbidden");
-            let requests = &mut st.coord.requests;
+            let requests = &mut st.coord.get_mut(peer).context("forbidden")?.requests;
             requests.retain(|(t, _)| t.elapsed() < Duration::from_secs(2));
             let sid: [u8; 16] = header[4..20].try_into().unwrap();
             if requests.len() < 16 && !requests.iter().any(|(_, id)| id == &sid) {
@@ -233,10 +242,12 @@ async fn exchange(
 
 // No shared blocking dial lock: followers can still use their known TCP
 // endpoints. The RAII guard is dropped on cancellation or handover.
-struct Dial<'a>(&'a Engine);
+struct Dial<'a>(&'a Engine, &'a str);
 impl Drop for Dial<'_> {
     fn drop(&mut self) {
-        self.0.state().coord.dialing = false;
+        if let Some(c) = self.0.state().coord.get_mut(self.1) {
+            c.dialing = false;
+        }
     }
 }
 
@@ -247,9 +258,13 @@ async fn signal(node: &Arc<Engine>, session: &Session) -> Result<Vec<SocketAddr>
             paired(&st, &session.peer) && session.usable_path(&st),
             "forbidden"
         );
-        let live = st.coord.path.upgrade().filter(|c| {
-            c.close_reason().is_none() && !st.path_interrupted(&session.peer, c.stable_id())
-        });
+        let live = st
+            .coord
+            .get(&session.peer)
+            .and_then(|c| c.path.upgrade())
+            .filter(|c| {
+                c.close_reason().is_none() && !st.path_interrupted(&session.peer, c.stable_id())
+            });
         (live, st.hints_for(&session.peer).udp)
     };
     if let Some(c) = path {
@@ -257,10 +272,12 @@ async fn signal(node: &Arc<Engine>, session: &Session) -> Result<Vec<SocketAddr>
     }
     {
         let mut st = node.state();
-        ensure!(!st.coord.dialing, "direct_unreachable");
-        st.coord.dialing = true;
+        ensure!(paired(&st, &session.peer), "forbidden");
+        let c = st.coord.entry(session.peer.clone()).or_default();
+        ensure!(!c.dialing, "direct_unreachable");
+        c.dialing = true;
     }
-    let _guard = Dial(node);
+    let _guard = Dial(node, &session.peer);
     let direct = node
         .direct
         .get()
@@ -288,7 +305,8 @@ pub async fn prepare(
             && (!st.profile.personal.punch
                 || st
                     .coord
-                    .timed_out
+                    .get(&session.peer)
+                    .and_then(|c| c.timed_out)
                     .is_some_and(|when| when.elapsed() < Duration::from_secs(3)))
         {
             return Ok(known);
@@ -313,7 +331,11 @@ pub async fn prepare(
             return Err(e);
         }
         _ if known.is_empty() => anyhow::bail!("direct_unreachable"),
-        Err(_) => node.state().coord.timed_out = Some(Instant::now()),
+        Err(_) => {
+            if let Some(c) = node.state().coord.get_mut(&session.peer) {
+                c.timed_out = Some(Instant::now());
+            }
+        }
         _ => {}
     }
     Ok(known)

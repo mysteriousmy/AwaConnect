@@ -106,11 +106,11 @@ public sealed partial class Dashboard
             if(options.LastAttempt==0 || snapshot.Now<options.LastAttempt || snapshot.Now-options.LastAttempt>=interval)
                 _=CheckRelease(true);
         }
-        if(!string.IsNullOrEmpty(options.Latest) && seenRelease!=options.Latest && IsNewer(options.Latest) && sheet==Sheet.None && !busy)
-        {
-            seenRelease=options.Latest;
-            Notify("发现 AwaConnect "+options.Latest+"，可在设置中下载");
-        }
+        if(!savingLook && !checkingRelease && sheet==Sheet.None && !busy &&
+            !string.IsNullOrEmpty(options.Latest) && IsNewer(options.Latest) &&
+            (requestedRelease==options.Latest || options.AutoUpdate && seenRelease!=options.Latest) &&
+            snapshot.PairExchange==null && snapshot.Account is not {Pending:true})
+            ShowRelease();
     }
 
     private void SetLook(UiPreferences next,bool animate)

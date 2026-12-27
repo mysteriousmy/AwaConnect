@@ -217,7 +217,7 @@ pub async fn relay(node: &Engine, peer: &str, sid: &str, outgoing: bool) -> Resu
     ensure!(carrier.read_u8().await? == 1, "relay_rejected");
     let identity = node.identity.get().context("not_ready")?;
     let (wire, protocol) = http::peer_tls(
-        identity,
+        &identity,
         peer,
         outgoing,
         http::RelaySocket(Box::new(carrier)),

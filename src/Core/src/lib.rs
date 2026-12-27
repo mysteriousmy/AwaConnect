@@ -34,6 +34,7 @@ mod routes;
 #[cfg(test)]
 mod security_tests;
 mod store;
+mod streaming;
 mod stun;
 mod tcp;
 mod updates;

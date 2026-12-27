@@ -162,6 +162,7 @@ impl PeerContact {
 pub struct State {
     pub profile: Profile,
     pub preferences: crate::updates::Preferences,
+    pub nat: crate::stun::behavior::State,
     pub offline: crate::offline::Cache,
     pub helper: crate::helper::Status,
     pub personal_status: crate::personal::Status,
@@ -174,7 +175,7 @@ pub struct State {
     pub mapped: [Option<SocketAddr>; 2],
     pub nearby: BTreeMap<String, crate::offline::Hints>,
     pub hints: BTreeMap<String, crate::offline::Hints>,
-    pub coord: crate::coord::Control,
+    pub coord: HashMap<String, crate::coord::Control>,
     pub publisher: crate::catalog::Publisher,
     // Optimistic concurrency for local editors. Never a credential. A fresh
     // process invalidates outstanding edits even if a backup was restored.
@@ -184,6 +185,7 @@ pub struct State {
     pub sessions: HashMap<String, Arc<Session>>,
     contacts: HashMap<String, PeerContact>,
     pub exchange: Option<crate::pairing::exchange::Exchange>,
+    pub paired_ticket: Option<String>,
     pub listeners: HashMap<String, Listener>,
     pub adapters: HashMap<String, Arc<crate::mesh::Adapter>>,
     pub adapter_socket: Option<String>,
@@ -527,6 +529,7 @@ impl State {
     }
     pub fn cancel_peer(&mut self, peer: &str) {
         self.contacts.remove(peer);
+        self.nat.forget(peer);
         self.tcp_paths.remove(peer);
         for session in self.sessions.values().filter(|s| s.peer == peer) {
             session.stop.cancel();
@@ -538,7 +541,7 @@ pub struct Engine {
     pub store: Store,
     pub opts: Options,
     pub totals: Totals,
-    pub identity: OnceLock<Arc<Identity>>,
+    pub identity: crate::identity::Active,
     pub direct: OnceLock<Direct>,
     pub pending_udp: Mutex<[Option<crate::direct::Reserved>; 2]>,
     /// Bound speculative TLS connections per local agent, separate from QUIC
@@ -572,7 +575,7 @@ impl Engine {
             store,
             opts,
             totals: Totals::default(),
-            identity: OnceLock::new(),
+            identity: Default::default(),
             direct: OnceLock::new(),
             pending_udp: Mutex::new([None, None]),
             relay_preflights: tokio::sync::Semaphore::new(4),
@@ -586,6 +589,7 @@ impl Engine {
             state: Mutex::new(State {
                 profile,
                 preferences,
+                nat: Default::default(),
                 offline,
                 helper: Default::default(),
                 personal_status: Default::default(),
@@ -606,6 +610,7 @@ impl Engine {
                 coord: Default::default(),
                 publisher: Default::default(),
                 exchange: None,
+                paired_ticket: None,
                 listeners: HashMap::new(),
                 adapters: HashMap::new(),
                 adapter_socket: None,
@@ -669,7 +674,7 @@ impl Engine {
             if !state.members.contains_key(key) {
                 let offline = state.offline_peer(key);
                 devices.push(json!({"id":key,"name":name,"online":false,
-                "trusted":true,"offline":offline,"approved":false,"lastSeen":null,
+                "trusted":true,"offline":offline,"approved":false,"lastSeen":null,"pairUntil":p.personal.paired(key).map(|g|g.until),
                 "contact":state.contact(key, offline)}));
             }
         }
@@ -725,6 +730,23 @@ impl Engine {
         status["networkKind"] = json!(self.store.network(p));
         status["networkSeparated"] = json!(self.store.separated());
         status["autoPair"] = json!(true);
+        status["multiPair"] = json!(true);
+        status["nat"] = state.nat.view(&state, self.opts.mode);
+        status["memberRouting"] = json!(true);
+        let paths: std::collections::BTreeMap<_, _> = state
+            .adapters
+            .iter()
+            .filter_map(|(id, a)| {
+                let active = a.paths.active();
+                (!active.is_empty()).then_some((id, active))
+            })
+            .collect();
+        if !paths.is_empty() {
+            status["memberPaths"] = json!(paths);
+        }
+        if let Some(ticket) = &state.paired_ticket {
+            status["pairedTicket"] = json!(ticket);
+        }
         if let Some(exchange) = &state.exchange {
             status["pairExchange"] = exchange.status();
         }

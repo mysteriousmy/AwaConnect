@@ -10,6 +10,7 @@ use std::{
 pub enum Scope {
     One,
     Group,
+    Member(Ipv4Addr),
 }
 
 /// One bucket per direction and grant. Applies to ARP as well as UDP
@@ -39,7 +40,7 @@ impl Budget {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Filter {
     pub network: Network,
     v6: Option<(Ipv6Addr, Ipv6Addr)>,
@@ -54,7 +55,7 @@ fn ipv4(b: &[u8], i: usize) -> Ipv4Addr {
 /// Deliberately narrower than the set of globally reachable IPv4 hosts.
 /// No local/control, shared, documentation, test or multicast destinations.
 pub(crate) const SPECIAL: &str = include_str!("exit-exclusions.txt");
-fn internet(ip: Ipv4Addr) -> bool {
+pub(crate) fn internet(ip: Ipv4Addr) -> bool {
     static RESERVED: std::sync::LazyLock<Vec<(u32, u32)>> = std::sync::LazyLock::new(|| {
         SPECIAL
             .lines()
@@ -115,7 +116,7 @@ impl Filter {
             .zip(plan.remote6())
             .map(|(a, b)| if plan.publish { (a, b) } else { (b, a) });
         Self {
-            network: plan.network,
+            network: plan.network.clone(),
             v6,
         }
     }
@@ -124,7 +125,7 @@ impl Filter {
         Self { network, v6: None }
     }
 
-    pub fn classify(self, from_client: bool, frame: &[u8]) -> Option<Scope> {
+    pub fn classify(&self, from_client: bool, frame: &[u8]) -> Option<Scope> {
         if self.network.kind == Kind::Bridge {
             return self.ethernet(from_client, frame);
         }
@@ -137,7 +138,7 @@ impl Filter {
             _ => None,
         }
     }
-    fn v4(self, from_client: bool, p: &[u8]) -> Option<Scope> {
+    fn v4(&self, from_client: bool, p: &[u8]) -> Option<Scope> {
         if p.len() < 20
             || p[0] != 0x45
             || usize::from(word(p, 2)) != p.len()
@@ -146,7 +147,7 @@ impl Filter {
         {
             return None;
         }
-        let n = self.network;
+        let n = &self.network;
         let src = ipv4(p, 12);
         let dst = ipv4(p, 16);
         let (client, server) = if from_client { (src, dst) } else { (dst, src) };
@@ -161,11 +162,21 @@ impl Filter {
                 self.station(src, from_client)
             } else {
                 src == if from_client { n.client } else { n.host }
+                    || !from_client
+                        && src != n.client
+                        && n.members.as_ref().is_some_and(|m| m.contains(n.host, src))
             };
             if !allowed || word(body, 0) < 1024 {
                 return None;
             }
             Scope::Group
+        } else if client == n.client
+            && server != client
+            && n.members
+                .as_ref()
+                .is_some_and(|m| m.contains(n.host, server))
+        {
+            Scope::Member(server)
         } else {
             let authorized = match n.kind {
                 Kind::Bridge => self.station(client, true) && self.station(server, false),
@@ -193,7 +204,7 @@ impl Filter {
         }
         Some(scope)
     }
-    fn v6(self, from_client: bool, p: &[u8]) -> Option<Scope> {
+    fn v6(&self, from_client: bool, p: &[u8]) -> Option<Scope> {
         let (host, client) = self.v6?;
         // A direct upper-layer header is mandatory. In particular no extension
         // headers, IPv6 fragmentation, routing headers, NDP or router adverts.
@@ -205,11 +216,23 @@ impl Filter {
         } else {
             (host, client)
         };
-        if p[8..24] != src.octets() || !payload(p[6], &p[40..], true) {
+        let other = |part: &[u8]| {
+            let ip = Ipv6Addr::from(<[u8; 16]>::try_from(part).ok()?);
+            self.network
+                .members
+                .as_ref()?
+                .v6_owner(self.network.host, ip)
+                .filter(|ip| *ip != self.network.client)
+        };
+        let member_source = (!from_client).then(|| other(&p[8..24])).flatten();
+        if p[8..24] != src.octets() && member_source.is_none() || !payload(p[6], &p[40..], true) {
             return None;
         }
         if p[24..40] == unicast.octets() {
-            return Some(Scope::One);
+            return Some(member_source.map_or(Scope::One, Scope::Member));
+        }
+        if from_client && let Some(ip) = other(&p[24..40]) {
+            return Some(Scope::Member(ip));
         }
         if p[6] != 17 || self.network.kind != Kind::Discovery || word(p, 40) < 1024 {
             return None;
@@ -220,7 +243,7 @@ impl Filter {
 
     // The ephemeral bridge never joins a host LAN. The /28 is divided into
     // two disjoint sets of fixed IP/MAC pairs for the endpoints and guests.
-    fn station(self, ip: Ipv4Addr, client: bool) -> bool {
+    fn station(&self, ip: Ipv4Addr, client: bool) -> bool {
         if (ip.to_bits() ^ self.network.host.to_bits()) >= 16 {
             return false;
         }
@@ -231,7 +254,7 @@ impl Filter {
             matches!(station, 1 | 3..=7)
         }
     }
-    fn ethernet(self, from_client: bool, frame: &[u8]) -> Option<Scope> {
+    fn ethernet(&self, from_client: bool, frame: &[u8]) -> Option<Scope> {
         if frame.len() < 14 || frame.len() > usize::from(self.network.mtu) + 14 {
             return None;
         }
@@ -275,6 +298,7 @@ impl Filter {
                 let ip = ipv4(p, 16);
                 let expected = match scope {
                     Scope::One => mac(ip),
+                    Scope::Member(_) => return None,
                     Scope::Group if ip.is_multicast() => {
                         let [_, b, c, d] = ip.octets();
                         [1, 0, 0x5e, b & 127, c, d]

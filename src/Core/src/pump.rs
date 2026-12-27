@@ -146,6 +146,12 @@ impl Counter<'_> {
             Err(io::ErrorKind::PermissionDenied.into())
         }
     }
+    fn dropped(self, reason: DatagramDrop) {
+        if self.session.video && !self.session.outgoing {
+            self.session.video_drops.fetch_add(1, Relaxed);
+        }
+        self.node.totals.udp_drops.record(reason);
+    }
     fn add(self, tx: bool, n: usize) {
         let s = self.session;
         let t = &self.node.totals;
@@ -216,7 +222,22 @@ pub async fn forward(node: &Engine, session: &Session, port: Port, link: Link) -
     let count = Counter { node, session };
     match port {
         Port::Catalog(response) => crate::catalog::transfer(node, session, response, link).await,
-        Port::Ip(ip) => datagrams(count, None, None, Some(ip.recv), Some(ip.send), link).await,
+        Port::Ip(ip) => {
+            let hub = link
+                .quic
+                .as_ref()
+                .filter(|_| session.outgoing && ip.send.prefer_direct())
+                .cloned();
+            let regular = datagrams(count, None, None, Some(ip.recv), Some(ip.send), link);
+            if let Some(conn) = hub {
+                tokio::select! {
+                    result=regular=>result,
+                    never=crate::mesh::peering::watch(node,session,&conn)=>match never{}
+                }
+            } else {
+                regular.await
+            }
+        }
         Port::Tcp(tcp) => {
             let mut local = Guarded::<_, false> { wire: tcp, count };
             let mut wire = Guarded::<_, true> {
@@ -325,20 +346,75 @@ async fn datagrams(
     let mut key = [0; 16];
     let node = count.node;
     hex::decode_to_slice(&count.session.sid, &mut key)?;
-    let (mut read, mut write) = tokio::io::split(Guarded::<_, false> {
+    // QUIC has a separate ordered stream for the lifetime of each UDP
+    // association. Carry only a per-route counter there, never media bytes.
+    // Older peers continue to see precisely the original empty stream.
+    let reports = link.quic.is_some() && count.session.video && link.negotiated().groups();
+    let wire = Guarded::<_, false> {
         wire: link.wire,
         count,
-    });
+    };
+    let (control, relay) = if link.quic.is_some() {
+        (Some(wire), None)
+    } else {
+        (None, Some(tokio::io::split(wire)))
+    };
+    let (mut reader, mut writer) = relay.unzip();
+    let watchdog = async {
+        let Some(mut channel) = control else {
+            return std::future::pending::<Result<()>>().await;
+        };
+        if reports && count.session.outgoing {
+            // Read outside the per-datagram select. A partial counter cannot
+            // be cancelled and mistaken for a new one by an arriving packet.
+            let mut previous = None;
+            while let Ok(value) = channel.read_u64().await {
+                ensure!(
+                    value <= i64::MAX as u64 && previous.is_none_or(|p| value > p),
+                    "peer_protocol"
+                );
+                count.session.video_drops.store(value, Relaxed);
+                previous = Some(value);
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        } else if reports {
+            let (mut closed, mut output) = tokio::io::split(channel);
+            let publish = async {
+                let mut previous = None;
+                loop {
+                    let current = count.session.video_drops.load(Relaxed);
+                    if previous != Some(current) {
+                        output.write_u64(current).await?;
+                        output.flush().await?;
+                        previous = Some(current);
+                    }
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            };
+            tokio::select! {
+                result=closed.read_u8()=>ensure!(result.is_err(),"peer_protocol"),
+                result=publish=>return result,
+            }
+        } else {
+            ensure!(channel.read_u8().await.is_err(), "peer_protocol");
+        }
+        Ok(())
+    };
     let quic = link.quic.as_ref();
     let mut remote = if quic.is_some() {
         Some(count.session.data_channel()?)
     } else {
         None
     };
+    // A single intra frame can arrive from Sunshine as hundreds of local
+    // datagrams within a millisecond. Reserve no payload memory up front.
+    // Other ports (notably input and audio) retain their own short queues.
+    let video = count.session.video && !count.session.outgoing && quic.is_some();
+    let mut streaming = None;
     let (target, mut local) = match local {
         Some(rx) => (None, rx),
         None => {
-            let (tx, rx) = mpsc::channel(DATAGRAM_QUEUE);
+            let (tx, rx) = mpsc::channel(if video { 512 } else { DATAGRAM_QUEUE });
             (Some(tx), rx)
         }
     };
@@ -349,6 +425,17 @@ async fn datagrams(
         let socket = socket
             .as_ref()
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
+        if video {
+            let s = socket2::SockRef::from(&**socket);
+            let window = if cfg!(target_pointer_width = "32") {
+                512 * 1024
+            } else {
+                1024 * 1024
+            };
+            if s.recv_buffer_size().is_ok_and(|n| n < window) {
+                let _ = s.set_recv_buffer_size(window);
+            }
+        }
         let mut buf = vec![0u8; MAX_DATAGRAM + 1];
         loop {
             let received = socket.recv(&mut buf).await;
@@ -359,13 +446,14 @@ async fn datagrams(
                 Err(e) => return Err(e.into()),
             };
             if let Err(reason) = enqueued {
-                node.totals.udp_drops.record(reason);
+                count.dropped(reason);
             }
         }
     };
     let send = async {
         let mut first = true;
         let mut sequence = 0u32;
+        let mut bursts = crate::streaming::Burst::default();
         while let Some(PendingPacket {
             mut data,
             arrived,
@@ -379,6 +467,21 @@ async fn datagrams(
             let start = if first { Instant::now() } else { arrived };
             first = false;
             if let Some(conn) = quic {
+                if video && size >= 512 {
+                    let lease = streaming.get_or_insert_with(|| crate::streaming::activate(conn));
+                    if let Some(lease) = lease {
+                        lease.mark(arrived);
+                        let elapsed = arrived.saturating_duration_since(count.session.start);
+                        count.session.streaming_until.store(
+                            (elapsed + crate::streaming::IDLE).as_millis() as u64,
+                            Relaxed,
+                        );
+                    }
+                }
+                if video && !bursts.admit(arrived, size) {
+                    count.dropped(DatagramDrop::Capacity);
+                    continue;
+                }
                 let deadline = start + DIRECT_QUEUE_AGE;
                 let capacity = conn
                     .max_datagram_size()
@@ -404,7 +507,10 @@ async fn datagrams(
                     Some(DatagramDrop::Oversized)
                 };
                 if let Some(reason) = drop {
-                    node.totals.udp_drops.record(reason);
+                    if video && reason == DatagramDrop::Expired {
+                        bursts.stalled();
+                    }
+                    count.dropped(reason);
                     continue;
                 }
             } else {
@@ -414,6 +520,9 @@ async fn datagrams(
                 }
                 // Never drop part of a length-prefixed frame once started.
                 data[PREFIX - 2..PREFIX].copy_from_slice(&(size as u16).to_be_bytes());
+                let write = writer
+                    .as_mut()
+                    .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
                 write.write_all(&data[PREFIX - 2..]).await?;
                 write.flush().await?;
             }
@@ -444,9 +553,11 @@ async fn datagrams(
                         };
                         &packet[..]
                     }
-                    closed=read.read_u8()=>{ensure!(closed.is_err(),"peer_protocol");return Ok(());}
                 }
             } else {
+                let read = reader
+                    .as_mut()
+                    .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
                 let n = read.read_u16().await? as usize;
                 ensure!(n <= MAX_DATAGRAM, "peer_protocol");
                 read.read_exact(&mut buf[..n]).await?;
@@ -454,7 +565,7 @@ async fn datagrams(
             };
             if let Some(w) = &adapter {
                 count.check()?;
-                match w.submit(count.session, payload) {
+                match w.submit(node, count.session, payload) {
                     Ok(()) => count.add(false, payload.len()),
                     Err(reason) => node.totals.udp_drops.record(reason),
                 }
@@ -476,6 +587,7 @@ async fn datagrams(
         }
     };
     tokio::select! {
+        result = watchdog => result,
         result = target_rx => result,
         result = send => result,
         result = receive => result,

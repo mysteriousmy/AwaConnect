@@ -8,9 +8,32 @@ The following features are local to `lab/connectivity`. **The public v0.1.2 pack
 
 If the independent pairing is still valid, try connecting first. One reachable candidate, local discovery or a configured helper may be enough. A successful mobile network change alone cannot identify the path taken.
 
-When both sides lose every address, select the other device on each side. Open **更新连接地址 → 生成地址二维码** to generate a fresh code. Exchange the images privately, then use **导入新地址** to scan or import the other device's code. The CLI command is `awaconnect pair --peer Phone` with the actual peer name. Connect again. This preserves the pairing, permissions and expiry. The app rejects a fresh pairing invitation while an independent pairing exists.
+When both sides lose every address, select the other device on each side. Open **更新连接地址 → 生成地址二维码** to generate a fresh code. Exchange the images privately, then use **导入新地址** to scan or import the other device's code. The CLI command is `awaconnect pair --peer Phone` with the actual peer name. Connect again. This preserves the pairing, permissions and expiry. Use a new invitation to add a different phone.
 
 If both codes contain only private addresses on unrelated networks, or both NATs randomize every mapping, direct connectivity may still fail. Guest Wi‑Fi and AP isolation may prevent local discovery. Use an authorized network, a reachable fixed endpoint, a helper or a center with relay enabled. Virtual discovery requires an established channel.
+
+## One PC and two phones
+
+In Personal mode, use **我的设备 → 添加设备** on the PC to show an invitation. Scan with the next phone and confirm the matching code on the PC. Existing connections continue. Each of the up to 64 independent peers has its own expiry and access grants. New phones start without access to your apps. Use the device details to update an address, disconnect temporarily or unpair one phone. Older receivers may need **跨网络配对选项** and a manual reply. Back up older data before starting a new build.
+
+Under **共享 → 虚拟组网**, select both phones. Each phone can reach the PC. To let them reach each other, enable **允许成员互访**. Only the selected devices in this group receive the additional unicast routes. Each participant still needs to bring up its adapter or system VPN. There is no extra pairing or approval between members. The same virtual addresses work with either path.
+
+- The PC forwards traffic by default when member access is enabled. Keep it online.
+- **高级选项 → 优先直连** lets the PC coordinate a temporary QUIC connection between members. This reveals connection addresses to other authorized members. Each client tries at most eight direct member connections. Traffic falls back through the PC when direct connectivity fails. Member paths do not grant catalog or app access.
+
+Choose one command, substituting the verified device IDs.
+
+```bash
+awaconnect publish-mesh --name Family --allow "$phone1,$phone2"
+awaconnect publish-mesh --name Family --allow "$phone1,$phone2" --interconnect
+awaconnect publish-mesh --name Family --allow "$phone1,$phone2" --interconnect --member-direct
+```
+
+### Reach another private subnet
+
+A Linux or OpenWrt publisher such as `192.168.10.20` can reach `192.168.5.0/24` via a dedicated private route through `192.168.10.1`. Verify forwarding, the route and access to the target before sharing. In **共享 → 家庭内网**, enter `192.168.5.0/24` and select the phone. Activate the adapter and accept the network on the phone. Use the target's real address, such as `192.168.5.20`.
+
+Use a /32 for one NAS. The target's firewall still applies. The gateway's own services are excluded. A default route alone is insufficient. Ambiguous routes and mismatched next hops are rejected. This grant is separate from inter-member access.
 
 ## Pick the smallest grant
 
@@ -81,10 +104,13 @@ The exit operator can see destination addresses and unencrypted content. Other s
 
 ## Verification scope
 
-A Linux x64 VM without external network interfaces ran the local NativeAOT agent using real TUN/TAP devices in isolated network namespaces. The web console was also checked at desktop and phone widths. The new adapters have not been exercised on physical Android, Windows, macOS or OpenWrt devices. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.
+A Linux x64 VM without external network interfaces ran the local NativeAOT agent using real TUN/TAP devices in isolated network namespaces. The multi-device and routed subnet cases also ran in isolated Linux x64 network namespaces. The web console was checked at desktop and phone widths. The new adapters have not been exercised on physical Android, Windows, macOS or OpenWrt devices. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.
 
 | Case | Observed behavior |
 | --- | --- |
+| `IndependentHousehold` | Both phones reach the same PC. A separate grant between them can be revoked without disturbing the PC connections |
+| `ForwardMembers` and `DirectMembers` | Both address families work. The unrelated guest remains isolated. Blocking the direct path restores forwarding through the PC using the same virtual IPs |
+| `RoutedLan` | Verified two addresses and TCP echo on the remote subnet. A default route alone and an unexpected next hop were blocked |
 | `DualRoutes` | IPv4 and IPv6 echo, IPv6 TCP and UDP worked directly at MTU 1280 and via relay at 1500. Conflicts, out-of-range values and modified launch arguments were rejected |
 | `ScopedDiscovery` | Two authorized peers in a four-node group received announcements. The unicast-only peer received none. No forwarding between peers occurred. Revoking a peer left other links usable |
 | `DirectedBroadcast` | The two-device broadcast went to the virtual interface. A route conflict prevented startup. Stopping removed the route |
@@ -92,4 +118,4 @@ A Linux x64 VM without external network interfaces ran the local NativeAOT agent
 | `ExitPolicy` | TCP and UDP from the selected account used the exit. Other users and LAN routes stayed local. Revocation restored routing and removed the added firewall rules |
 | `LegacyCatalog` | A v0.1.2 peer saw only the compatible ordinary network and successfully used it |
 
-In an isolated Linux guest, follow the [build guide](../build.md) and run `scripts/verify.sh mesh` as an ordinary user. It includes the first four cases. For the last two, prepare a legacy agent and map an additional unused non-root UID and GID in the guest's user namespace. For example, with ID 1001, run `scripts/lab virtual_links --exit-uid 1001 --legacy /path/to/v0.1.2/awaconnect` in that isolated environment. Keep production machines and saved identities out of this lab.
+In an isolated Linux guest, follow the [build guide](../build.md) and run `scripts/verify.sh mesh` as an ordinary user. It runs all listed cases except `ExitPolicy` and `LegacyCatalog`. For those two, prepare a legacy agent and map an additional unused non-root UID and GID in the guest's user namespace. For example, with ID 1001, run `scripts/lab virtual_links --exit-uid 1001 --legacy /path/to/v0.1.2/awaconnect` in that isolated environment. Keep production machines and saved identities out of this lab.

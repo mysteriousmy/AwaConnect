@@ -16,7 +16,7 @@ use tokio::{
     time::{interval, timeout},
 };
 
-pub const ALPN: &[u8] = b"awaconnect-tcp/1";
+pub const ALPN: &[u8] = b"awaconnect-tcp/2";
 const REQUEST: &str = "https://peer.awaconnect.invalid/stream";
 const WINDOW: u32 = 512 * 1024;
 const CONNECTION_WINDOW: u32 = if cfg!(target_pointer_width = "32") {

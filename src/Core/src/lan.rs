@@ -156,14 +156,13 @@ async fn listen(node: &Engine, local: Ipv4Addr) -> Result<()> {
                 let queries={
                     let mut st=node.state();
                     st.nearby.retain(|_,h|h.expires>now());
-                    let net=st.profile.network_id().context("not_ready")?;
                     let peers:Vec<_>=st.profile.trusted.keys().filter(|p|st.offline_peer(p)).collect();
                     let mut messages=Vec::new();
                     for _ in 0..peers.len().min(12){
                         let peer=peers[index%peers.len()];
                         index=index.wrapping_add(1);
                         let nonce=id(16);
-                        let check=tag(net,&st.profile.id,peer,&nonce);
+                        let check=tag(st.profile.network_for(peer).context("not_ready")?,&st.profile.id,peer,&nonce);
                         let mut msg=[0;SIZE];
                         msg[..69].copy_from_slice(format!("AL1.{nonce}.{check}").as_bytes());
                         waiting.insert(nonce,(peer.clone(),check,next));
