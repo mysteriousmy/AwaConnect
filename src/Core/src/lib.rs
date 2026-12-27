@@ -47,13 +47,45 @@ pub fn main() -> i32 {
 }
 
 /// Opaque to the host. Each foreground service has its own lifetime.
-pub struct RunContext(CancellationToken);
+pub struct RunContext(
+    CancellationToken,
+    #[cfg(target_os = "android")] std::sync::OnceLock<adapter::Vpn>,
+);
+
+/// Attach the local VpnService factory to this invocation only. Never accept
+/// callback addresses in argv, IPC plans or from an authenticated peer.
+///
+/// # Safety
+/// The caller holds the context, function and opaque cookie until awa_run_v1
+/// returns. Register once before starting that call. The returned descriptor
+/// stays owned by the host for the remainder of the call.
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn awa_android_vpn_v1(
+    context: *const RunContext,
+    factory: Option<extern "C" fn(usize) -> i32>,
+    cookie: usize,
+) -> i32 {
+    // SAFETY: the host retains this invocation until the blocking run returns.
+    let (Some(ctx), Some(open)) = (unsafe { context.as_ref() }, factory) else {
+        return 2;
+    };
+    if ctx.1.set(adapter::Vpn { open, cookie }).is_ok() {
+        0
+    } else {
+        2
+    }
+}
 
 /// Allocate before registering the host's cancellation callback so an early
 /// stop cannot be lost while opening the profile or building the runtime.
 #[unsafe(no_mangle)]
 pub extern "C" fn awa_create_v1() -> *mut RunContext {
-    Box::into_raw(Box::new(RunContext(CancellationToken::new())))
+    Box::into_raw(Box::new(RunContext(
+        CancellationToken::new(),
+        #[cfg(target_os = "android")]
+        std::sync::OnceLock::new(),
+    )))
 }
 
 /// Run one command synchronously. The buffer is UTF-8 JSON containing argv,
@@ -78,10 +110,10 @@ pub unsafe extern "C" fn awa_run_v1(
             return 2;
         };
         // SAFETY: the host retains the handle during this call.
-        let shutdown = unsafe { &*context }.0.clone();
+        let invocation = unsafe { &*context };
         cli::run(
             std::iter::once("awaconnect".to_owned()).chain(values),
-            Some(shutdown),
+            Some(invocation),
         )
     })
     .unwrap_or(1)

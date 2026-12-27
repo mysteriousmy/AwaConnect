@@ -53,6 +53,33 @@ set -- adapter --socket /etc/awaconnect/net.sock --pid "$pid" --id "$route" \
     --device "$device" --peer "$peer" --revision "$revision" --host "$host"
 [ "$publish" != true ] || set -- "$@" --publish
 [ -z "$subnet" ] || set -- "$@" --subnet "$subnet"
+# Include every non-default network option in the human review and pin.
+options() {
+    kind=$(field "$1.kind" 2>/dev/null || true)
+    mtu=$(field "$1.mtu" 2>/dev/null || true)
+    kind=${kind:-classic}
+    mtu=${mtu:-1420}
+    case "$kind" in classic|dual|discovery|bridge|exit) ;; *) die "Invalid network profile";; esac
+    if ! number "$mtu" || [ "${#mtu}" != 4 ] || [ "$mtu" -lt 1280 ] || [ "$mtu" -gt 1500 ]; then
+        die "Invalid MTU"
+    fi
+    suffix=
+    if [ "$kind" != classic ] || [ "$mtu" != 1420 ]; then
+        suffix=":$kind:$mtu"
+        review=$(printf '%s\nkind=%s mtu=%s\n' "$review" "$kind" "$mtu")
+    fi
+}
+options '@.data.plan.network'
+if [ -n "$suffix" ]; then
+    set -- "$@" --kind "$kind" --mtu "$mtu"
+fi
+if [ "$kind" = exit ]; then
+    [ "$publish" = true ] || die "Use an explicitly reviewed --exit-uid on a Linux client"
+    review=$(printf '%s\nPublic IPv4 egress through this router. NAT and forwarding for the selected peer.\n' "$review")
+fi
+if [ "$kind" = bridge ]; then
+    review=$(printf '%s\nIsolated TAP and bridge on a /28. No physical ports.\n' "$review")
+fi
 mesh=$(field '@.data.plan.network.mesh' 2>/dev/null || true)
 case "$mesh" in
     true)
@@ -62,13 +89,14 @@ case "$mesh" in
         set -- "$@" --client "$client"
         i=0
         while item=$(field "@.data.links[$i].id" 2>/dev/null) && [ -n "$item" ]; do
-            [ "$i" -lt 63 ] && hex "$item" 32 || die "Invalid link"
+            if [ "$i" -ge 63 ] || ! hex "$item" 32; then die "Invalid link"; fi
             key="@.data.links[$i]"
-            [ "$(field "$key.device")" = "$device" ] && [ "$(field "$key.network.mesh")" = true ] ||
+            if [ "$(field "$key.device")" != "$device" ] || [ "$(field "$key.network.mesh")" != true ]; then
                 die "Link belongs to a different device or mode"
+            fi
             other=$(field "$key.peer")
             rev=$(field "$key.revision")
-            hex "$other" 64 && number "$rev" || die "Invalid link identity"
+            if ! hex "$other" 64 || ! number "$rev"; then die "Invalid link identity"; fi
             case "$(field "$key.publish")" in true) role=P;; false) role=C;; *) die "Invalid direction";; esac
             src=$(field "$key.network.host")
             dst=$(field "$key.network.client")
@@ -78,7 +106,9 @@ case "$mesh" in
             case "$scope" in *[!0-9./]*) die "Invalid subnet";; esac
             review=$(printf '%s\nlink=%s peer=%s revision=%s role=%s host=%s client=%s subnet=%s\n' \
                 "$review" "$item" "$other" "$rev" "$role" "$src" "$dst" "${scope:--}")
-            set -- "$@" --link "$item:$other:$rev:$role:$src:$dst:${scope:--}"
+            options "$key.network"
+            case "$kind" in bridge|exit) die "Invalid mesh profile";; esac
+            set -- "$@" --link "$item:$other:$rev:$role:$src:$dst:${scope:--}$suffix"
             i=$((i + 1))
         done ;;
     ''|false) ;; # Preserve legacy two-device pin digests exactly.

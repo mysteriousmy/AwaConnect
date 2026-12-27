@@ -5,7 +5,7 @@ use crate::{
     flow::Bound,
     http,
     identity::Identity,
-    mesh::{self, Network, Prefix},
+    mesh::{self, Kind, Network, Prefix},
     model::*,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -108,6 +108,17 @@ pub enum Action {
         /// Linux or OpenWrt only. Canonical private IPv4 CIDR, /16 through /32.
         #[arg(long)]
         subnet: Option<Prefix>,
+        /// Virtual network profile. Only classic permits --subnet. Bridge and exit are point-to-point.
+        #[arg(long, value_enum, default_value = "classic")]
+        #[serde(default, skip_serializing_if = "Kind::classic")]
+        kind: Kind,
+        /// Link MTU (1280 through 1500).
+        #[arg(long,default_value_t=mesh::default_mtu())]
+        #[serde(
+            default = "mesh::default_mtu",
+            skip_serializing_if = "mesh::standard_mtu"
+        )]
+        mtu: u16,
         #[arg(long, default_value_t = 0)]
         #[serde(default)]
         expires: u64,
@@ -126,6 +137,17 @@ pub enum Action {
         /// Expose only the specified LAN destination(s), never the gateway itself.
         #[arg(long)]
         subnet: Option<Prefix>,
+        /// Virtual network profile. Only classic permits --subnet. Bridge and exit are point-to-point.
+        #[arg(long, value_enum, default_value = "classic")]
+        #[serde(default, skip_serializing_if = "Kind::classic")]
+        kind: Kind,
+        /// Link MTU (1280 through 1500).
+        #[arg(long,default_value_t=mesh::default_mtu())]
+        #[serde(
+            default = "mesh::default_mtu",
+            skip_serializing_if = "mesh::standard_mtu"
+        )]
+        mtu: u16,
         #[arg(long, default_value_t = 0)]
         #[serde(default)]
         expires: u64,
@@ -1082,6 +1104,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             name,
             allow,
             subnet,
+            kind,
+            mtu,
             expires,
             ..
         } => {
@@ -1100,7 +1124,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             let mut ids = Vec::new();
             for peer in peers {
                 let network =
-                    Network::group(p.network_id().context("not_ready")?, &p.id, &peer, subnet);
+                    Network::group(p.network_id().context("not_ready")?, &p.id, &peer, subnet)
+                        .with_options(kind, mtu)?;
                 ensure!(network.valid(), "address_collision");
                 let b = Service {
                     id: id(16),
@@ -1126,6 +1151,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             peer,
             host,
             subnet,
+            kind,
+            mtu,
             expires,
             ..
         } => {
@@ -1141,7 +1168,16 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             let allow = BTreeSet::from([peer]);
             policy(&p, &allow, expires)?;
             let mapping = id(16);
-            let network = Network::new(host, subnet, &mapping)?;
+            ensure!(
+                cfg!(target_os = "linux") || !matches!(kind, Kind::Bridge | Kind::Exit),
+                "gateway_unavailable"
+            );
+            let mut network = Network::new(host, subnet, &mapping)?;
+            if host.is_none() && kind == Kind::Bridge {
+                network.host = (network.host.to_bits() & !15 | 1).into();
+                network.client = (network.host.to_bits() + 1).into();
+            }
+            let network = network.with_options(kind, mtu)?;
             let b = Service {
                 id: mapping.clone(),
                 name,

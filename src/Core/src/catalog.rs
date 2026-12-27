@@ -539,6 +539,7 @@ pub async fn transfer(
             let _ = response.send((entries, full));
         } else {
             ensure!(response.is_none(), "peer_protocol");
+            let networks = link.supports_networks();
             let entries = {
                 let st = node.state();
                 ensure!(session.usable_path(&st), "forbidden");
@@ -547,6 +548,7 @@ pub async fn transfer(
                     .iter()
                     .filter(|b| {
                         b.allow.contains(&session.peer)
+                            && (networks || b.network.is_none_or(|net| !net.extended()))
                             && (!session.is_offline()
                                 || st
                                     .offline_until(

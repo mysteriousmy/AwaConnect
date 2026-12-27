@@ -216,7 +216,7 @@ pub async fn relay(node: &Engine, peer: &str, sid: &str, outgoing: bool) -> Resu
         .context("helper_unavailable")?;
     ensure!(carrier.read_u8().await? == 1, "relay_rejected");
     let identity = node.identity.get().context("not_ready")?;
-    let wire = http::peer_tls(
+    let (wire, protocol) = http::peer_tls(
         identity,
         peer,
         outgoing,
@@ -228,6 +228,7 @@ pub async fn relay(node: &Engine, peer: &str, sid: &str, outgoing: bool) -> Resu
         "config_changed"
     );
     Ok(Link {
+        protocol,
         wire,
         carrier: "helper",
         direct: false,

@@ -335,12 +335,19 @@ return view.extend({
                 devices.append(row(stack(el('b','',p.name),note(p.id.slice(0,12))),
                     el('span','awa-value',(states[p.state] || p.state) + (p.carrier ? ' · ' + p.carrier.toUpperCase() : ''))));
             sections.push(devices);
+            const networkLabel = net => {
+                const label = ({ classic: 'IPv4', dual: 'IPv4 + IPv6',
+                    discovery: t('Dual stack + discovery','双栈与发现'),
+                    bridge: t('Isolated bridge','隔离网桥'), exit: t('Public IPv4 exit','公网 IPv4 出口') })[net.kind];
+                return (label || 'IP') + ' · MTU ' + net.mtu + ' · ' +
+                    (net.running ? t('Adapter up','网卡已启动') : t('Adapter down','网卡未启动'));
+            };
             const services = card(t('Shared LAN services','内网共享服务'),
                 row(note(t('Share a single application with a trusted device.', '指定可信设备，只开放所需的应用。')),
                     write && trusted.length ? button(t('Share a service','共享服务'),() => this.share(trusted),'awa-primary') : null));
             if (!trusted.length) services.append(note(t('Pair or verify a device before sharing.', '请先配对或核验设备。')));
             for (const s of d.services || []) {
-                const target = (s.preset || s.protocol || '').toUpperCase() + ' · ' + s.target;
+                const target = s.net ? networkLabel(s.net) : (s.preset || s.protocol || '').toUpperCase() + ' · ' + s.target;
                 const recipients = Array.isArray(s.allow) ? s.allow.map(peerName).join(', ') : '';
                 services.append(row(stack(el('b','',s.name + (s.enabled ? '' : t(' (disabled)','（已停用）'))),
                     note(target + (recipients ? ' → ' + recipients : ''))),
@@ -352,7 +359,7 @@ return view.extend({
                 const access = card(t('Local entry points','本机入口'));
                 for (const a of d.accesses)
                     access.append(row(stack(el('b','',a.name),note(peerName(a.peer))),
-                        a.bound || t('Inactive','未启用')));
+                        a.net ? networkLabel(a.net) : a.bound || t('Inactive','未启用')));
                 sections.push(access);
             }
             sections.push(card(t('Local web console','独立 Web 控制台'),

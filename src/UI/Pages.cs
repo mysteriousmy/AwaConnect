@@ -64,7 +64,8 @@ public sealed partial class Dashboard
         var addr=network!=null?network.Subnet??network.Host:bundle!=null?AppName(bundle.App):a?.Bound??a?.Listen??b!.Target;
         string protocol=a?.Share.Protocol??b!.Protocol;
         if(bundle!=null)protocol="APP";
-        if(network!=null)protocol=network.Subnet==null?"TUN":"LAN";
+        if(network!=null)protocol=network.Kind switch{
+            "bridge"=>"TAP","exit"=>"出口","dual"=>"双栈","discovery"=>"发现",_=>network.Subnet==null?"TUN":"LAN"};
         bool enabled=a?.Enabled??b!.Enabled;
         string role=a!=null?"本地访问":"对外共享";
         var routes=bundle!=null && state.Sessions.Length>0 ? BundleIds(a,b) : null;

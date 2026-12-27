@@ -4,7 +4,8 @@ pub(crate) mod mux;
 use crate::{
     engine::{Engine, State, reason},
     flow::{self, HEADER_LEN, Link, Session},
-    http, identity,
+    http,
+    identity::{self, PeerProtocol},
 };
 use anyhow::{Context, Result, bail, ensure};
 use futures_util::{StreamExt, stream::FuturesUnordered};
@@ -295,11 +296,7 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
     let mut tls = tokio_rustls::TlsAcceptor::from(mux::server(identity, allowed))
         .accept(stream)
         .await?;
-    let multiplexed = allowed && tls.get_ref().1.alpn_protocol() == Some(mux::ALPN);
-    ensure!(
-        multiplexed || tls.get_ref().1.alpn_protocol() == Some(identity::ALPN),
-        "peer_protocol"
-    );
+    let protocol = PeerProtocol::negotiated(tls.get_ref().1.alpn_protocol(), allowed)?;
     let peer = identity::leaf_id(
         tls.get_ref()
             .1
@@ -314,12 +311,12 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
             "forbidden"
         );
     }
-    if multiplexed {
+    if protocol == PeerProtocol::Multiplex {
         return mux::serve(node, peer, Box::new(tls));
     }
     let mut header = [0u8; HEADER_LEN];
     tls.read_exact(&mut header).await?;
-    let link = Link::tcp(Box::new(tls));
+    let link = Link::tcp(Box::new(tls), protocol);
     if header.starts_with(b"AWAT") {
         let id = hex::encode(&header[4..20]);
         let st = node.state();
@@ -358,7 +355,7 @@ struct Handshake {
     wire: http::Tunnel,
     remote: SocketAddr,
     simultaneous: bool,
-    multiplexed: bool,
+    protocol: PeerProtocol,
 }
 
 async fn contact(
@@ -394,7 +391,7 @@ async fn contact(
     } else {
         false
     };
-    let (wire, multiplexed) = http::negotiated_peer_tls(
+    let (wire, protocol) = http::negotiated_peer_tls(
         node.identity.get().context("not_ready")?,
         peer,
         !simultaneous,
@@ -406,7 +403,7 @@ async fn contact(
         wire,
         remote: addr,
         simultaneous,
-        multiplexed,
+        protocol,
     })
 }
 async fn race(
@@ -470,7 +467,8 @@ pub fn warm(st: &State, s: &Session, hosts: &[SocketAddr]) -> bool {
 async fn forward(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Result<Link> {
     let slot = mux::slot(&mut node.state(), s);
     let Some(slot) = slot else {
-        return Ok(Link::tcp(race(node, s, hosts, false).await?.wire));
+        let h = race(node, s, hosts, false).await?;
+        return Ok(Link::tcp(h.wire, h.protocol));
     };
     // A listener tuple can have only one simultaneous open in flight.
     // Join the existing dial before attempting to reuse the same port.
@@ -485,8 +483,8 @@ async fn forward(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Resul
     }
     *path = None;
     let negotiated = race(node, s, hosts, true).await?;
-    if !negotiated.multiplexed {
-        return Ok(Link::tcp(negotiated.wire));
+    if negotiated.protocol != PeerProtocol::Multiplex {
+        return Ok(Link::tcp(negotiated.wire, negotiated.protocol));
     }
     let fresh = mux::Path::new(node, s, negotiated.wire, negotiated.remote).await?;
     let link = fresh.open().await?;
@@ -530,9 +528,12 @@ pub fn paired_reverse(
             };
             ensure!(port != 0, "not_ready");
             let Handshake {
-                wire, simultaneous, ..
+                wire,
+                protocol,
+                simultaneous,
+                ..
             } = contact(&node, &peer, dest, port, true, true, false).await?;
-            let mut link = Link::tcp(wire);
+            let mut link = Link::tcp(wire, protocol);
             let mut header = expected;
             if !simultaneous {
                 header[..4].copy_from_slice(b"AWAT");
@@ -565,14 +566,14 @@ pub fn reverse(node: Arc<Engine>, s: Arc<Session>, hosts: Vec<SocketAddr>) {
             let Handshake {
                 wire,
                 simultaneous,
-                multiplexed,
+                protocol,
                 ..
             } = race(&node, &s, &hosts, true).await?;
             ensure!(s.awaiting_direct() && s.valid(), "expired");
-            if multiplexed {
+            if protocol == PeerProtocol::Multiplex {
                 return mux::serve(node.clone(), s.peer.clone(), wire);
             }
-            let mut link = Link::tcp(wire);
+            let mut link = Link::tcp(wire, protocol);
             let mut header = s.header();
             if !simultaneous {
                 header[..4].copy_from_slice(b"AWAT");

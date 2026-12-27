@@ -13,17 +13,26 @@ fn summary(st: &Value) -> Value {
             "state":state.split(' ').next(),"carrier":carrier})
         })
         .collect::<Vec<_>>();
+    let network = |id: &Value, offer: &Value| {
+        offer["network"].is_object().then(|| {
+            json!({
+                "kind":offer["network"]["kind"].as_str().unwrap_or("classic"),
+                "mtu":offer["network"]["mtu"].as_u64().unwrap_or(1420),
+                "running":rows(&st["adapters"]).contains(id)
+            })
+        })
+    };
     let services = rows(&st["services"]).iter()
         .filter(|s| s["bundle"]["slot"].as_u64().unwrap_or(0)==0)
         .map(|s| json!({"id":s["id"],"name":s["name"],"protocol":s["protocol"],
             "enabled":s["enabled"],"allow":s["allow"],"target":s["target"],"preset":s["bundle"]["app"],
-            "expires":s["expires"]})).collect::<Vec<_>>();
+            "net":network(&s["id"],s),"expires":s["expires"]})).collect::<Vec<_>>();
     let accesses = rows(&st["accesses"])
         .iter()
         .filter(|a| a["withdrawn"] != true)
         .map(|a| {
             json!({"name":a["share"]["name"],"peer":a["share"]["peer"],
-            "protocol":a["share"]["protocol"],"bound":a["bound"],"enabled":a["enabled"]})
+            "net":network(&a["id"],&a["share"]), "protocol":a["share"]["protocol"],"bound":a["bound"],"enabled":a["enabled"]})
         })
         .collect::<Vec<_>>();
     let exchange = &st["pairExchange"];

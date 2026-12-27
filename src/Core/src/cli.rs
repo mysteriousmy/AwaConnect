@@ -668,7 +668,8 @@ fn serve(
     }
 }
 
-pub fn run(args: impl IntoIterator<Item = String>, shutdown: Option<CancellationToken>) -> i32 {
+pub fn run(args: impl IntoIterator<Item = String>, context: Option<&crate::RunContext>) -> i32 {
+    let shutdown = context.map(|ctx| ctx.0.clone());
     if shutdown
         .as_ref()
         .is_some_and(CancellationToken::is_cancelled)
@@ -698,6 +699,14 @@ pub fn run(args: impl IntoIterator<Item = String>, shutdown: Option<Cancellation
             );
             return 2;
         }
+    };
+    #[cfg(target_os = "android")]
+    let cli = {
+        let mut cli = cli;
+        if let Command::Adapter(args) = &mut cli.action {
+            args.vpn = context.and_then(|ctx| ctx.1.get().copied());
+        }
+        cli
     };
     #[cfg(not(any(target_os = "android", feature = "router")))]
     if let Command::Host(host::Operation::ApplySystem { ref ticket }) = cli.action {

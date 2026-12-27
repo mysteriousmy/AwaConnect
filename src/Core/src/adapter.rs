@@ -2,7 +2,7 @@
 //! local IPC stream. Losing an edge must not stop unrelated peers.
 use crate::{
     engine::Engine,
-    mesh::{self, MTU, Network, Plan, Prefix},
+    mesh::{self, Budget, Filter, Kind, MAX_FRAME, Network, Plan, Prefix, Scope},
     model::*,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -21,6 +21,13 @@ mod macos;
 mod unix;
 #[cfg(windows)]
 mod win;
+
+#[cfg(target_os = "android")]
+#[derive(Clone, Copy)]
+pub(crate) struct Vpn {
+    pub open: extern "C" fn(usize) -> i32,
+    pub cookie: usize,
+}
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -44,11 +51,22 @@ pub struct Args {
     link: Vec<String>,
     #[arg(long)]
     subnet: Option<Prefix>,
+    #[arg(long, value_enum, default_value = "classic")]
+    kind: Kind,
+    #[arg(long,default_value_t=mesh::default_mtu())]
+    mtu: u16,
+    #[cfg(target_os = "linux")]
+    /// Only for a Linux exit client. Route public IPv4 for this local UID only.
+    #[arg(long)]
+    exit_uid: Option<u32>,
     #[arg(long)]
     publish: bool,
     #[cfg(target_os = "android")]
     #[arg(long)]
-    fd: i32,
+    fd: Option<i32>,
+    #[cfg(target_os = "android")]
+    #[arg(skip)]
+    pub(crate) vpn: Option<Vpn>,
 }
 pub fn preview(node: &Engine, id: &str) -> Result<Value> {
     let st = node.state();
@@ -78,6 +96,14 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
         args.push("--subnet".into());
         args.push(prefix.to_string());
     }
+    if plan.network.extended() {
+        args.extend([
+            "--kind".into(),
+            plan.network.kind.name().into(),
+            "--mtu".into(),
+            plan.network.mtu.to_string(),
+        ]);
+    }
     let plans = Plan::group(&st.profile, &plan)?;
     if plan.network.mesh {
         args.extend(["--client".into(), plan.network.client.to_string()]);
@@ -91,7 +117,7 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
         .map(|p| &p.id)
         .collect();
     Ok(
-        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":MTU,"local":plan.local(),"remote":plan.remote(),"active":st.adapters.contains_key(id)}),
+        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.contains_key(id)}),
     )
 }
 
@@ -164,7 +190,7 @@ async fn handshake(node: &Arc<Engine>, mut io: impl AsyncRead + AsyncWrite + Unp
 }
 
 fn describe_link(edge: &Plan) -> String {
-    format!(
+    let mut spec = format!(
         "{}:{}:{}:{}:{}:{}:{}",
         edge.id,
         edge.peer,
@@ -176,13 +202,29 @@ fn describe_link(edge: &Plan) -> String {
             .subnet
             .map(|s| s.to_string())
             .unwrap_or_else(|| "-".into())
-    )
+    );
+    if edge.network.extended() {
+        spec.push_str(&format!(
+            ":{}:{}",
+            edge.network.kind.name(),
+            edge.network.mtu
+        ));
+    }
+    spec
 }
 
 fn parse_link(input: &str, device: &str) -> Result<Plan> {
     let parts: Vec<_> = input.split(':').collect();
-    let [id, peer, rev, role, host, client, subnet] = parts.as_slice() else {
+    let [id, peer, rev, role, host, client, subnet, options @ ..] = parts.as_slice() else {
         bail!("invalid_network")
+    };
+    let (kind, mtu) = match options {
+        [] => (Kind::Classic, mesh::default_mtu()),
+        [kind, mtu] => (
+            <Kind as clap::ValueEnum>::from_str(kind, false).map_err(anyhow::Error::msg)?,
+            mtu.parse()?,
+        ),
+        _ => bail!("invalid_network"),
     };
     let plan = Plan {
         id: id.to_string(),
@@ -192,6 +234,8 @@ fn parse_link(input: &str, device: &str) -> Result<Plan> {
         publish: *role == "P",
         network: Network {
             mesh: true,
+            kind,
+            mtu,
             host: host.parse()?,
             client: client.parse()?,
             subnet: if *subnet == "-" {
@@ -240,7 +284,7 @@ async fn attach(socket: &str, pid: u32, plan: &Plan) -> Result<LocalPipe> {
 
 // Keep a pending read per IPC pipe. A cancelled select must never lose part of
 // a length prefix. Recycle the same buffers on the hot path.
-type Frame = Box<[u8; MTU + 4]>;
+type Frame = Box<[u8; MAX_FRAME + 4]>;
 type Input = tokio::io::ReadHalf<LocalPipe>;
 async fn read_frame(
     index: usize,
@@ -249,7 +293,7 @@ async fn read_frame(
 ) -> (usize, Input, Frame, Result<usize>) {
     let result = async {
         let n = input.read_u16().await? as usize;
-        ensure!((20..=MTU).contains(&n), "invalid_network");
+        ensure!((20..=MAX_FRAME).contains(&n), "invalid_network");
         input.read_exact(&mut frame[4..4 + n]).await?;
         Ok(n)
     }
@@ -283,9 +327,11 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
             client,
             subnet: args.subnet,
             mesh: true,
+            kind: args.kind,
+            mtu: args.mtu,
         }
     } else {
-        Network::new(Some(args.host), args.subnet, &args.id)?
+        Network::new(Some(args.host), args.subnet, &args.id)?.with_options(args.kind, args.mtu)?
     };
     let mut plans = vec![Plan {
         network,
@@ -299,13 +345,30 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
         plans.push(parse_link(arg, &args.device)?);
     }
     Plan::check(&plans)?;
+    let exit_client = network.kind == Kind::Exit && !args.publish;
+    ensure!(
+        cfg!(target_os = "linux")
+            || network.kind != Kind::Bridge
+                && (network.kind != Kind::Exit || cfg!(target_os = "android") && exit_client),
+        "gateway_unavailable"
+    );
+    #[cfg(target_os = "linux")]
+    ensure!(exit_client == args.exit_uid.is_some(), "exit_uid_required");
     let mut pipes = Vec::new();
     for p in &plans {
         ensure!(
             !p.publish || p.network.subnet.is_none() || cfg!(target_os = "linux"),
             "gateway_unavailable"
         );
-        pipes.push(attach(&args.socket, args.pid, p).await?);
+        let pipe = attach(&args.socket, args.pid, p).await?;
+        #[cfg(target_os = "linux")]
+        if let Some(uid) = args.exit_uid {
+            ensure!(
+                uid > 0 && uid != u32::MAX && uid != pipe.peer_cred()?.uid(),
+                "exit_uid_required"
+            );
+        }
+        pipes.push(pipe);
     }
     // All immutable descriptions have been approved before any route is touched.
     #[cfg(target_os = "linux")]
@@ -315,7 +378,21 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
     #[cfg(windows)]
     let mut dev = win::create(&plans)?;
     #[cfg(target_os = "android")]
-    let dev = unix::android(args.fd)?;
+    let establish = || {
+        ensure!(!stop.is_cancelled(), "adapter_denied");
+        let descriptor = match (args.fd, args.vpn) {
+            (Some(fd), None) if !exit_client => fd,
+            (None, Some(vpn)) => (vpn.open)(vpn.cookie),
+            _ => bail!("adapter_denied"),
+        };
+        unix::android(descriptor)
+    };
+    #[cfg(target_os = "android")]
+    let mut deferred = if exit_client {
+        None
+    } else {
+        Some(establish()?)
+    };
     let mut reads = FuturesUnordered::new();
     let mut writes = Vec::new();
     for (i, mut io) in pipes.into_iter().enumerate() {
@@ -328,20 +405,44 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                 == Some(0),
             "adapter_denied"
         );
+        if exit_client {
+            tokio::select! {
+                _=stop.cancelled()=>return Ok(()),
+                ready=timeout(Duration::from_secs(30),io.read_u16())=>{
+                    ensure!(matches!(ready,Ok(Ok(0))),"gateway_unavailable");
+                }
+            }
+            #[cfg(target_os = "linux")]
+            dev.activate_exit(&plans[0], args.exit_uid.context("exit_uid_required")?)?;
+            #[cfg(target_os = "android")]
+            {
+                deferred = Some(establish()?);
+            }
+            io.write_u16(0).await?;
+        }
         let (input, output) = tokio::io::split(io);
-        reads.push(read_frame(i, input, Box::new([0; MTU + 4])));
+        reads.push(read_frame(i, input, Box::new([0; MAX_FRAME + 4])));
         writes.push(Some(output));
     }
-    let mut packet = [0u8; MTU + 5];
-    let mut framed = [0u8; MTU + 2];
+    #[cfg(target_os = "android")]
+    let dev = deferred.context("adapter_denied")?;
+    let filters: Vec<_> = plans.iter().map(Filter::new).collect();
+    let mut incoming: Vec<_> = plans.iter().map(|_| Budget::new()).collect();
+    let mut groups = Budget::new();
+    let mut replies = exit_client.then(mesh::Replies::default);
+    let mut packet = [0u8; MAX_FRAME + 5];
+    let mut framed = [0u8; MAX_FRAME + 2];
     while !reads.is_empty() {
         tokio::select! {
             _=stop.cancelled()=>break,
             Some((i,input,mut frame,n))=reads.next()=>{
                 if let Ok(n)=n {
                     let p=&plans[i];
-                    ensure!(p.network.packet(p.publish,&frame[4..4+n]),"invalid_network");
-                    dev.write(&mut frame[..4+n]).await?;
+                    let scope=filters[i].classify(p.publish,&frame[4..4+n]).context("invalid_network")?;
+                    if (scope!=Scope::Group || incoming[i].allow()) &&
+                        replies.as_mut().is_none_or(|flows|flows.returning(&frame[4..4+n])) {
+                        dev.write(&mut frame[..4+n]).await?;
+                    }
                     reads.push(read_frame(i,input,frame));
                 }else{
                     writes[i]=None;
@@ -355,12 +456,25 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
             },
             packet=dev.read(&mut packet)=>{
                 let data=packet?;
-                if let Some((_,Some(pipe)))=plans.iter().zip(&mut writes)
-                    .find(|(p,w)|w.is_some()&&p.network.packet(!p.publish,data)){
-                    framed[..2].copy_from_slice(&(data.len() as u16).to_be_bytes());
-                    framed[2..2+data.len()].copy_from_slice(data);
-                    // The reader observes an EOF on revocation and removes only this route.
-                    let _=timeout(Duration::from_secs(1),pipe.write_all(&framed[..2+data.len()])).await.context("adapter_unavailable")?;
+                let mut copied=false;
+                for (i,slot) in writes.iter_mut().enumerate(){
+                    let Some(pipe)=slot else {continue};
+                    let Some(scope)=filters[i].classify(!plans[i].publish,data) else {continue};
+                    if !copied {
+                        if replies.as_mut().is_some_and(|flows|!flows.forward(data)){break}
+                        if scope==Scope::Group && !groups.allow(){ break }
+                        framed[..2].copy_from_slice(&(data.len() as u16).to_be_bytes());
+                        framed[2..2+data.len()].copy_from_slice(data);
+                        copied=true;
+                    }
+                    // Never reuse a pipe after a partial length-prefixed write.
+                    // A failed edge closes its IPC and only its routes are withdrawn.
+                    let delay=if scope==Scope::Group {Duration::from_millis(30)}else{Duration::from_secs(1)};
+                    if !matches!(timeout(delay,pipe.write_all(&framed[..2+data.len()])).await,Ok(Ok(()))){
+                        let _=pipe.shutdown().await;
+                        *slot=None;
+                    }
+                    if scope==Scope::One {break}
                 }
             }
         }

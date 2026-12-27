@@ -452,9 +452,10 @@ fn summary(data: &Value) -> Result<()> {
             continue;
         }
         println!(
-            "Share / 共享   {}   {}   {}",
+            "Share / 共享   {}   {}   {}   {}",
             short(field(s, "id")?),
             name(s),
+            scope(s),
             if s["enabled"] != true {
                 "paused"
             } else if rows(&s["allow"]).is_empty() {
@@ -472,7 +473,7 @@ fn summary(data: &Value) -> Result<()> {
             "Local / 入口   {}   {}  {}   {}",
             short(field(a, "id")?),
             name(&a["share"]),
-            a["share"]["protocol"].as_str().unwrap_or(""),
+            scope(&a["share"]),
             a["bound"].as_str().unwrap_or(if a["enabled"] != true {
                 "paused"
             } else if a["share"]["network"].is_object() {
@@ -561,6 +562,28 @@ async fn list(root: &Path, id: String, mode: Mode, json: bool) -> Result<Value> 
     .context("path_timeout")?
 }
 
+fn scope(offer: &Value) -> String {
+    if !offer["network"].is_object() {
+        return safe(
+            offer["preset"]
+                .as_str()
+                .or_else(|| offer["protocol"].as_str())
+                .unwrap_or(""),
+        );
+    }
+    let n = &offer["network"];
+    let kind = match n["kind"].as_str().unwrap_or("classic") {
+        "dual" => "IPv4 + IPv6",
+        "discovery" => "IPv4 + IPv6 + UDP discovery / 双栈与发现",
+        "bridge" => "Isolated TAP / 隔离网桥",
+        "exit" => "Public IPv4 exit / 公网出口",
+        "classic" if n["subnet"].is_string() => "LAN",
+        "classic" => "IPv4",
+        _ => "Unknown / 未知网络",
+    };
+    let range = n["subnet"].as_str().map(safe).unwrap_or_default();
+    format!("{kind} {range} · MTU {}", n["mtu"].as_u64().unwrap_or(1420))
+}
 fn show_offers(v: &Value) -> Result<()> {
     if rows(&v["items"]).is_empty() {
         println!("No shares / 暂无可用服务");
@@ -570,9 +593,7 @@ fn show_offers(v: &Value) -> Result<()> {
             "{}   {}   {}   v{}",
             short(field(offer, "mapping")?),
             name(offer),
-            offer["preset"]
-                .as_str()
-                .unwrap_or(field(offer, "protocol")?),
+            scope(offer),
             offer["revision"]
         );
     }

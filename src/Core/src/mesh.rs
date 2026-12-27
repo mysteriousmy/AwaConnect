@@ -9,7 +9,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
-    net::{Ipv4Addr, SocketAddr},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     str::FromStr,
     sync::{Arc, Mutex, Weak},
     time::Duration,
@@ -20,7 +20,49 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-pub const MTU: usize = 1420;
+mod packet;
+pub(crate) use packet::{Budget, Filter, Replies, Scope};
+#[cfg(target_os = "linux")]
+pub(crate) use packet::{SPECIAL, mac};
+
+pub const MAX_FRAME: usize = 1500 + 14;
+pub const fn default_mtu() -> u16 {
+    1420
+}
+pub(crate) fn standard_mtu(mtu: &u16) -> bool {
+    *mtu == default_mtu()
+}
+
+/// Do not combine a subnet grant with multicast, Ethernet or an exit.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, clap::ValueEnum)]
+#[repr(u8)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Classic = 0,
+    Dual = 1,
+    Discovery = 2,
+    Bridge = 3,
+    Exit = 4,
+}
+impl Kind {
+    pub fn dual(self) -> bool {
+        matches!(self, Self::Dual | Self::Discovery)
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::Dual => "dual",
+            Self::Discovery => "discovery",
+            Self::Bridge => "bridge",
+            Self::Exit => "exit",
+        }
+    }
+    pub(crate) fn classic(&self) -> bool {
+        *self == Self::Classic
+    }
+}
+
 pub fn marker() -> SocketAddr {
     SocketAddr::from(([127, 0, 0, 1], 0))
 }
@@ -89,6 +131,10 @@ pub struct Network {
     pub subnet: Option<Prefix>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mesh: bool,
+    #[serde(default, skip_serializing_if = "Kind::classic")]
+    pub kind: Kind,
+    #[serde(default = "default_mtu", skip_serializing_if = "standard_mtu")]
+    pub mtu: u16,
 }
 
 /// Names and enrollment order may change. The network and both SPKI pins are
@@ -119,6 +165,8 @@ impl Network {
             client,
             subnet,
             mesh: false,
+            kind: Kind::Classic,
+            mtu: default_mtu(),
         };
         ensure!(n.valid(), "invalid_network");
         Ok(n)
@@ -128,16 +176,39 @@ impl Network {
             host: address(instance, owner),
             client: address(instance, guest),
             mesh: true,
+            kind: Kind::Classic,
+            mtu: default_mtu(),
             subnet,
         }
     }
     pub fn bound(self, instance: &str, owner: &str, guest: &str) -> bool {
-        !self.mesh || self == Self::group(instance, owner, guest, self.subnet)
+        !self.mesh
+            || (self.host == address(instance, owner) && self.client == address(instance, guest))
+    }
+    pub fn with_options(mut self, kind: Kind, mtu: u16) -> Result<Self> {
+        self.kind = kind;
+        self.mtu = mtu;
+        ensure!(self.valid(), "invalid_network");
+        Ok(self)
+    }
+    pub fn extended(self) -> bool {
+        !self.kind.classic() || !standard_mtu(&self.mtu)
+    }
+    #[cfg(any(not(target_os = "android"), test))]
+    pub fn bridge_prefix(self) -> Option<Prefix> {
+        (self.kind == Kind::Bridge).then(|| Prefix {
+            base: (self.host.to_bits() & !15).into(),
+            bits: 28,
+        })
     }
     pub fn valid(self) -> bool {
         let host = self.host.octets();
         let client = self.client.octets();
-        host[0] == 10
+        (1280..=1500).contains(&self.mtu)
+            && (self.subnet.is_none() || self.kind.classic())
+            && (!self.mesh || !matches!(self.kind, Kind::Bridge | Kind::Exit))
+            && (self.kind != Kind::Bridge || host[3] % 16 == 1)
+            && host[0] == 10
             && (if self.mesh {
                 host[..2] == client[..2]
                     && (64..160).contains(&host[1])
@@ -150,10 +221,11 @@ impl Network {
                 .subnet
                 .is_none_or(|s| !s.contains(self.host) && !s.contains(self.client))
     }
-    /// Fixed-width address declaration inside the authenticated IP stream.
+    /// The old 13-byte declaration is unchanged for a classic link. Bit 6
+    /// commits both endpoints to the exact profile and MTU before activation.
     /// No target address can be supplied by a remote packet or catalog entry.
-    pub fn declaration(self) -> [u8; 13] {
-        let mut data = [0u8; 13];
+    pub fn declaration(self) -> Vec<u8> {
+        let mut data = vec![0u8; if self.extended() { 16 } else { 13 }];
         data[..4].copy_from_slice(&self.host.octets());
         data[4..8].copy_from_slice(&self.client.octets());
         if let Some(net) = self.subnet {
@@ -163,49 +235,16 @@ impl Network {
         if self.mesh {
             data[12] |= 128;
         }
+        if self.extended() {
+            data[12] |= 64;
+            data[13] = self.kind as u8;
+            data[14..].copy_from_slice(&self.mtu.to_be_bytes());
+        }
         data
     }
-    /// Accept only complete IPv4 frames with no IP options, fragments or tunnels.
-    /// A network endpoint may never impersonate another client or route arbitrary IPs.
-    pub fn packet(self, from_client: bool, p: &[u8]) -> bool {
-        if !(20..=MTU).contains(&p.len())
-            || p[0] != 0x45
-            || u16::from_be_bytes([p[2], p[3]]) as usize != p.len()
-            || p[6] & 0xbf != 0
-            || p[7] != 0
-            || p[8] == 0
-        {
-            return false;
-        }
-        let src = Ipv4Addr::from(<[u8; 4]>::try_from(&p[12..16]).unwrap());
-        let dst = Ipv4Addr::from(<[u8; 4]>::try_from(&p[16..20]).unwrap());
-        let (client, server) = if from_client { (src, dst) } else { (dst, src) };
-        if client != self.client
-            || ((server != self.host || self.mesh && self.subnet.is_some())
-                && !self.subnet.is_some_and(|s| s.usable(server)))
-        {
-            return false;
-        }
-        let sum = p[..20]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|w| u32::from(u16::from_be_bytes([w[0], w[1]])))
-            .sum::<u32>();
-        let sum = (sum >> 16) + (sum & 65535);
-        if (sum >> 16) + (sum & 65535) != 65535 {
-            return false;
-        }
-        match p[9] {
-            1 => p.len() >= 28 && matches!(p[20], 0 | 8) && p[21] == 0,
-            6 => {
-                p.len() >= 40
-                    && (5..).contains(&(p[32] >> 4))
-                    && 20 + usize::from(p[32] >> 4) * 4 <= p.len()
-            }
-            17 => p.len() >= 28 && u16::from_be_bytes([p[24], p[25]]) as usize == p.len() - 20,
-            _ => false,
-        }
+    #[cfg(test)]
+    fn packet(self, from_client: bool, p: &[u8]) -> bool {
+        Filter::classic(self).classify(from_client, p).is_some()
     }
 }
 
@@ -233,6 +272,34 @@ impl Plan {
         } else {
             self.network.host
         }
+    }
+    // Per-device ULA. Use the first 40 bits of the SPKI digest as the
+    // global ID and the approved IPv4 address to distinguish its adapters.
+    fn ipv6(id: &str, ip: Ipv4Addr) -> Ipv6Addr {
+        let mut bytes = [0; 16];
+        bytes[0] = 0xfd;
+        hex::decode_to_slice(&id[..10], &mut bytes[1..6]).expect("validated device ID");
+        bytes[12..].copy_from_slice(&ip.octets());
+        bytes.into()
+    }
+    pub fn local6(&self) -> Option<Ipv6Addr> {
+        self.network
+            .kind
+            .dual()
+            .then(|| Self::ipv6(&self.device, self.local()))
+    }
+    pub fn remote6(&self) -> Option<Ipv6Addr> {
+        self.network
+            .kind
+            .dual()
+            .then(|| Self::ipv6(&self.peer, self.remote()))
+    }
+    pub fn mtu(plans: &[Self]) -> u16 {
+        plans
+            .iter()
+            .map(|p| p.network.mtu)
+            .min()
+            .unwrap_or_else(default_mtu)
     }
     pub fn read(p: &Profile, id: &str) -> Result<Self> {
         let device = p.id.clone();
@@ -270,7 +337,9 @@ impl Plan {
     /// No subnet-only guest gets a route or packet permission to the gateway host.
     #[cfg(not(target_os = "android"))]
     pub fn host_route(&self) -> bool {
-        self.publish || !self.network.mesh || self.network.subnet.is_none()
+        self.publish
+            || self.network.kind != Kind::Exit
+                && (!self.network.mesh || self.network.subnet.is_none())
     }
     pub fn group(p: &Profile, first: &Plan) -> Result<Vec<Self>> {
         let mut plans = vec![first.clone()];
@@ -339,6 +408,14 @@ impl Plan {
         }
         Ok(())
     }
+    #[cfg(not(target_os = "android"))]
+    pub fn overlaps6(&self, base: Ipv6Addr, bits: u8) -> bool {
+        (1..=128).contains(&bits)
+            && [self.local6(), self.remote6()]
+                .into_iter()
+                .flatten()
+                .any(|ip| (ip.to_bits() ^ base.to_bits()) >> (128 - bits) == 0)
+    }
     // Android checks LinkProperties before asking VpnService to create the TUN.
     #[cfg(any(not(target_os = "android"), test))]
     pub fn overlaps(&self, base: Ipv4Addr, bits: u8) -> bool {
@@ -348,7 +425,10 @@ impl Plan {
         let mask = u32::MAX << (32 - bits);
         let lo = u32::from(base) & mask;
         let hi = lo | !mask;
-        (lo..=hi).contains(&u32::from(self.local()))
+        self.network
+            .bridge_prefix()
+            .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
+            || (lo..=hi).contains(&u32::from(self.local()))
             || (lo..=hi).contains(&u32::from(self.remote()))
             || !self.publish
                 && self
@@ -361,14 +441,22 @@ impl Plan {
 type Packet = (Weak<Session>, Vec<u8>);
 pub struct Writer {
     session: Weak<Session>,
-    network: Network,
+    filter: Filter,
+    budget: Mutex<Budget>,
     publish: bool,
     tx: mpsc::Sender<Packet>,
 }
 impl Writer {
     pub fn submit(&self, s: &Session, p: &[u8]) -> Result<(), DatagramDrop> {
-        if !s.valid() || !self.network.packet(self.publish, p) {
+        if !s.valid() {
             return Err(DatagramDrop::Closed);
+        }
+        match self.filter.classify(self.publish, p) {
+            None => return Err(DatagramDrop::Closed),
+            Some(Scope::Group) if !self.budget.lock().unwrap().allow() => {
+                return Err(DatagramDrop::Capacity);
+            }
+            _ => {}
         }
         let slot = self.tx.try_reserve()?;
         slot.send((self.session.clone(), p.to_vec()));
@@ -382,10 +470,14 @@ pub struct PacketPort {
 pub struct Adapter {
     pub plan: Plan,
     pub stop: CancellationToken,
+    ready: std::sync::atomic::AtomicBool,
     from_os: Mutex<Option<mpsc::Sender<PendingPacket>>>,
     to_os: mpsc::Sender<Packet>,
 }
 impl Adapter {
+    pub fn ready(&self) -> bool {
+        self.ready.load(std::sync::atomic::Ordering::Acquire)
+    }
     pub fn port(&self) -> Result<Port> {
         let mut current = self.from_os.lock().unwrap();
         ensure!(
@@ -398,7 +490,8 @@ impl Adapter {
             recv,
             send: Writer {
                 session: Weak::new(),
-                network: self.plan.network,
+                filter: Filter::new(&self.plan),
+                budget: Mutex::new(Budget::new()),
                 publish: self.plan.publish,
                 tx: self.to_os.clone(),
             },
@@ -406,11 +499,26 @@ impl Adapter {
     }
 }
 impl PacketPort {
-    pub fn declaration(&self) -> [u8; 13] {
-        self.send.network.declaration()
+    pub fn declaration(&self) -> Vec<u8> {
+        self.send.filter.network.declaration()
+    }
+    pub fn extended(&self) -> bool {
+        self.send.filter.network.extended()
     }
     pub fn bind(&mut self, session: &Arc<Session>) {
         self.send.session = Arc::downgrade(session);
+        if !self.send.publish && self.send.filter.network.kind == Kind::Exit {
+            // The only origin of a zero length record on this local channel.
+            // The packet filter rejects empty wire packets before queueing.
+            if self
+                .send
+                .tx
+                .try_send((self.send.session.clone(), Vec::new()))
+                .is_err()
+            {
+                session.stop.cancel();
+            }
+        }
     }
 }
 pub fn detach(st: &mut State, id: &str) {
@@ -446,6 +554,11 @@ async fn connect_loop(node: &Arc<Engine>, adapter: &Adapter) {
             if let Ok(stop) = crate::flow::start_local(node, &a, port) {
                 stop.cancelled().await;
             }
+            // A user-reviewed exit is transient. Closing its IPC removes the
+            // policy as soon as the authenticated session goes away.
+            if adapter.plan.network.kind == Kind::Exit {
+                return;
+            }
             if then.elapsed() >= Duration::from_secs(10) {
                 delay = 1;
             }
@@ -466,6 +579,7 @@ pub async fn register(
     let adapter = Arc::new(Adapter {
         plan: plan.clone(),
         stop: CancellationToken::new(),
+        ready: std::sync::atomic::AtomicBool::new(plan.publish || plan.network.kind != Kind::Exit),
         from_os: Mutex::new(None),
         to_os: tx,
     });
@@ -480,13 +594,23 @@ pub async fn register(
         io.write_u8(0).await?;
         let (mut reader, mut writer) = tokio::io::split(io);
         let read = async {
-            let mut buf = [0u8; MTU];
+            let mut buf = [0u8; MAX_FRAME];
+            let filter = Filter::new(&plan);
+            let mut budget = Budget::new();
             loop {
                 let n = reader.read_u16().await? as usize;
-                ensure!(n <= MTU, "invalid_network");
-                reader.read_exact(&mut buf[..n]).await?;
-                if !plan.network.packet(!plan.publish, &buf[..n]) {
+                if n == 0 && !adapter.ready() {
+                    adapter
+                        .ready
+                        .store(true, std::sync::atomic::Ordering::Release);
                     continue;
+                }
+                ensure!(n > 0 && n <= MAX_FRAME, "invalid_network");
+                reader.read_exact(&mut buf[..n]).await?;
+                match filter.classify(!plan.publish, &buf[..n]) {
+                    None => continue,
+                    Some(Scope::Group) if !budget.allow() => continue,
+                    _ => {}
                 }
                 let current = adapter.from_os.lock().unwrap();
                 if let Some(tx) = current.as_ref()

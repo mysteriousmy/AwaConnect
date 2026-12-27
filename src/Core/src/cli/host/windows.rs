@@ -740,7 +740,7 @@ unsafe extern "system" fn entry(_argc: u32, _argv: *mut *mut u16) {
                 boot.data.clone(),
                 "run".into(),
             ],
-            Some(boot.cancel.clone()),
+            Some(&crate::RunContext(boot.cancel.clone())),
         )
     })
     .unwrap_or(1);

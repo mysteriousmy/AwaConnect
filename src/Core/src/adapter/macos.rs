@@ -1,13 +1,13 @@
 //! macOS utun sockets carry a four-byte address family in network order.
 use super::{
-    MTU, Plan,
+    Plan,
     unix::{Device, command},
 };
 use anyhow::{Context, Result, ensure};
 use std::{
     fs::File,
     mem,
-    net::Ipv4Addr,
+    net::{Ipv4Addr, Ipv6Addr},
     os::fd::{AsRawFd, FromRawFd},
 };
 
@@ -39,6 +39,16 @@ fn inspect(plan: &Plan) -> Result<()> {
             "subnet_overlap"
         );
     }
+    if plan.network.kind.dual() {
+        let table = command("/usr/sbin/netstat", &["-rn", "-f", "inet6"])?;
+        for dst in table.lines().filter_map(|l| l.split_whitespace().next()) {
+            let (ip, bits) = dst.split_once('/').unwrap_or((dst, "128"));
+            let addr = ip.split('%').next().unwrap_or_default();
+            if let (Ok(addr), Ok(bits)) = (addr.parse::<Ipv6Addr>(), bits.parse::<u8>()) {
+                ensure!(!plan.overlaps6(addr, bits), "subnet_overlap");
+            }
+        }
+    }
     Ok(())
 }
 
@@ -58,6 +68,31 @@ impl Device {
                     &self.name,
                 ],
             )?;
+        }
+        if let Some(dst) = p.remote6() {
+            command(
+                "/sbin/route",
+                &[
+                    "-n",
+                    "delete",
+                    "-inet6",
+                    "-host",
+                    &dst.to_string(),
+                    "-interface",
+                    &self.name,
+                ],
+            )?;
+            if others.iter().all(|p| p.local6().is_none()) {
+                command(
+                    "/sbin/ifconfig",
+                    &[
+                        &self.name,
+                        "inet6",
+                        &p.local6().context("invalid_network")?.to_string(),
+                        "-alias",
+                    ],
+                )?;
+            }
         }
         Ok(())
     }
@@ -133,7 +168,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             "netmask",
             "255.255.255.255",
             "mtu",
-            &MTU.to_string(),
+            &Plan::mtu(plans).to_string(),
             "up",
         ],
     )?;
@@ -156,6 +191,33 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             "/sbin/route",
             &["-n", "add", "-net", &net.to_string(), "-interface", &name],
         )?;
+    }
+    if let Some(local) = plans.iter().find_map(Plan::local6) {
+        command(
+            "/sbin/ifconfig",
+            &[
+                &name,
+                "inet6",
+                &local.to_string(),
+                "prefixlen",
+                "128",
+                "alias",
+            ],
+        )?;
+        for dst in plans.iter().filter_map(Plan::remote6) {
+            command(
+                "/sbin/route",
+                &[
+                    "-n",
+                    "add",
+                    "-inet6",
+                    "-host",
+                    &dst.to_string(),
+                    "-interface",
+                    &name,
+                ],
+            )?;
+        }
     }
     Ok(dev)
 }

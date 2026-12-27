@@ -11,6 +11,10 @@ pub struct Device {
     pub name: String,
     #[cfg(target_os = "linux")]
     pub rules: Option<super::linux::Rules>,
+    #[cfg(target_os = "linux")]
+    pub bridge: Option<super::linux::Bridge>,
+    #[cfg(target_os = "linux")]
+    pub exit: Option<super::linux::Policy>,
 }
 
 impl Device {
@@ -34,6 +38,10 @@ impl Device {
             name: String::new(),
             #[cfg(target_os = "linux")]
             rules: None,
+            #[cfg(target_os = "linux")]
+            bridge: None,
+            #[cfg(target_os = "linux")]
+            exit: None,
         })
     }
     pub async fn read<'a>(&self, buf: &'a mut [u8]) -> Result<&'a [u8]> {
@@ -44,7 +52,10 @@ impl Device {
         ensure!(n > 0, "adapter_unavailable");
         #[cfg(target_os = "macos")]
         {
-            if n < 4 || buf[..4] != (libc::AF_INET as u32).to_be_bytes() {
+            if n < 5
+                || !(buf[..4] == (libc::AF_INET as u32).to_be_bytes() && buf[4] >> 4 == 4
+                    || buf[..4] == (libc::AF_INET6 as u32).to_be_bytes() && buf[4] >> 4 == 6)
+            {
                 return Ok(&[]);
             }
             Ok(&buf[4..n])
@@ -54,7 +65,14 @@ impl Device {
     }
     pub async fn write(&self, frame: &mut [u8]) -> Result<()> {
         #[cfg(target_os = "macos")]
-        frame[..4].copy_from_slice(&(libc::AF_INET as u32).to_be_bytes());
+        {
+            let family = if frame[4] >> 4 == 6 {
+                libc::AF_INET6
+            } else {
+                libc::AF_INET
+            };
+            frame[..4].copy_from_slice(&(family as u32).to_be_bytes());
+        }
         #[cfg(not(target_os = "macos"))]
         let frame = &frame[4..];
         let sent = self

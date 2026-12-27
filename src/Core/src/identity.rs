@@ -14,7 +14,31 @@ use rustls::{
 use std::sync::{Arc, RwLock};
 use url::Url;
 
-pub const ALPN: &[u8] = b"awaconnect-data/2";
+const ALPN: &[u8] = b"awaconnect-data/2";
+const NETWORK_ALPN: &[u8] = b"awaconnect-data/3";
+
+/// A v2 peer rejects unknown fields even inside a single network offer. Only
+/// advertise those offers on a mutually negotiated v3 (or new mux) channel.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PeerProtocol {
+    Legacy,
+    Networks,
+    Multiplex,
+}
+
+impl PeerProtocol {
+    pub fn negotiated(value: Option<&[u8]>, mux: bool) -> Result<Self> {
+        match value {
+            Some(ALPN) => Ok(Self::Legacy),
+            Some(NETWORK_ALPN) => Ok(Self::Networks),
+            Some(crate::tcp::mux::ALPN) if mux => Ok(Self::Multiplex),
+            _ => anyhow::bail!("peer_protocol"),
+        }
+    }
+    pub fn extended(self) -> bool {
+        self != Self::Legacy
+    }
+}
 
 pub fn leaf_id(leaf: &CertificateDer<'_>) -> Result<String> {
     let end = webpki::EndEntityCert::try_from(leaf).context("invalid_certificate")?;
@@ -233,7 +257,7 @@ impl Identity {
         let mut client = base
             .with_root_certificates(roots(issuer)?)
             .with_client_cert_resolver(current.clone());
-        client.alpn_protocols = vec![ALPN.to_vec()];
+        client.alpn_protocols = vec![NETWORK_ALPN.to_vec(), ALPN.to_vec()];
         client.enable_early_data = false;
         // Peer certificates use a common SAN. Require fresh mutual authentication
         // at every transport handshake, including connections over a relay.
@@ -245,7 +269,7 @@ impl Identity {
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .with_client_cert_verifier(verifier)
             .with_cert_resolver(current.clone());
-        server.alpn_protocols = vec![ALPN.to_vec()];
+        server.alpn_protocols = vec![NETWORK_ALPN.to_vec(), ALPN.to_vec()];
         server.send_tls13_tickets = 0;
         server.max_early_data_size = 0;
         Ok(Self {

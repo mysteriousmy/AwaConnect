@@ -44,7 +44,7 @@ internal abstract partial class LocalClient(string directory) : ControlClient
     private int channelProcess;
 
     [LibraryImport("libc", EntryPoint = "geteuid")]
-    private static partial uint UserId();
+    protected static partial uint UserId();
 
     [LibraryImport("libSystem.dylib", EntryPoint = "getpeereid")]
     private static partial int PeerUser(int fd, out uint uid, out uint gid);

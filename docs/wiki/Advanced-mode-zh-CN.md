@@ -54,6 +54,10 @@ Linux 使用 TUN，Windows 需要随包的 Wintun 和 UAC，macOS 使用 utun，
 
 撤销时移除对应设备的授权，检查相关路由消失、其他设备仍能访问。详见[逐平台命令、检查和回退步骤](../network.md)。
 
+## 5. 本地预览
+
+[虚拟组网预览说明](../verification/virtual-networks.md)介绍双栈、UDP 发现、独立网桥与公网 IPv4 出口。v0.1.2 尚未包含这些选项，个人模式操作保持不变。
+
 ---
 
 [返回目录](Home-zh-CN.md) · [下一篇](Command-line-zh-CN.md)

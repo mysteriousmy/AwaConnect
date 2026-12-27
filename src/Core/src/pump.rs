@@ -264,6 +264,9 @@ pub async fn begin(
 ) -> io::Result<()> {
     let count = Counter { node, session };
     count.check()?;
+    if matches!(port,Port::Ip(ip) if ip.extended()) && !link.supports_networks() {
+        return Err(io::Error::from(io::ErrorKind::Unsupported));
+    }
     let mut wire = Guarded::<_, false> {
         wire: &mut link.wire,
         count,

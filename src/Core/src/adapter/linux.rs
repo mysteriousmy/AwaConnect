@@ -1,8 +1,11 @@
 use super::{
-    MTU, Plan,
+    Kind, Plan,
+    mesh::{self, SPECIAL},
     unix::{Device, command},
 };
 use anyhow::{Context, Result, ensure};
+mod advanced;
+pub use advanced::{Bridge, Policy};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -91,6 +94,9 @@ fn inspect(plan: &Plan, routes: &str) -> Result<Option<String>> {
             fs::read_to_string("/proc/sys/net/ipv4/ip_forward")?.trim() == "1",
             "forwarding_disabled"
         );
+    }
+    if plan.network.kind == Kind::Exit && plan.publish {
+        return Ok(Some(advanced::outbound()?));
     }
     Ok(lan)
 }
@@ -202,8 +208,28 @@ add chain ip {table} local {{ type filter hook input priority -5; policy accept;
 "#
         ));
         for p in plans {
-            let Some(net) = p.network.subnet.filter(|_| p.publish) else {
+            let exit = p.network.kind == Kind::Exit;
+            if exit {
+                let ingress = format!("meta iif {index} iifname \"{name}\"");
+                if !p.publish {
+                    // Replies only. A guest never accepts a new connection from
+                    // the remote exit, even when the host firewall is permissive.
+                    script.push_str(&format!(
+                        "add rule ip {table} local {ingress} ct state != established,related drop\n"
+                    ));
+                    continue;
+                }
+                script.push_str(&format!("add rule ip {table} local {ingress} drop\n"));
+            }
+            if !p.publish || (!exit && p.network.subnet.is_none()) {
                 continue;
+            }
+            let net = if exit {
+                let reserved = SPECIAL.lines().collect::<Vec<_>>().join(", ");
+                script.push_str(&format!("add rule ip {table} guard meta iif {index} iifname \"{name}\" ct status dnat drop\n"));
+                format!("!= {{ {reserved} }}")
+            } else {
+                p.network.subnet.context("invalid_network")?.to_string()
             };
             let lan = self.lans.get(&p.id).context("gateway_unavailable")?;
             let client = p.network.client;
@@ -264,6 +290,26 @@ impl Device {
                 &self.name,
             ])?;
         }
+        if let Some(address) = p.remote6() {
+            ip(&[
+                "-6",
+                "route",
+                "del",
+                &format!("{address}/128"),
+                "dev",
+                &self.name,
+            ])?;
+            if !others.iter().any(|other| other.network.kind.dual()) {
+                ip(&[
+                    "-6",
+                    "addr",
+                    "del",
+                    &format!("{}/128", p.local6().context("invalid_network")?),
+                    "dev",
+                    &self.name,
+                ])?;
+            }
+        }
         Ok(())
     }
 }
@@ -277,6 +323,11 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             lans.insert(p.id.clone(), lan);
         }
     }
+    let local6 = plans.iter().find_map(Plan::local6);
+    if local6.is_some() {
+        advanced::inspect6(plans)?;
+    }
+    let bridge = plan.network.kind == Kind::Bridge;
     let name = format!("awa{}", &plan.id[..12]);
     let file = OpenOptions::new()
         .read(true)
@@ -290,7 +341,8 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
         for (d, b) in request.ifr_name.iter_mut().zip(name.bytes()) {
             *d = b as _;
         }
-        request.ifr_ifru.ifru_flags = (libc::IFF_TUN | libc::IFF_NO_PI | libc::IFF_TUN_EXCL) as _;
+        let kind = if bridge { libc::IFF_TAP } else { libc::IFF_TUN };
+        request.ifr_ifru.ifru_flags = (kind | libc::IFF_NO_PI | libc::IFF_TUN_EXCL) as _;
         ensure!(
             libc::ioctl(file.as_raw_fd(), libc::TUNSETIFF, &mut request) == 0,
             "adapter_denied"
@@ -298,7 +350,12 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
     }
     let mut dev = Device::new(file)?;
     dev.name = name.clone();
-    if !lans.is_empty() {
+    let mtu = Plan::mtu(plans).to_string();
+    if bridge {
+        dev.bridge = Some(Bridge::create(plan, &name, &mtu)?);
+        return Ok(dev);
+    }
+    if !lans.is_empty() || plan.network.kind == Kind::Exit {
         dev.rules = Some(Rules::install(plans, &name, lans)?);
     }
     ip(&[
@@ -309,7 +366,33 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
         "dev",
         &name,
     ])?;
-    ip(&["link", "set", "dev", &name, "mtu", &MTU.to_string(), "up"])?;
+    if plans.iter().any(|p| p.network.kind == Kind::Discovery) {
+        ip(&["link", "set", "dev", &name, "multicast", "on"])?;
+    }
+    ip(&["link", "set", "dev", &name, "mtu", &mtu, "up"])?;
+    if let Some(local) = local6 {
+        ip(&[
+            "-6",
+            "addr",
+            "add",
+            &format!("{local}/128"),
+            "dev",
+            &name,
+            "nodad",
+        ])?;
+        for dst in plans.iter().filter_map(Plan::remote6) {
+            ip(&[
+                "-6",
+                "route",
+                "add",
+                &format!("{dst}/128"),
+                "dev",
+                &name,
+                "src",
+                &local.to_string(),
+            ])?;
+        }
+    }
     let add = |prefix: &str| {
         ip(&[
             "-4",

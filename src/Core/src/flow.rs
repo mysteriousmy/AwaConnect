@@ -4,6 +4,7 @@ use crate::{
     attempt::Attempt,
     engine::{DatagramDrop, Engine, Listener, State, reason},
     http::Tunnel,
+    identity::PeerProtocol,
     model::*,
     offline::{Carrier, Outbound},
     pump::{self, PendingPacket, Port},
@@ -54,6 +55,7 @@ pub(crate) fn preface(
 }
 
 pub struct Link {
+    pub protocol: PeerProtocol,
     pub direct: bool,
     pub carrier: &'static str,
     pub wire: Tunnel,
@@ -61,12 +63,23 @@ pub struct Link {
 }
 
 impl Link {
-    pub fn tcp(wire: Tunnel) -> Self {
+    pub fn tcp(wire: Tunnel, protocol: PeerProtocol) -> Self {
         Self {
+            protocol,
             direct: true,
             carrier: "tcp",
             wire,
             quic: None,
+        }
+    }
+    pub fn supports_networks(&self) -> bool {
+        match self.quic.as_ref() {
+            None => self.protocol.extended(),
+            Some(conn) => conn
+                .handshake_data()
+                .and_then(|h| h.downcast::<quinn::crypto::rustls::HandshakeData>().ok())
+                .and_then(|h| PeerProtocol::negotiated(h.protocol.as_deref(), false).ok())
+                .is_some_and(PeerProtocol::extended),
         }
     }
     pub fn quic(wire: Tunnel, conn: quinn::Connection) -> Self {
@@ -74,6 +87,7 @@ impl Link {
             direct: true,
             carrier: "quic",
             wire,
+            protocol: PeerProtocol::Legacy,
             quic: Some(conn),
         }
     }
@@ -644,10 +658,11 @@ impl Session {
         // Recheck after the slower operation. Only now can the HTTP Upgrade
         // carry an authorized SID. The inner peer handshake is still mandatory.
         ensure!(self.authorized(&node.state()), "forbidden");
-        let (wire, carrier) = carrier
+        let (wire, carrier, protocol) = carrier
             .secure(identity, &self.sid, &self.peer, self.outgoing)
             .await?;
         Ok(Link {
+            protocol,
             wire,
             direct: false,
             carrier,
@@ -865,12 +880,20 @@ impl Session {
                         .get(&self.route)
                         .context("adapter_unavailable")?
                         .clone();
-                    let mut network = [0u8; 13];
-                    link.wire.read_exact(&mut network).await?;
+                    let expected = adapter.plan.network.declaration();
                     ensure!(
-                        network == adapter.plan.network.declaration(),
+                        !adapter.plan.network.extended() || link.supports_networks(),
                         "invalid_network"
                     );
+                    let mut network = [0u8; 16];
+                    // Reject a legacy/extended mismatch at the common prefix
+                    // without waiting for three bytes the other side won't send.
+                    link.wire.read_exact(&mut network[..13]).await?;
+                    ensure!(network[..13] == expected[..13], "invalid_network");
+                    if expected.len() > 13 {
+                        link.wire.read_exact(&mut network[13..]).await?;
+                        ensure!(network[13..] == expected[13..], "invalid_network");
+                    }
                     adapter.port()?
                 } else {
                     match timeout(Duration::from_secs(3), Port::target(self.protocol, target)).await

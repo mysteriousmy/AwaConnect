@@ -82,6 +82,12 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
         }
         else return "adapter_unavailable";
         foreach(var arg in launch.Args)start.ArgumentList.Add(arg);
+        if(launch.Plan is { Publish:false, Network.Kind:"exit" })
+        {
+            if(!OperatingSystem.IsLinux() || launch.ExitUid is not { } uid || uid==UserId())return "exit_uid_required";
+            start.ArgumentList.Add("--exit-uid");
+            start.ArgumentList.Add(uid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         try
         {
             using var proc=await Task.Run(()=>Process.Start(start),cancel).ConfigureAwait(false);

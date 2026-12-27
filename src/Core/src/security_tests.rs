@@ -127,7 +127,9 @@ async fn relay_only_handles_tls_records_and_agents_receive_exact_bytes() {
             http::peer_tls(&a, &b_id, true, left),
             http::peer_tls(&b, &a_id, false, right)
         );
-        let (mut client, mut server) = (client.unwrap(), server.unwrap());
+        let ((mut client, left_protocol), (mut server, right_protocol)) =
+            (client.unwrap(), server.unwrap());
+        assert!(left_protocol.extended() && right_protocol.extended());
         let mut data = vec![0; marker.len()];
         client.write_all(marker.as_bytes()).await.unwrap();
         client.flush().await.unwrap();

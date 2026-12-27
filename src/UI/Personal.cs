@@ -231,7 +231,8 @@ public sealed partial class Dashboard
                 active=session;
                 if(!session.Interrupted)break;
             }
-        var addr=share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
+        var addr=share.Network is { Special:true } special?NetworkName(special.Kind):
+            share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
         var status=active!=null?Labels.Path(active):!access.Enabled?"已停用":access.Error!=null?"入口异常":
             share.Network!=null&&!state.Adapters.Contains(access.Id)?client.SystemVpn?"待启动 VPN":"待启动网卡":access.Bound==null&&share.Network==null?"未监听":"入口就绪";
         return Click("access-"+access.Id,share.Name,"click row personal-device",()=>Open(Sheet.Access,access.Id),

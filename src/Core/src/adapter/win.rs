@@ -1,11 +1,11 @@
 //! Wintun 0.14.1 via its public ABI only. The driver is loaded exclusively
 //! by the elevated, local adapter process. No permanent IP configuration.
-use super::{MTU, Plan};
+use super::Plan;
 use anyhow::{Context, Result, ensure};
 use std::{
     ffi::c_void,
     io::Read,
-    net::Ipv4Addr,
+    net::{Ipv4Addr, Ipv6Addr},
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
     ptr,
     sync::{
@@ -20,7 +20,9 @@ use windows_sys::Win32::{
         WAIT_OBJECT_0, WAIT_TIMEOUT,
     },
     NetworkManagement::{IpHelper::*, Ndis::NET_LUID_LH},
-    Networking::WinSock::{AF_INET, IpDadStatePreferred, SOCKADDR_IN, SOCKADDR_INET},
+    Networking::WinSock::{
+        AF_INET, AF_INET6, IpDadStatePreferred, SOCKADDR_IN, SOCKADDR_IN6, SOCKADDR_INET,
+    },
     System::{
         LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
         Threading::WaitForSingleObject,
@@ -77,13 +79,28 @@ fn sockaddr(ip: Ipv4Addr) -> SOCKADDR_INET {
     v4.sin_addr.S_un.S_addr = u32::from_ne_bytes(ip.octets());
     SOCKADDR_INET { Ipv4: v4 }
 }
+fn sockaddr6(ip: Ipv6Addr) -> SOCKADDR_INET {
+    let mut v6 = SOCKADDR_IN6 {
+        sin6_family: AF_INET6,
+        ..Default::default()
+    };
+    v6.sin6_addr.u.Byte = ip.octets();
+    SOCKADDR_INET { Ipv6: v6 }
+}
 fn inspect(plan: &Plan) -> Result<()> {
+    inspect_family(plan, AF_INET)?;
+    if plan.network.kind.dual() {
+        inspect_family(plan, AF_INET6)?;
+    }
+    Ok(())
+}
+fn inspect_family(plan: &Plan, family: u16) -> Result<()> {
     let mut table = ptr::null_mut();
-    // SAFETY: AF_INET selects the IPv4 union arm. Windows owns NumEntries
+    // SAFETY: the requested family selects the union arm. Windows owns NumEntries
     // consecutive rows until FreeMibTable.
     unsafe {
         ensure!(
-            GetIpForwardTable2(AF_INET, &mut table) == 0 && !table.is_null(),
+            GetIpForwardTable2(family, &mut table) == 0 && !table.is_null(),
             "adapter_denied"
         );
         let rows = std::slice::from_raw_parts(
@@ -92,6 +109,12 @@ fn inspect(plan: &Plan) -> Result<()> {
         );
         let conflict = rows.iter().any(|row| {
             let p = row.DestinationPrefix;
+            if family == AF_INET6 {
+                return plan.overlaps6(
+                    Ipv6Addr::from(p.Prefix.Ipv6.sin6_addr.u.Byte),
+                    p.PrefixLength,
+                );
+            }
             plan.overlaps(
                 Ipv4Addr::from(p.Prefix.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes()),
                 p.PrefixLength,
@@ -152,39 +175,70 @@ fn configure(luid: NET_LUID_LH, plans: &[Plan], remove: Option<&Plan>) -> Result
                 entry.NextHop = sockaddr(Ipv4Addr::UNSPECIFIED);
                 ensure!(del_route(&entry) == 0, "adapter_denied");
             }
+            if let Some(dst) = p.remote6() {
+                let mut entry = MIB_IPFORWARD_ROW2::default();
+                init_route(&mut entry);
+                entry.InterfaceLuid = luid;
+                entry.DestinationPrefix.Prefix = sockaddr6(dst);
+                entry.DestinationPrefix.PrefixLength = 128;
+                entry.NextHop = sockaddr6(Ipv6Addr::UNSPECIFIED);
+                ensure!(del_route(&entry) == 0, "adapter_denied");
+                if plans.iter().all(|p| p.local6().is_none()) {
+                    let del_addr = ip_helper!(
+                        DeleteUnicastIpAddressEntry,
+                        *const MIB_UNICASTIPADDRESS_ROW,
+                        u32
+                    );
+                    let mut address = MIB_UNICASTIPADDRESS_ROW::default();
+                    init_address(&mut address);
+                    address.InterfaceLuid = luid;
+                    address.Address = sockaddr6(p.local6().context("invalid_network")?);
+                    ensure!(del_addr(&address) == 0, "adapter_denied");
+                }
+            }
             return Ok(());
         }
-        let mut detail = MIB_IPINTERFACE_ROW {
-            Family: AF_INET,
-            InterfaceLuid: luid,
-            ..Default::default()
+        let configure_address = |family, addr, bits| -> Result<()> {
+            let mut detail = MIB_IPINTERFACE_ROW {
+                Family: family,
+                InterfaceLuid: luid,
+                ..Default::default()
+            };
+            ensure!(GetIpInterfaceEntry(&mut detail) == 0, "adapter_denied");
+            detail.NlMtu = u32::from(Plan::mtu(plans));
+            detail.SitePrefixLength = 0;
+            detail.ForwardingEnabled = false;
+            detail.DadTransmits = 0;
+            ensure!(set_interface(&mut detail) == 0, "adapter_denied");
+            let mut address = MIB_UNICASTIPADDRESS_ROW::default();
+            init_address(&mut address);
+            address.InterfaceLuid = luid;
+            address.OnLinkPrefixLength = bits;
+            address.DadState = IpDadStatePreferred;
+            address.Address = addr;
+            ensure!(add_address(&address) == 0, "adapter_denied");
+            Ok(())
         };
-        ensure!(GetIpInterfaceEntry(&mut detail) == 0, "adapter_denied");
-        detail.NlMtu = MTU as u32;
-        detail.SitePrefixLength = 0;
-        detail.ForwardingEnabled = false;
-        detail.DadTransmits = 0;
-        ensure!(set_interface(&mut detail) == 0, "adapter_denied");
-        let mut address = MIB_UNICASTIPADDRESS_ROW::default();
-        init_address(&mut address);
-        address.InterfaceLuid = luid;
-        address.OnLinkPrefixLength = 32;
-        address.DadState = IpDadStatePreferred;
-        address.Address = sockaddr(plans[0].local());
-        ensure!(add_address(&address) == 0, "adapter_denied");
-        let route = |host, bits| -> Result<()> {
+        configure_address(AF_INET, sockaddr(plans[0].local()), 32)?;
+        let route = |host, bits, gateway| -> Result<()> {
             let mut entry = MIB_IPFORWARD_ROW2::default();
             init_route(&mut entry);
             entry.InterfaceLuid = luid;
-            entry.DestinationPrefix.Prefix = sockaddr(host);
+            entry.DestinationPrefix.Prefix = host;
             entry.DestinationPrefix.PrefixLength = bits;
-            entry.NextHop = sockaddr(Ipv4Addr::UNSPECIFIED);
+            entry.NextHop = gateway;
             entry.Metric = 5;
             ensure!(add_route(&entry) == 0, "subnet_overlap");
             Ok(())
         };
         for (host, bits) in super::routes(plans) {
-            route(host, bits)?;
+            route(sockaddr(host), bits, sockaddr(Ipv4Addr::UNSPECIFIED))?;
+        }
+        if let Some(local) = plans.iter().find_map(Plan::local6) {
+            configure_address(AF_INET6, sockaddr6(local), 128)?;
+            for dst in plans.iter().filter_map(Plan::remote6) {
+                route(sockaddr6(dst), 128, sockaddr6(Ipv6Addr::UNSPECIFIED))?;
+            }
         }
     }
     Ok(())
@@ -264,6 +318,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             end,
             _module: module,
         };
+        let mtu = u32::from(Plan::mtu(plans));
         let mut luid = NET_LUID_LH::default();
         get_luid(adapter, &mut luid);
         handles.session = start(adapter, 0x200000);
@@ -294,7 +349,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
                         }
                         continue;
                     }
-                    if n as usize <= MTU
+                    if n <= mtu
                         && let Ok(slot) = tx.try_reserve()
                     {
                         slot.send(std::slice::from_raw_parts(data, n as usize).to_vec());

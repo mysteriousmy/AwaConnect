@@ -1,0 +1,82 @@
+# Virtual networking on the local preview branch
+
+[简体中文](virtual-networks.md) · [Advanced mode](../wiki/Advanced-mode.md) · [NAT lab results](connectivity-lab.md)
+
+The following features are local to `lab/connectivity`. **The public v0.1.2 packages do not include them.** Update the device service and UI on both ends. Back up state before switching builds. Older services cannot load a profile containing extended network settings. Restore the matching backup when rolling back.
+
+## Recover a paired device after both addresses change
+
+If the independent pairing is still valid, try connecting first. One reachable candidate, local discovery or a configured helper may be enough. A successful mobile network change alone cannot identify the path taken.
+
+When both sides lose every address, select the other device on each side. Open **更新连接地址 → 生成地址二维码** to generate a fresh code. Exchange the images privately, then use **导入新地址** to scan or import the other device's code. The CLI command is `awaconnect pair --peer Phone` with the actual peer name. Connect again. This preserves the pairing, permissions and expiry. The app rejects a fresh pairing invitation while an independent pairing exists.
+
+If both codes contain only private addresses on unrelated networks, or both NATs randomize every mapping, direct connectivity may still fail. Guest Wi‑Fi and AP isolation may prevent local discovery. Use an authorized network, a reachable fixed endpoint, a helper or a center with relay enabled. Virtual discovery requires an established channel.
+
+## Pick the smallest grant
+
+Personal mode keeps the existing steps. For Moonlight, share the app and leave the virtual adapter off. In advanced mode, open the family or two-device network form and expand **高级选项**. Verify the peer, addresses and routes on each device before starting. Older peers can still discover ordinary apps and default IPv4 offers.
+
+| Profile | CLI | Scope |
+| --- | --- | --- |
+| IPv4 | `--kind classic` (default) | Ordinary virtual IP or a private network. Only this profile allows `--subnet` |
+| Dual stack | `--kind dual` | Adds one IPv6 host route per authorized edge |
+| Discovery | `--kind discovery` | Dual stack with selected UDP broadcasts and multicast groups |
+| Isolated bridge | `--kind bridge` | Two Linux or OpenWrt peers, a private TAP and a dedicated /28 bridge per side |
+| Internet exit | `--kind exit` | Public IPv4 through a Linux or OpenWrt gateway, consumed on Android or by a selected Linux account |
+
+The MTU defaults to 1420 and accepts 1280 through 1500. One shared adapter uses the smallest requested MTU. Every edge retains its own approved limit. Dual stack supports TCP, UDP and ICMP echo. IP fragments, IPv4 options, IPv6 extension headers and router advertisements are excluded.
+
+## Publish and review
+
+Use verified full device IDs. These examples are alternatives. Before elevating any adapter command, inspect the full plan, including all additional edges, local socket, PID, device IDs and arguments. Only launch the trusted local helper. Do not execute command text received from a peer.
+
+```bash
+awaconnect publish-network --peer "$peer" --name Desk --kind dual --mtu 1380
+awaconnect publish-mesh --allow "$peer,$second" --name Game --kind discovery
+awaconnect network-plan --id "$route"
+```
+
+Each [ULA address](https://www.rfc-editor.org/rfc/rfc4193.html) is derived from the device fingerprint and virtual IPv4 address. Use `local6` and `remote6` in the plan or copy addresses from the network details. Each IPv6 peer route is a single `/128`. No physical IPv6 subnet is shared.
+
+Choose the virtual adapter inside the application or bind to its address. An application confined to a physical interface may still require manual IP entry. A node only sends discovery to its own authorized discovery peers. It never rebroadcasts on another peer's behalf.
+
+- IPv4 supports limited broadcast, directed broadcast on a two-device link, mDNS on `224.0.0.251` port 5353 and administratively scoped `239.0.0.0/8`.
+- IPv6 supports mDNS on `ff02::fb` port 5353, SSDP on `ff02::c` port 1900 and transient link-local groups in `ff12::/16`. The source must be the authorized virtual address.
+- Discovery uses UDP source and destination ports of 1024 or higher, with a burst of 32 frames and a refill rate of 64 per second. Ordinary unicast and app mappings do not consume that allowance.
+
+## Attach virtual machines
+
+```bash
+awaconnect publish-network --peer "$peer" --name Lab --kind bridge --host 10.213.4.1
+```
+
+Both ends need Linux bridge support, TAP and full iproute2. Pick an unused /28 in `10.0.0.0/8` and its first usable address. Start both adapters. The bridge name on each host is `awb` followed by the first 12 characters of its local route ID. Only the new TAP is attached automatically. Use your VM manager to attach a dedicated virtual NIC and configure its static IP and MAC. Keep physical interfaces separate.
+
+| Example | Publisher | Client |
+| --- | --- | --- |
+| Host | `10.213.4.1` | `10.213.4.2` |
+| VM range | `10.213.4.3` through `10.213.4.7` | `10.213.4.8` through `10.213.4.14` |
+| Example VM | `10.213.4.3/28` | `10.213.4.8/28` |
+| Required MAC for that example | `02:ac:0a:d5:04:03` | `02:ac:0a:d5:04:08` |
+
+The MAC is `02:ac` followed by the four IPv4 bytes in hexadecimal. The bridge admits address-bound ARP, scoped IPv4 unicast and discovery. VLAN, STP, DHCP, IPv6 and arbitrary Ethernet frames are excluded. Detach the VM NICs before stopping.
+
+## Use a public IPv4 exit
+
+```bash
+awaconnect publish-network --peer "$peer" --name HomeExit --kind exit
+```
+
+Use a trusted Linux or OpenWrt gateway with TUN, nftables, full iproute2, a single main default route and IPv4 forwarding already enabled. The gateway installs scoped forwarding and source NAT, and blocks access to the gateway itself through the exit grant. Existing firewall rules may restrict it further. The application does not enable forwarding globally.
+
+Approve the gateway first, then add and explicitly start the exit on the client. An authenticated channel must be ready before traffic switches. Disconnecting releases the exit. Traffic can resume over the ordinary network. There is no kill switch.
+
+- **Android** uses the [system VPN](https://developer.android.com/reference/android/net/VpnService.Builder) and may replace another VPN. AwaConnect itself, IPv6 and [excluded IPv4 destinations](../../src/Core/src/mesh/exit-exclusions.txt) remain outside. DNS settings stay unchanged and the operating system selects the resolver path.
+- **Linux** routes public IPv4 for one non-root UID different from the agent UID. When the desktop runs as the agent user, choose a separate account for the intended app. Append `--exit-uid 1001` to the reviewed local `adapter` argument array, replacing 1001 with that account's UID. Specific routes take precedence. Priorities 32500 and 32501 must be free. The main default route stays intact.
+- **OpenWrt** can publish the exit from the device web console. Check the role, MTU and digest using `awa-network show` before `awa-network up`. LuCI reports the adapter status. Changes to the profile or MTU invalidate the previous startup approval.
+
+The exit operator can see destination addresses and unencrypted content. Other sites see the gateway's public address. Only grant access to trusted devices and keep application encryption enabled. Use the Disconnect control or `awaconnect network-down --id "$route"`. An abrupt kill may leave bridge, firewall or policy entries for the administrator to inspect.
+
+## Verification scope
+
+The new adapter code has been compiled and statically checked locally. Cross-platform device connectivity is unverified. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.

@@ -32,6 +32,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
+    <EmbeddedResource Include="../Core/src/mesh/exit-exclusions.txt" LogicalName="AwaConnect.ExitExclusions" />
     <PackageReference Include="AwAUI.Android.App" Version="0.3.22" />
     <Compile Include="../Native/LocalClient.cs" Link="LocalClient.cs" />
     <Compile Include="../Agent/AgentRuntime.cs" Link="AgentRuntime.cs" />

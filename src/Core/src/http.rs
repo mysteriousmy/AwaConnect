@@ -1,6 +1,6 @@
 //! Bounded HTTP/1.1 helpers. No system proxy, ambient trust root or redirect.
 use crate::{
-    identity::{self, ALPN, Identity},
+    identity::{self, Identity, PeerProtocol},
     model::*,
     store::Store,
 };
@@ -345,10 +345,8 @@ pub(crate) async fn peer_tls(
     peer: &str,
     outgoing: bool,
     tunnel: impl Duplex + 'static,
-) -> Result<Tunnel> {
-    Ok(negotiated_peer_tls(identity, peer, outgoing, tunnel, false)
-        .await?
-        .0)
+) -> Result<(Tunnel, PeerProtocol)> {
+    negotiated_peer_tls(identity, peer, outgoing, tunnel, false).await
 }
 
 pub(crate) async fn negotiated_peer_tls(
@@ -357,7 +355,7 @@ pub(crate) async fn negotiated_peer_tls(
     outgoing: bool,
     tunnel: impl Duplex + 'static,
     multiplex: bool,
-) -> Result<(Tunnel, bool)> {
+) -> Result<(Tunnel, PeerProtocol)> {
     let inner: tokio_rustls::TlsStream<_> = if outgoing {
         let mut cfg = identity.client.clone();
         if multiplex {
@@ -378,11 +376,7 @@ pub(crate) async fn negotiated_peer_tls(
             .into()
     };
     let tls = inner.get_ref().1;
-    let negotiated = multiplex && tls.alpn_protocol() == Some(crate::tcp::mux::ALPN);
-    ensure!(
-        negotiated || tls.alpn_protocol() == Some(ALPN),
-        "peer_protocol"
-    );
+    let negotiated = PeerProtocol::negotiated(tls.alpn_protocol(), multiplex)?;
     identity::check_pin(tls.peer_certificates(), peer)?;
     Ok((Box::new(inner), negotiated))
 }

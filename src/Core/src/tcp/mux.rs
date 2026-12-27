@@ -133,11 +133,10 @@ impl Path {
             .context("direct_unreachable")?;
         let response = response.await.context("direct_unreachable")?;
         ensure!(response.status() == StatusCode::OK, "peer_protocol");
-        Ok(Link::tcp(crate::carriers::direct_stream(
-            response.into_body(),
-            tx,
-            active,
-        )))
+        Ok(Link::tcp(
+            crate::carriers::direct_stream(response.into_body(), tx, active),
+            crate::identity::PeerProtocol::Multiplex,
+        ))
     }
 }
 
@@ -162,7 +161,7 @@ async fn receive(
             && session.awaiting_direct(),
         "forbidden"
     );
-    session.offer_direct(Link::tcp(io));
+    session.offer_direct(Link::tcp(io, crate::identity::PeerProtocol::Multiplex));
     Ok(())
 }
 

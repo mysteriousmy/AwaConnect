@@ -52,7 +52,22 @@ public sealed record Share(int Version, string Instance, string Peer, string Map
         return value;
     }
 }
-public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false, string Kind="classic", int Mtu=1420)
+{
+    [JsonIgnore] public bool Dual=>Kind is "dual" or "discovery";
+    [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420;
+    [JsonIgnore] public bool Special=>Kind is "bridge" or "exit";
+    internal static string Virtual6(string id,string ipv4)
+    {
+        Span<byte> bytes=stackalloc byte[16];
+        bytes.Clear();
+        bytes[0]=0xfd;
+        Convert.FromHexString(id.AsSpan(0,10),bytes[1..6],out _,out _);
+        System.Net.IPAddress.Parse(ipv4).TryWriteBytes(bytes[12..],out _);
+        return new System.Net.IPAddress(bytes).ToString();
+    }
+}
 public sealed record Bundle(string Id, string App, int Slot);
 public sealed record Offering(string Name, string Mapping, int Revision, string Peer, string Protocol, NetworkSpec? Network,
     string? Preset, int[] Ports, string Code);
@@ -61,6 +76,10 @@ public sealed record NetworkPlan(string Id, string Device, string Peer, int Revi
 public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, string Local, string Remote, bool Active)
 {
     public NetworkPlan[] Links { get; init; }=[];
+    public bool RequiresExitUid { get; init; }
+    [JsonIgnore] public uint? ExitUid { get; init; }
+    public static string Local6(NetworkPlan p)=>NetworkSpec.Virtual6(p.Device,p.Publish?p.Network.Host:p.Network.Client);
+    public static string Destination6(NetworkPlan p)=>NetworkSpec.Virtual6(p.Peer,Destination(p));
     public string[] Running { get; init; }=[];
     public IEnumerable<NetworkPlan> Plans()=>Links.Prepend(Plan);
     public static string Destination(NetworkPlan p)=>p.Publish?p.Network.Client:p.Network.Host;
@@ -72,6 +91,9 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
             !System.Net.IPAddress.TryParse(net.Host,out var host) || host.GetAddressBytes() is not [10,var high,_,var last] ||
             host.ToString()!=net.Host || !System.Net.IPAddress.TryParse(net.Client,out var client) ||
             client.ToString()!=net.Client || client.GetAddressBytes() is not [10,var group,_,var end])return false;
+        if(net.Kind is not ("classic" or "dual" or "discovery" or "bridge" or "exit") ||
+            net.Mtu is <1280 or >1500 || (net.Kind!="classic" && net.Subnet!=null) ||
+            (net.Special && net.Mesh) || (net.Kind=="bridge" && last%16!=1))return false;
         if(net.Mesh)
         {
             if(high is <64 or >=160 || high!=group || last is 0 or 255 || end is 0 or 255 || net.Host==net.Client)return false;
@@ -87,7 +109,9 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
     {
         if(!ValidEdge(Plan) || Args is not {Length:>=15} || Links is not {Length:<64} || Running is not {Length:<=64} ||
             Args[2] is not { Length: >0 and <1024 } socket || socket.Any(char.IsControl) ||
-            !int.TryParse(Args[4], out var pid) || pid<=0 || Mtu!=1420 ||
+            !int.TryParse(Args[4], out var pid) || pid<=0 ||
+            (RequiresExitUid && (Plan.Publish || Plan.Network.Kind!="exit")) ||
+            (ExitUid!=null && (!RequiresExitUid || ExitUid is 0 or uint.MaxValue)) ||
             Local!=(Plan.Publish?Plan.Network.Host:Plan.Network.Client) || Remote!=Destination(Plan)) return false;
         var net=Plan.Network;
         List<string> expected=["adapter","--socket",socket,"--pid",pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -95,6 +119,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
             Plan.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),"--host",net.Host];
         if(Plan.Publish)expected.Add("--publish");
         if(net.Subnet is { } subnet)expected.AddRange(["--subnet",subnet]);
+        if(net.Extended)expected.AddRange(["--kind",net.Kind,"--mtu",net.Mtu.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if(net.Mesh)expected.AddRange(["--client",net.Client]);
         var ids=new HashSet<string>{Plan.Id};
         foreach(var p in Links)
@@ -102,9 +127,10 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
             if(!net.Mesh || !ValidEdge(p) || !p.Network.Mesh || !ids.Add(p.Id) || p.Device!=Plan.Device ||
                 (p.Publish?p.Network.Host:p.Network.Client)!=Local)return false;
             string spec=FormattableString.Invariant($"{p.Id}:{p.Peer}:{p.Revision}:{(p.Publish?"P":"C")}:{p.Network.Host}:{p.Network.Client}:{p.Network.Subnet??"-"}");
+            if(p.Network.Extended)spec+=FormattableString.Invariant($":{p.Network.Kind}:{p.Network.Mtu}");
             expected.AddRange(["--link",spec]);
         }
-        return Running.All(ids.Contains) && Args.SequenceEqual(expected);
+        return Mtu==Plans().Min(p=>p.Network.Mtu) && Running.All(ids.Contains) && Args.SequenceEqual(expected);
     }
 }
 public sealed record Service(string Id, string Name, string Target, string Protocol, int Revision, bool Enabled,
@@ -327,6 +353,8 @@ public sealed record Request(string? Op = null)
     public string? Target { get; init; }
     public string? Host { get; init; }
     public string? Subnet { get; init; }
+    public string? Kind { get; init; }
+    public int? Mtu { get; init; }
     public string? Peer { get; init; }
     public string? Preset { get; init; }
     public string? Bind { get; init; }

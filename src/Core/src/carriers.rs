@@ -231,10 +231,11 @@ impl Pending {
         sid: &str,
         peer: &str,
         outgoing: bool,
-    ) -> Result<(Tunnel, &'static str)> {
+    ) -> Result<(Tunnel, &'static str, crate::identity::PeerProtocol)> {
         let (stream, kind) = self.attach(sid).await?;
-        let inner = http::peer_tls(identity, peer, outgoing, http::RelaySocket(stream)).await?;
-        Ok((inner, kind))
+        let (inner, protocol) =
+            http::peer_tls(identity, peer, outgoing, http::RelaySocket(stream)).await?;
+        Ok((inner, kind, protocol))
     }
 }
 

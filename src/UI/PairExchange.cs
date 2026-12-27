@@ -113,7 +113,7 @@ public sealed partial class Dashboard
                 form.Children.Add(Button("知道了",CloseSheet));
                 break;
             case "unreachable":
-                form.Children.Add(Warning("未收到对方回复。请检查双方是否在同一 Wi-Fi 或有可达的公网入口。如果邀请设备换了网络，请重新生成二维码。"));
+                form.Children.Add(Warning("未收到回复。请确认邀请页仍打开，双方能互访。访客 Wi-Fi 或 AP 隔离可能阻止发现。换网后请用新邀请。"));
                 form.Children.Add(Button("重新发送请求",()=>SendPairRequest(report,originalOfferHash),RefreshCw,true,disabled:busy));
                 form.Children.Add(T("旧版设备或网络不通时，可先在本机接受邀请，再将应答交给对方。","small muted"));
                 form.Children.Add(Button("改用二维码或文件",()=>_=Execute(new("pairFinish"){

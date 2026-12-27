@@ -17,6 +17,7 @@ public sealed partial class Dashboard
     {
         preset="moonlight";subnet=localIp=sourceIp=localPort="";
         offered=[];chosen=null;bridge=false;adapter=null;
+        showNetworkOptions=false;networkKind="classic";networkMtu=exitUid="";
     }
 
     private static string AppName(string app)=>app switch
@@ -73,7 +74,8 @@ public sealed partial class Dashboard
                 if(!scope.Contains('/'))scope+="/32";
                 if(!PrivateSubnet(scope)){Error(Labels.Event("invalid_subnet"));return;}
             }
-            _=Execute(new("publishMesh"){Name=name.Trim(),Allow=permitted.ToArray(),Subnet=scope,
+            if(!TryOptions(lan,out var kind,out var mtu))return;
+            _=Execute(new("publishMesh"){Name=name.Trim(),Allow=permitted.ToArray(),Subnet=scope,Kind=kind,Mtu=mtu,
                 Days=offlineDays==0?null:offlineDays,IfMatch=editingTag},r=>{
                     Notify(client.SystemVpn?"已保存。请核对并启动系统 VPN":"已保存。请核对并启动本机网卡");
                     PreviewAdapter(r.Read("id"));
@@ -84,7 +86,7 @@ public sealed partial class Dashboard
             Info("本机虚拟 IP",state.Personal.Addresses.GetValueOrDefault(state.Id)??"准备中"),
             Field("共享名称",name,"家庭网络",v=>name=v),
             lan?Field("NAS 地址或本机直连的私有网段",subnet,"192.168.10.20 或 192.168.10.0/24",v=>subnet=v):null,
-            AllowList(),CanIssue?DayOptions():null,
+            AllowList(),CanIssue?DayOptions():null,AdvancedNetworkOptions(true,lan),
             Warning(lan?"建议填单台 NAS 的 IP。填整个网段会允许对端访问其中多台主机的服务。":"双方均可访问对方虚拟 IP 上的服务。只需要串流时，建议使用应用共享。"),
             Actions(client.SystemVpn?"保存并检查 VPN":"保存并检查网卡",Save,disabled:permitted.Count==0));
     }
@@ -93,12 +95,17 @@ public sealed partial class Dashboard
     {
         var list=Box("stack form",Info("本机虚拟 IP",launch.Local+"/32"),
             Note(client.SystemVpn?VpnNotice:"使用一张网卡。以下为本机将启用的全部连接，不会更改系统 DNS。"));
+        if(launch.Plans().Any(p=>p.Network.Extended))
+        {
+            list.Children.Add(Info("网卡 MTU",launch.Mtu.ToString()));
+            if(launch.Plans().Any(p=>p.Network.Kind=="discovery"))list.Children.Add(Warning(ScopeText("discovery",false)));
+        }
         foreach(var p in launch.Plans()){
             var scope=p.Network.Subnet;
             list.Children.Add(Box("stack connection-stats",
-                Info(state.NameOf(p.Peer),scope==null?"虚拟 IP 互访":p.Publish?"转发到家庭内网":"添加内网路由"),
+                Info(state.NameOf(p.Peer),scope==null?p.Network.Extended?NetworkName(p.Network.Kind):"虚拟 IP 互访":p.Publish?"转发到家庭内网":"添加内网路由"),
                 Info(scope==null?"对端 IP":"仅限",scope??AdapterRequest.Destination(p)+"/32"),
-                FingerprintBox("设备指纹",p.Peer)));
+                IPv6Details(p),FingerprintBox("设备指纹",p.Peer)));
         }
         if(launch.Plans().Any(p=>p.Publish&&p.Network.Subnet!=null))
             list.Children.Add(Warning("会添加转发和地址转换规则，请在网关上先开启 IPv4 转发。"));
@@ -120,7 +127,8 @@ public sealed partial class Dashboard
             if(permitted.Count!=1){Error("请选择一台已核验设备");return;}
             if(lan&&!PrivateSubnet(subnet)){Error(Labels.Event("invalid_subnet"));return;}
             if(Expiry(0) is not { } until)return;
-            _=Execute(new("publishNetwork"){Name=name.Trim(),Peer=permitted.Single(),
+            if(!TryOptions(lan,out var kind,out var mtu))return;
+            _=Execute(new("publishNetwork"){Name=name.Trim(),Peer=permitted.Single(),Kind=kind,Mtu=mtu,
                 Host=string.IsNullOrWhiteSpace(target)?null:target.Trim(),Subnet=lan?subnet.Trim():null,
                 Expires=until,IfMatch=editingTag},r=>{
                     Open(Sheet.Service,r.Read("id"));
@@ -128,12 +136,15 @@ public sealed partial class Dashboard
                 });
         }
         return Box("stack form network-form",
-            Note(lan?"本机作为网关。对端可访问指定网段的所有主机及本机虚拟 IP。":"每条虚拟网络连接两台设备。启动后，双方可通过虚拟 IP 访问彼此开放的服务。"),
+            Note(lan?"本机作为网关。对端可访问指定网段的所有主机及本机虚拟 IP。":
+                networkKind=="exit"?"本机将作为一台已授权设备的上网出口。":"每条虚拟网络连接两台设备。启动后，双方可通过虚拟 IP 访问彼此开放的服务。"),
             Field("网络名称",name,"例如 家庭网络",v=>name=v),
             lan?Field("本机直连的私有网段",subnet,"192.168.50.0/24",v=>subnet=v):null,
             Field("本机虚拟 IP（选填）",target,"自动分配，例如 10.213.4.1",v=>target=v),
-            T("可使用 10.x.x.1 或同一 /30 的首个主机地址。另一端使用下一个地址。","small muted"),
+            T(networkKind=="bridge"?"请选择 10.x.x.x 下 /28 的首个主机地址，例如 10.213.4.1。":"可使用 10.x.x.1 或同一 /30 的首个主机地址。另一端使用下一个地址。","small muted"),
+            AdvancedNetworkOptions(false,lan),
             AllowList(true),Field("授权时长（分钟）",expiry,"留空或填 0，不限时",v=>expiry=v),
+            networkKind=="exit"?Warning("仅向可信设备提供出口。共享后仍需双方分别确认启动。"):
             Warning("此授权允许访问多个端口。请核对设备身份和应用自身的登录保护。"+(client.SystemVpn?"保存后还需同意启动 Android 系统 VPN。":"保存后仍需在本机同意创建网卡。")),
             Actions("创建网络",Save,disabled:permitted.Count!=1));
     }
@@ -142,7 +153,7 @@ public sealed partial class Dashboard
         prefix.BaseAddress.GetAddressBytes() is [10,_,_,_] or [172,>=16 and <=31,_,_] or [192,168,_,_];
 
     private static string OfferCaption(Offering item)=>item.Network is { } n?
-        n.Subnet is { } prefix?$"点对网 · {prefix}":$"虚拟组网 · {n.Host}":
+        n.Subnet is { } prefix?$"点对网 · {prefix}":n.Extended?$"{NetworkName(n.Kind)} · MTU {n.Mtu}":$"虚拟组网 · {n.Host}":
         item.Preset!=null?$"{AppName(item.Preset)} · {item.Ports.Length} 条映射":item.Protocol.ToUpperInvariant()+" · 自动分配端口";
     private Node CatalogSheet()
     {
@@ -185,13 +196,15 @@ public sealed partial class Dashboard
     {
         Open(Sheet.Connect,item.Peer);
         chosen=item;
-        bridge=shareLan;
+        bridge=shareLan && item.Network==null;
         localPort=item.Ports.FirstOrDefault() is >0 and var p?p.ToString():"";
     }
     private Node ConnectSheet()
     {
         if(chosen is not { } offer)return Warning("请重新选择服务。");
         var net=offer.Network;
+        if(net!=null && NetworkRestriction(net,false) is { } text)
+            return Box("stack form",Info("来自",state.NameOf(offer.Peer)),Info("组网方式",NetworkName(net.Kind)),Warning(text));
         return Box("stack form network-form",Info("来自",state.NameOf(offer.Peer)),Info("服务",offer.Name),
             Box("stack connection-stats",T(OfferCaption(offer),"strong fg-mint"),
                 offer.Preset is { } app?T(PortDetails(app),"small muted"):null,
@@ -203,7 +216,8 @@ public sealed partial class Dashboard
             net==null&&offer.Preset!="moonlight"?Field("本地端口",localPort,bridge?"1024 至 65535":"留空由系统分配",v=>localPort=v):null,
             bridge?Warning("仅在可信局域网使用。来源 IP 不能证明设备身份，请继续使用应用自身的认证和加密。"):null,
             Choices("连接策略",mode,v=>mode=v,("auto","直连优先"),("direct","仅直连"),("relay","仅中继")),
-            net!=null?Note("保存后请在两端分别启动网卡。不会接管默认路由。"):null,
+            net is { Extended:true }?Warning(ScopeText(net.Kind,false)):null,
+            net!=null?Note(net.Kind=="exit"?"添加只会保存授权，启动时还要在本机确认。":"保存后请在两端分别启动网卡。不会接管默认路由。"):null,
             Actions(net!=null?"添加网络":"建立映射",()=>ConnectOffer(offer)));
     }
     private void ConnectOffer(Offering item)
@@ -292,17 +306,22 @@ public sealed partial class Dashboard
         bool canStart=(a?.Enabled??b!.Enabled) && (b==null||b.Allow.Length==1&&(b.Expires==0||b.Expires>state.Now));
         var local=b!=null?net.Host:net.Client;
         var remote=b!=null?net.Client:net.Host;
+        var opposite=a?.Share.Peer??b?.Allow.FirstOrDefault();
         var link=state.Sessions.FirstOrDefault(s=>s.Route==id&&!s.Interrupted)??state.Sessions.FirstOrDefault(s=>s.Route==id);
         var phase=!active?"待启动":link==null?(a==null?"等待对端":"等待连接"):Labels.Path(link);
         return Box("stack form",Box("row",Box("tile green",Glyph(Link2,19)),T(label,"grow strong ellipsis"),
                 T(phase,link?.Interrupted==true?"small fg-amber":active?"small fg-mint":"small muted")),
             Box("stack connection-stats",Info("本机虚拟 IP",local,()=>_=CopyAsync(local)),
-                Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)),net.Subnet!=null?Info("授权网段",net.Subnet):null,
+                net.Kind!="exit"?Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)):Info("出口范围","公网 IPv4"),
+                net.Extended?Info("组网方式",NetworkName(net.Kind)):null,
+                net.Dual?Info("本机 IPv6",NetworkSpec.Virtual6(state.Id,local),()=>_=CopyAsync(NetworkSpec.Virtual6(state.Id,local))):null,
+                net.Dual&&opposite is { Length:64 }?Info("对端 IPv6",NetworkSpec.Virtual6(opposite,remote),()=>_=CopyAsync(NetworkSpec.Virtual6(opposite,remote))):null,
+                net.Subnet!=null?Info("授权网段",net.Subnet):null,
                 Info("对端设备",a!=null?state.NameOf(a.Share.Peer):b!.Allow.Length==1?state.NameOf(b.Allow[0]):"未授权")),
             b!=null?Info("有效期",b.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")):Info("连接策略",Labels.Mode(a!.Mode)),
             active?Button(net.Mesh?"断开此连接":client.SystemVpn?"断开 VPN":"断开网卡",()=>Apply(new("networkDown"){Id=id},net.Mesh?"此连接已断开":client.SystemVpn?"已停止本机 VPN":"已停止本机网卡"),Unlink,danger:true):
                 Button("检查并启动",()=>PreviewAdapter(id),Link2,true,disabled:!canStart||busy||!state.AdapterAvailable),
-            b!=null?Note("在这里启动后，对端可从「我的设备」找到本机，添加并启动网络。"):Note("双方都启动组网后，请使用对端虚拟 IP 或授权网段内的地址。"),
+            net.Special?Warning(ScopeText(net.Kind,b!=null)):b!=null?Note("在这里启动后，对端可从「我的设备」找到本机，添加并启动网络。"):Note("双方都启动组网后，请使用对端虚拟 IP 或授权网段内的地址。"),
             OfflineButton(b),
             b!=null&&!net.Mesh?Button("管理访问权限",()=>Open(Sheet.Permit,id),ShieldCheck):null,
             b!=null&&canStart?Button("查看共享码",()=>ShowCode(id),Share2):null,
@@ -320,18 +339,29 @@ public sealed partial class Dashboard
         if(launch.Plan.Network.Mesh)return FamilyApproval(launch);
         var n=launch.Plan.Network;
         bool gateway=launch.Plan.Publish&&n.Subnet!=null;
+        if(NetworkRestriction(n,launch.Plan.Publish) is { } text)return Warning(text);
+        bool exit=n.Kind=="exit",tap=n.Kind=="bridge";
         bool active=state.Adapters.Contains(selected);
         var peer=state.NameOf(launch.Plan.Peer);
         return Box("stack form",Info("授权对端",peer),FingerprintBox("对端公钥指纹",launch.Plan.Peer),
-            Info("本机地址",launch.Local+"/32"),
-            Info("对端路由",launch.Remote+"/32"),n.Subnet==null?null:Info(gateway?"转发网段":"新增路由",n.Subnet),
-            Info("MTU",launch.Mtu.ToString()),client.SystemVpn?null:Note("只添加上方地址和路由，不更改系统 DNS。停用或退出后台服务后会移除网卡。"),
+            n.Extended?Info("组网方式",NetworkName(n.Kind)):null,
+            Info("本机地址",launch.Local+(tap?"/28":"/32")),
+            exit?Info("出口范围","公网 IPv4"):Info(tap?"对端地址":"对端路由",launch.Remote+(tap?"/28":"/32")),
+            IPv6Details(launch.Plan),n.Subnet==null?null:Info(gateway?"转发网段":"新增路由",n.Subnet),
+            tap?Info("隔离网桥","awb"+launch.Plan.Id[..12]):null,
+            Info("MTU",launch.Mtu.ToString()),
+            n.Kind!="classic"?Warning(ScopeText(n.Kind,launch.Plan.Publish)):null,
+            launch.RequiresExitUid?Field("使用出口的本地用户 UID",exitUid,"必须与设备服务的 UID 不同",v=>exitUid=v.Trim()):null,
+            client.SystemVpn||n.Special?null:Note("只添加上方地址和路由，不更改系统 DNS。停用或退出后台服务后会移除网卡。"),
+            exit&&client.SystemVpn?Warning("启用后 Android 会切换系统 VPN。未建立安全连接时不会启用此出口。"):
+            n.Special?null:
             gateway?Warning("会为指定虚拟地址和网段添加转发及地址转换规则。网关应已开启 IPv4 转发。"):
                 Warning(client.SystemVpn?VpnNotice:"双方可访问虚拟 IP 上的服务。系统可能请求管理员或 VPN 权限。"),
             active?Button(client.SystemVpn?"VPN 已启动":"网卡已启动",CloseSheet,Check,true):
             client.Browser?Box("stack tight",Note("浏览器不能申请系统权限。请在本机原生客户端启动，或在网关终端运行辅助命令。"),
-                Button("复制网卡参数",()=>_=CopyAsync(string.Join(" ",launch.Args.Select(Quote))),Copy)):
-                Actions("同意并启动",()=>_=StartAdapter(launch),disabled:editingTag!=state.ConfigTag));
+                Button("复制网卡参数",()=>ApproveNetwork(launch,true),Copy)):
+                Actions(exit?launch.Plan.Publish?"同意提供出口":"同意使用出口":tap?"同意创建网桥":"同意并启动",
+                    ()=>ApproveNetwork(launch,false),disabled:editingTag!=state.ConfigTag));
     }
     private static string Quote(string part)=>"'"+part.Replace("'","'\\''")+"'";
     private async Task StartAdapter(AdapterRequest launch)

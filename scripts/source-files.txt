@@ -100,6 +100,8 @@ docs/verification/openwrt.md
 docs/verification/performance.md
 docs/verification/personal.md
 docs/verification/stability.md
+docs/verification/virtual-networks.en.md
+docs/verification/virtual-networks.md
 docs/wiki/Advanced-mode-zh-CN.md
 docs/wiki/Advanced-mode.md
 docs/wiki/Android-zh-CN.md
@@ -394,6 +396,7 @@ src/Browser/wwwroot/mark.svg
 src/Core/Cargo.toml
 src/Core/src/adapter.rs
 src/Core/src/adapter/linux.rs
+src/Core/src/adapter/linux/advanced.rs
 src/Core/src/adapter/macos.rs
 src/Core/src/adapter/unix.rs
 src/Core/src/adapter/win.rs
@@ -432,6 +435,8 @@ src/Core/src/lib.rs
 src/Core/src/local.rs
 src/Core/src/main.rs
 src/Core/src/mesh.rs
+src/Core/src/mesh/exit-exclusions.txt
+src/Core/src/mesh/packet.rs
 src/Core/src/model.rs
 src/Core/src/offline.rs
 src/Core/src/pairing.rs
@@ -517,6 +522,7 @@ src/UI/HostIntegration.cs
 src/UI/Inspection.cs
 src/UI/Labels.cs
 src/UI/NetworkArt.cs
+src/UI/NetworkOptions.cs
 src/UI/Networks.cs
 src/UI/Overview.cs
 src/UI/Pages.cs

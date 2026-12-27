@@ -54,6 +54,10 @@ On a Linux or OpenWrt gateway directly attached to the private LAN, choose **点
 
 To withdraw access, remove the affected peer or grant and verify the route disappears while other peers continue to work. [Detailed adapter commands and rollback](../network.md).
 
+## 5. Local preview only
+
+See the [virtual networking preview](../verification/virtual-networks.en.md) for dual stack, UDP discovery, the isolated Linux bridge and public IPv4 exits. These controls are absent from v0.1.2. Personal mode keeps the same steps.
+
 ---
 
 [Handbook](Home.md) · [Next](Command-line.md)

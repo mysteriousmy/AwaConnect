@@ -291,7 +291,7 @@ internal sealed class MobileClient(MainActivity activity, bool software) : Local
     public override async Task<string?> StartAdapterAsync(AdapterRequest launch,CancellationToken cancel)
     {
         if(!ValidAdapter(launch))return "vpn_plan_changed";
-        if(launch.Plans().Any(p=>p.Publish&&p.Network.Subnet!=null))return "gateway_unavailable";
+        if(!VirtualNetwork.Supported(launch))return "gateway_unavailable";
         if(VirtualNetwork.Conflicts(activity,launch))return "subnet_overlap";
         if(!await activity.ApproveNetwork(cancel).ConfigureAwait(false))return "vpn_permission";
         var started=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
