@@ -1,0 +1,8 @@
+# Select on first installation to omit UDP discovery and its published port.
+services:
+  center:
+    environment:
+      AWA_STUN_PORT: "0"
+    ports: !override
+      - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
+      - "127.0.0.1:${AWA_ADMIN_PORT:-7450}:${AWA_ADMIN_PORT:-7450}/tcp"

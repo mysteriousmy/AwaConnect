@@ -11,8 +11,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html" aria-current="page"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 08</div>
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html" aria-current="page"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 09</div>
 <h1>Use LuCI and the local web console on OpenWrt</h1><p>You can share one application on a home NAS through the router. The NAS does not need AwaConnect. This walkthrough uses a router at <code>10.42.0.15</code>, a NAS listening on <code>10.42.0.20:8080</code> and a remote client named <code>Laptop</code>. Substitute your own addresses and names. <strong>Test at home before switching to an outside network.</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -72,7 +72,7 @@ free
 </table></div>
 <p>Stop if the firmware only has <code>opkg</code> or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires <code>luci-base</code> and <code>rpcd</code>. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.</p>
 <ol>
-<li><a href="updates.html">Verify</a> <code>AwaConnect-0.1.1-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.1.1-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
+<li><a href="updates.html">Verify</a> <code>AwaConnect-0.1.2-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.1.2-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
 <li>Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or <code>scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/</code> in another terminal.</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -90,7 +90,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.1.1-r1.apk ./luci-app-awaconnect-0.1.1-r1.apk ./awaconnect-web-0.1.1-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.1.2-r1.apk ./luci-app-awaconnect-0.1.2-r1.apk ./awaconnect-web-0.1.2-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -185,8 +185,8 @@ awactl web-code
 </tbody>
 </table></div>
 <p>For an SSH-only setup run <code>/etc/init.d/awaconnect enable</code> to enable autostart. Substitute <code>start</code>, <code>stop</code> or <code>disable</code> to start now, stop now or disable autostart. In the <a href="command-line.html">CLI recipes</a> replace <code>awaconnect</code> with <code>awactl</code>, for example <code>awactl pair</code>.</p>
-</article><div class="pager"><div><small>Previous</small><a href="command-line.html"><span>07</span>Command line</a></div>
-<div><small>Next →</small><a href="system-service.html"><span>09</span>Startup &amp; firewall</a></div></div>
+</article><div class="pager"><div><small>Previous</small><a href="command-line.html"><span>08</span>Command line</a></div>
+<div><small>Next →</small><a href="system-service.html"><span>10</span>Startup &amp; firewall</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside><h4>On this page</h4><a href="#1-pick-and-install-packages">1. Pick and install packages</a><a href="#2-start-the-device-service">2. Start the device service</a><a href="#3-pair-with-a-phone">3. Pair with a phone</a><a href="#4-review-the-firewall-only-if-connections-are-blocked">4. Review the firewall only if connections are blocked</a><a href="#5-open-the-nas-from-another-computer">5. Open the NAS from another computer</a><a href="#6-use-the-routers-web-console">6. Use the router&#39;s web console</a><a href="#7-maintenance-and-troubleshooting">7. Maintenance and troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

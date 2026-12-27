@@ -1,0 +1,7 @@
+# Enable the optional Quinn relay and publish its separate UDP port together.
+services:
+  center:
+    environment:
+      AWA_QUIC_PORT: "${AWA_QUIC_PORT:-7444}"
+    ports:
+      - "${AWA_BIND:-127.0.0.1}:${AWA_QUIC_PORT:-7444}:${AWA_QUIC_PORT:-7444}/udp"

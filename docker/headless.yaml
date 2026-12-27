@@ -1,0 +1,10 @@
+# Device service only. Omit all admin publishing and disable its listener.
+services:
+  center:
+    environment:
+      AWA_ADMIN_PORT: "0"
+      AWA_ADMIN_BRIDGE: "false"
+      AWA_ADMIN_ORIGIN: ""
+    ports: !override
+      - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
+      - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}/udp"

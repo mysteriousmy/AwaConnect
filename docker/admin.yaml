@@ -1,0 +1,10 @@
+# Optional local wizard and admin over a Unix socket only (Compose 2.24.4+).
+services:
+  center:
+    environment:
+      AWA_SETUP: "false"
+      AWA_ADMIN_UNIX: "true"
+      AWA_ADMIN_BRIDGE: "false"
+    ports: !override
+      - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
+      - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}/udp"

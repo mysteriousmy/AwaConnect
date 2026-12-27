@@ -11,8 +11,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html" aria-current="page"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 05</div>
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html" aria-current="page"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 06</div>
 <h1>安卓手机连接电脑并串流</h1><p>下面用一台叫 <strong>Desk</strong> 的电脑和一部叫 <strong>Android</strong> 的手机演示。电脑可以只装命令行，手机使用图形界面。桌面用户可以跟着<a href="first-connection-zh-CN.html">电脑端图解</a>完成相同操作。图中的名字和地址是测试示例，请以自己的设备显示为准。</p>
 <h2 id="1-让手机找到电脑">1. 让手机找到电脑</h2>
 <p>从<a href="downloads-zh-CN.html">下载页</a>选择 Android 安装包。大多数手机使用 arm64。安装前核对签名。升级时直接覆盖安装即可保留设备身份和配对。</p>
@@ -50,8 +50,8 @@ awaconnect pair
 </div>
 <p>「已连接」指两台设备间的连接。「入口就绪」指手机可以把本地应用的请求转发过去。撤回最后一个共享后两台设备可以继续保持连接。以后只要配对仍有效，就能再次按需共享。</p>
 <p>更多例子见<a href="remote-access-zh-CN.html">远程桌面、SSH 与 NAS</a>。需要共享整个网段时，请看<a href="advanced-mode-zh-CN.html">高级模式</a>。</p>
-</article><div class="pager"><div><small>上一篇</small><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a></div>
-<div><small>下一篇 →</small><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a></div></div>
+</article><div class="pager"><div><small>上一篇</small><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a></div>
+<div><small>下一篇 →</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside><h4>本页目录</h4><a href="#1-让手机找到电脑">1. 让手机找到电脑</a><a href="#2-扫码并核对配对码">2. 扫码并核对配对码</a><a href="#3-只给这部手机共享-moonlight">3. 只给这部手机共享 Moonlight</a><a href="#4-切到-moonlight">4. 切到 Moonlight</a><a href="#5-撤回共享并核对">5. 撤回共享并核对</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

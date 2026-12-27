@@ -11,10 +11,22 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 02</div>
-<h1>Set up your own center</h1><p>Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. Download and <a href="updates.html">verify</a> the Linux server archive that matches the host.</p>
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 02</div>
+<h1>Set up your own center</h1><p>Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. For automatic setup see <a href="docker.html">Docker and Compose</a>. For native setup, download and <a href="updates.html">verify</a> the <strong>server</strong> archive matching the host.</p>
 <h2 id="1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</h2>
+<h3 id="windows-11-or-windows-server-2022-and-later">Windows 11 or Windows Server 2022 and later</h3>
+<p>Choose <code>win-x64-server.zip</code> for Intel or AMD, <code>win-arm64-server.zip</code> for ARM64. The center relies on <a href="https://learn.microsoft.com/en-us/windows/win32/secauthn/protocols-in-tls-ssl--schannel-ssp-">Schannel TLS 1.3</a>. The Windows 7 compatibility build applies to the x64 <strong>client</strong>. The center includes the admin page, SQLite and Quinn. No .NET installation or virtual adapter is required.</p>
+<p>Extract the ZIP into a private local folder. Open <code>server</code>, then double-click <code>awaconnect-server.exe</code>. Keep the console open. If you prefer PowerShell, run this from the extracted package root. Use the same data path every time.</p>
+<pre><code class="language-powershell">.\server\awaconnect-server.exe --data &quot;$env:LOCALAPPDATA\AwaConnect-Center\data&quot;
+</code></pre>
+<p>Let the program create the final data directory on NTFS. It restricts access to the current account and rejects broad permissions or links. In a second PowerShell window, use the same account and path after setup.</p>
+<pre><code class="language-powershell">$state = &quot;$env:LOCALAPPDATA\AwaConnect-Center\data&quot;
+.\server\awaconnect-server.exe health --data $state
+.\server\awaconnect-server.exe firewall status --data $state
+</code></pre>
+<p>For a double-click launch, use the absolute path of the resulting <code>server\data</code> instead. Check the required scope before approving <a href="system-service.html">permanent firewall rules</a>. If needed, run the firewall command as the same user in an elevated terminal. For startup use a Task Scheduler task under the data owner's account with an absolute executable path and <code>--data</code> path. Stop the interactive process before starting the task. Keep a private backup before upgrading.</p>
+<h3 id="linux">Linux</h3>
 <p>The following example assumes the extracted server binary is in <code>./server/</code>. Run it as the ordinary account that will own the data. Use an absolute data path or always start it from the same directory.</p>
 <pre><code class="language-bash">umask 077
 mkdir -p &quot;$HOME/awa-center&quot;
@@ -23,6 +35,7 @@ cd &quot;$HOME/awa-center&quot;
 ./awaconnect-server
 </code></pre>
 <p>This is equivalent to <code>./awaconnect-server serve --data ./data --admin-port 7450</code>. Opening a different empty directory starts another setup wizard. Stop and check your working directory if you expected an existing instance.</p>
+<h3 id="open-the-wizard-on-either-system">Open the wizard on either system</h3>
 <p>Open <a href="http://127.0.0.1:7450/">the local setup page</a>. <strong>Keep the uninitialized wizard private.</strong> On a remote host you can use an authenticated management network, or run this temporary tunnel on your laptop and browse to the same address.</p>
 <pre><code class="language-bash">ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@your-server
 </code></pre>
@@ -71,7 +84,7 @@ cd &quot;$HOME/awa-center&quot;
 <figure><img src="images/center-empty.png" loading="lazy" alt="Create the device account from personal mode" /></figure>
 <p>Log in and select <strong>① 设置设备账号</strong> to create separate device credentials. <strong>② 高级模式</strong> opens administrative controls. Continue to <a href="personal-mode.html">device approval</a>. For a permanent service use the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd or container instructions</a>, pointing at this same initialized data directory.</p>
 </article><div class="pager"><div><small>Previous</small><a href="first-connection.html"><span>01</span>Scan &amp; pair</a></div>
-<div><small>Next →</small><a href="personal-mode.html"><span>03</span>Personal mode</a></div></div>
+<div><small>Next →</small><a href="docker.html"><span>03</span>Docker &amp; Compose</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside><h4>On this page</h4><a href="#1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</a><a href="#2-choose-the-endpoints">2. Choose the endpoints</a><a href="#3-pick-storage-if-needed">3. Pick storage if needed</a><a href="#4-create-the-owner">4. Create the owner</a><a href="#5-add-the-first-device">5. Add the first device</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

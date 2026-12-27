@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="用 Docker 部署服务中心 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>用 Docker 部署服务中心 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="docker.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html" aria-current="page"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 03</div>
+<h1>用 Docker 部署服务中心</h1><p>一台 Linux x64 或 ARM64 主机就能管理家里的电脑和手机。想直接开始，选第一种。已有中心请跳到本页的升级步骤，保留原数据和项目名。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>需求</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自己用，先把手机和电脑接进来</td>
+<td>一键安装，自动生成两套密码</td>
+</tr>
+<tr>
+<td>在 NAS 的 Compose 面板部署，或指定数据库</td>
+<td>自定义 <code>.env</code> 与 <code>compose.yaml</code></td>
+</tr>
+<tr>
+<td>主机只有 Docker Engine</td>
+<td>用 <code>docker build</code> 和 <code>docker run</code></td>
+</tr>
+<tr>
+<td>Windows 上直接运行，或喜欢网页向导</td>
+<td><a href="self-hosting-zh-CN.html">原生安装</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1-用一个域名安装">1. 用一个域名安装</h2>
+<p>准备 Docker Engine、BuildKit 和 Compose 插件。建议使用仍在维护的 Engine 28 及以上版本，旧版可能允许同一二层网络上的其他机器<a href="https://docs.docker.com/engine/network/port-publishing/">访问映射到本机的端口</a>。下文的覆盖文件使用 Compose 2.24.4 或更高版本。安装脚本还会用到 <code>curl</code>、<code>sha256sum</code>、<code>tar</code> 和 <code>od</code>。</p>
+<p>选一个<strong>设备可直达</strong>的域名或 IPv4 地址。下文用 <code>connect.example.org</code> 代表你的主机。域名要直接解析到该主机。只做 HTTP 反代的 CDN 无法提供设备需要的 UDP 入口。请在私有目录下载并检查脚本。</p>
+<pre><code class="language-sh">curl -fsSL https://mysteriousmy.github.io/AwaConnect/docker/install.sh -o install.sh
+sh install.sh connect.example.org
+cd awaconnect-center
+docker compose ps
+</code></pre>
+<p>脚本按架构下载对应的 GitHub Release，逐字节计算 SHA-256 并与脚本内固定的摘要比对，随后在本机打包镜像。脚本来源本身也需要可信。网络受限时，可另行<a href="updates-zh-CN.html">校验</a>并解压 Linux 服务端包，在包的顶层执行 <code>sh start.sh connect.example.org</code>。此时镜像构建无需下载基础镜像，后续命令都在解压目录执行。</p>
+<ul>
+<li>只在本机试用可填 <code>127.0.0.1</code>。换用其他端口可执行 <code>sh install.sh connect.example.org 8443 8450</code>，前者为设备端口，后者为本机管理端口。以上命令选择一条执行即可。</li>
+<li>对外部署时会发布所有 IPv4 网卡的 <strong>TCP 7443</strong> 和 <strong>UDP 7443</strong>。在云安全组、宿主机和路由器中按需放行或转发这两个端口。管理端口 <strong>7450 只发布到宿主机回环地址</strong>。容器内管理服务监听桥接网卡，不要把不可信的容器加入同一个网络。</li>
+<li><code>docker compose ps</code> 显示 <code>healthy</code> 表示容器内通过了设备接口和证书检查。公网是否可达要用手机切到移动网络再试。</li>
+</ul>
+<h2 id="2-登录后台添加手机和电脑">2. 登录后台，添加手机和电脑</h2>
+<p>安装脚本已创建 SQLite 数据库和两套账号，直接进入登录页。打开服务器本机的 <a href="http://127.0.0.1:7450/">127.0.0.1:7450</a>。如果是远程主机，可以从自己的电脑运行 <code>ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@server</code> 后访问同一个地址，也可以使用下方的独立 HTTPS 管理域名。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>用途</th>
+<th>账号</th>
+<th>随机密码保存在安装目录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>管理后台</td>
+<td><code>admin</code></td>
+<td><code>.secrets/admin</code></td>
+</tr>
+<tr>
+<td>手机、电脑等客户端</td>
+<td><code>devices</code></td>
+<td><code>.secrets/personal</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>从主机私下读取这两个文件并将密码分开转存到密码管理器。常驻容器不挂载它们，重启也不再需要它们。请勿把密码、二维码或 <code>.env</code> 发到群里。</p>
+<figure><img src="images/docker-login.png" loading="lazy" alt="已自动初始化的中心登录页，标出账号、密码和登录按钮" /></figure>
+<p>① 输入 <code>admin</code>，② 填管理员密码，③ 登录。若看到安装向导，先核对当前端口、项目名和所挂载的卷。</p>
+<figure><img src="images/docker-devices.png" loading="lazy" alt="个人网络管理页，标出添加设备、查看连接方式和高级模式" /></figure>
+<p>① 选择「添加设备」，在电脑或手机上用设备账号登录。② 可再次查看连接方式。核对申请设备和确认码后再批准。③ 需要单独管理邀请、设备准入和中继时进入高级模式。设备地址为 <code>https://connect.example.org:7443</code>。接下来按<a href="personal-mode-zh-CN.html">个人模式</a>创建共享，或参考<a href="remote-access-zh-CN.html">在外连接家中电脑</a>。</p>
+<h2 id="3-用-compose-自定义首次安装">3. 用 Compose 自定义首次安装</h2>
+<p>如果选择这条路径，直接从解压目录开始，跳过 <code>start.sh</code>。也可以在空目录下载<a href="docker/compose.yaml">独立 Compose 文件</a>和<a href="docker/example.env">环境变量示例</a>。独立文件会通过 BuildKit 从 GitHub 下载对应架构的服务端并验证摘要。若面板不支持 <code>dockerfile_inline</code> 或 <code>ADD --unpack</code>，使用解压包内的离线构建上下文。</p>
+<pre><code class="language-sh">umask 077
+cp example.env .env
+chmod 600 .env
+</code></pre>
+<p>用编辑器修改 <code>.env</code>。下面留空的两个密码必须换成各自独立的 15 至 128 字符密码。Compose 中用单引号保留密码中的 <code>$</code>。只需管理员时，删掉两行 <code>AWA_PERSONAL_*</code>，稍后从后台设置设备账号。</p>
+<pre><code class="language-dotenv">AWA_HOST=connect.example.org
+AWA_BIND=0.0.0.0
+AWA_PORT=7443
+AWA_ADMIN_PORT=7450
+AWA_TITLE='我的家庭网络'
+AWA_ADMIN_ACCOUNT=admin
+AWA_ADMIN_PASSWORD=''
+AWA_PERSONAL_ACCOUNT=devices
+AWA_PERSONAL_PASSWORD=''
+AWA_DB_DRIVER=sqlite
+AWA_MAX_RELAYS=8
+AWA_RELAY_MBPS=50
+</code></pre>
+<pre><code class="language-sh">docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+</code></pre>
+<p>直接用环境变量传密码时，能管理 Docker 的人可以在容器配置中看到它们。确认登录后，从 <code>.env</code> 移除初始化密码，添加 <code>AWA_SETUP=false</code>，再执行 <code>docker compose up -d --force-recreate --wait</code>。不要把展开后的 Compose 配置、<code>inspect</code> 输出或完整日志公开。</p>
+<p><strong>用密码文件初始化</strong>时，主配置中不写密码。可参考包内的 <code>secrets.yaml</code>，把两个独立密码分别保存为 <code>.secrets/admin</code> 和 <code>.secrets/personal</code>，各一行 UTF-8 文本。外层目录设为 <code>0700</code>，临时确保挂载的单个文件能被容器 UID 1654 读取。运行以下命令，常驻容器只用基础配置。</p>
+<pre><code class="language-sh">docker compose build center
+docker compose -f compose.yaml -f secrets.yaml run --rm -T --no-deps center bootstrap
+chmod 600 .secrets/admin .secrets/personal
+docker compose up -d --no-build --wait
+</code></pre>
+<h2 id="4-参数与生效时间">4. 参数与生效时间</h2>
+<p>命令行参数优先于同名运行环境变量。原生程序默认使用本机安装向导，设置 <code>AWA_SETUP=true</code> 后才在空目录自动安装。镜像默认开启自动安装。<code>bootstrap</code> 只初始化一次然后退出。已有中心启动时会读取保存的配置，无需再次提供初始化密码。更改初始化变量不会改密或迁库。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>首次初始化</th>
+<th>含义与默认值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AWA_HOST</code> 或 <code>AWA_ENDPOINT</code></td>
+<td>二选一，主机名或完整 HTTPS 根地址。地址中的端口须与 <code>AWA_PORT</code> 一致</td>
+</tr>
+<tr>
+<td><code>AWA_PORT</code>、<code>AWA_LISTEN</code></td>
+<td>设备端口默认 7443。容器内监听 <code>0.0.0.0</code>，原生程序默认 <code>127.0.0.1</code></td>
+</tr>
+<tr>
+<td><code>AWA_TITLE</code>、<code>AWA_ADMIN_ACCOUNT</code></td>
+<td>默认 <code>AwaConnect</code>、<code>admin</code></td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_PASSWORD</code>、<code>AWA_PERSONAL_ACCOUNT</code>、<code>AWA_PERSONAL_PASSWORD</code></td>
+<td>管理密码必填。设备账号和密码成对填写，须与管理员不同</td>
+</tr>
+<tr>
+<td><code>AWA_STUN_PORT</code></td>
+<td>默认跟随设备 TCP 端口，使用 UDP。关闭请使用 <code>no-stun.yaml</code> 同步移除端口发布</td>
+</tr>
+<tr>
+<td><code>AWA_RELAY</code>、<code>AWA_LEASE_SECONDS</code></td>
+<td>允许中继默认为 <code>true</code>。在线租约默认 120 秒，范围 5 至 300 秒</td>
+</tr>
+<tr>
+<td><code>AWA_MAX_RELAYS</code>、<code>AWA_RELAY_MBPS</code>、<code>AWA_RELAY_BYTES</code></td>
+<td>并发默认 128，带宽默认 0 表示不限，单次中继默认双向共 68719476736 字节</td>
+</tr>
+<tr>
+<td><code>AWA_DB_DRIVER</code> 与 <code>AWA_DB_*</code></td>
+<td>默认 <code>sqlite</code>。外部数据库见下节</td>
+</tr>
+</tbody>
+</table></div>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>每次运行或 Compose 部署</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AWA_BIND</code></td>
+<td>宿主机发布设备端口的 IPv4 地址。手工 Compose 默认 <code>127.0.0.1</code>，跨设备时改成指定接口 IP 或 <code>0.0.0.0</code></td>
+</tr>
+<tr>
+<td><code>AWA_IMAGE</code>、<code>AWA_STATE_DIR</code></td>
+<td>镜像名和宿主机数据目录。后者留空使用项目命名卷。手动绑定目录时先创建 0700 目录并让映射后的 UID 1654 拥有</td>
+</tr>
+<tr>
+<td><code>AWA_DATA</code>、<code>AWA_SETUP</code></td>
+<td>镜像内数据路径固定使用 <code>/state</code>。原生程序可改 <code>./data</code>。关闭自动安装能避免挂错空卷后生成新中心</td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_PORT</code>、<code>AWA_ADMIN_ORIGIN</code></td>
+<td>默认 Compose 管理端口 7450。使用独立管理域名时填 <code>https://panel.example.org</code>，由同机 HTTPS 代理转发到回环并保留 Host 与 Origin</td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_BRIDGE</code>、<code>AWA_ADMIN_UNIX</code></td>
+<td>由部署文件设置。容器桥接只接受已初始化的管理站点。Unix 套接字与桥接互斥</td>
+</tr>
+<tr>
+<td><code>AWA_QUIC_PORT</code></td>
+<td>默认关闭。使用 <code>quic.yaml</code> 时默认 7444/UDP，需允许中继，不能与 STUN 共用 UDP 端口</td>
+</tr>
+<tr>
+<td><code>AWA_DATABASE_CA</code></td>
+<td>外部数据库的 PEM 信任链在容器内的绝对路径，重启时仍要保留</td>
+</tr>
+</tbody>
+</table></div>
+<p>以 <code>_PASSWORD</code> 结尾的三个密码变量均可改为同名加 <code>_FILE</code>，例如 <code>AWA_DB_PASSWORD_FILE=/run/secrets/database</code>，两种方式只能选一种。文件必须单独挂载到容器内。自定义端口范围为 1024 至 65535，TCP 管理与设备端口必须不同。Compose 会按环境变量发布端口，已有实例的参数要与实际监听保持一致。</p>
+<h2 id="5-连接外部数据库">5. 连接外部数据库</h2>
+<p>先建一个独立空库，给专用账号授予建表和读写权限。将下列内容合并进 <code>.env</code>，填好数据库密码。<code>mysql</code> 与 <code>mariadb</code> 默认用 3306，<code>postgresql</code> 默认用 5432。SQLite 请省略所有外部数据库参数。</p>
+<pre><code class="language-dotenv">AWA_DB_DRIVER=postgresql
+AWA_DB_HOST=db.example.org
+AWA_DB_PORT=5432
+AWA_DB_NAME=awaconnect
+AWA_DB_USER=awaconnect
+AWA_DB_PASSWORD=''
+AWA_DB_TLS=true
+AWA_DATABASE_CA=/run/db/ca.crt
+</code></pre>
+<p>极简镜像没有系统 CA 包。将数据库的 CA 证书保存为 <code>db-ca.crt</code>，让容器内的服务账号可读，用 <code>database.yaml</code> 只读挂载。数据库主机名要与证书匹配。仅连接进程所在网络命名空间的回环 IP 时可显式关闭 TLS。另一个数据库容器的服务名不属于回环地址。</p>
+<pre><code class="language-yaml">services:
+  center:
+    volumes:
+      - ./db-ca.crt:/run/db/ca.crt:ro
+</code></pre>
+<pre><code class="language-sh">docker compose -f compose.yaml -f database.yaml up -d --build --wait
+</code></pre>
+<p>以后重建时也要带上 <code>database.yaml</code>。外部数据库连接配置保存在私有状态目录中。备份要同时保护数据库和中心的证书、私钥及配置。</p>
+<h2 id="6-可选功能和日常管理">6. 可选功能和日常管理</h2>
+<p>在解压目录执行，选用需要的覆盖文件。每次 <code>up</code> 保持相同的文件组合。如果使用多个带 <code>!override</code> 的文件，请先核对最终端口表，后一个文件会替换前一个。</p>
+<pre><code class="language-sh">docker compose -f compose.yaml -f quic.yaml up -d --build --wait
+docker compose exec -T center /opt/awaconnect/awaconnect-server health
+docker compose exec -T center /opt/awaconnect/awaconnect-server info
+docker compose logs --tail 50 center
+</code></pre>
+<ul>
+<li><code>headless.yaml</code> 关闭后台及其端口，<code>admin.yaml</code> 用私有 Unix 套接字提供向导和后台。操作见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">管理入口与反向代理</a>。</li>
+<li><code>no-stun.yaml</code> 在首次安装时关闭 UDP 地址探测，可能降低打洞成功率。<code>quic.yaml</code> 另开中继 UDP 端口。按需放行实际使用的端口。</li>
+<li>只有站点标题可见、登录失败时，先核对用的是管理员密码。忘记密码可在可信主机执行 <code>docker compose exec -T center /opt/awaconnect/awaconnect-server admin-code</code> 生成一次性登录码，登录后改密。</li>
+</ul>
+<h2 id="7-只用-docker-engine">7. 只用 Docker Engine</h2>
+<p>从已验证的 Linux 包顶层执行。第一条容器命令使用临时环境变量初始化，按提示填入密码并在命令结束后清除。示例使用 Bash。无需设备账号时可在登录后台后再创建。</p>
+<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.1.2 .
+docker volume create awa-state
+read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
+echo
+export AWA_ADMIN_PASSWORD
+docker run --rm --network none -v awa-state:/state \
+  -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
+  awaconnect-server:0.1.2 bootstrap
+unset AWA_ADMIN_PASSWORD
+</code></pre>
+<p>看到初始化成功后再执行以下命令。单独运行镜像时管理后台默认关闭，示例显式开启本机管理端口。</p>
+<pre><code class="language-sh">docker run -d --name awa-center --restart unless-stopped \
+  --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
+  --cap-drop ALL --security-opt no-new-privileges=true \
+  -v awa-state:/state -e AWA_SETUP=false \
+  -p 7443:7443/tcp -p 7443:7443/udp \
+  -p 127.0.0.1:7450:7450/tcp \
+  -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
+  awaconnect-server:0.1.2
+docker exec awa-center /opt/awaconnect/awaconnect-server health
+</code></pre>
+<h2 id="8-升级停机和排错">8. 升级、停机和排错</h2>
+<ol>
+<li>记录 <code>info</code> 中的指纹、Compose 项目名、实际卷名或 <code>AWA_STATE_DIR</code>、端口和覆盖文件。在维护时间停止旧中心，备份私有状态和外部数据库。</li>
+<li>解压新版 Linux 包。沿用原 <code>.env</code>、项目名和状态挂载，设 <code>AWA_SETUP=false</code>。若原配置固定了 <code>AWA_IMAGE</code>，换成新的版本标签。旧版仅设备服务可继续加 <code>-f headless.yaml</code>。</li>
+<li>执行 <code>docker compose up -d --build --wait</code>，带上原来用的覆盖文件。核对指纹、设备列表和手机连接。发现意外向导或指纹变化立即停止，核对挂载。回滚时使用匹配的旧程序和备份。</li>
+</ol>
+<p>默认项目名为 <code>awaconnect</code>，命名卷通常是 <code>awaconnect_center-data</code>。<code>docker compose stop</code> 会停机并保留数据。<strong>不要使用 <code>down -v</code> 升级</strong>，它会删除项目命名卷。切勿让两个中心同时写同一份状态。发现端口冲突时，先检查宿主机已有进程和其他容器。看到数据库或目录权限错误时，核对 UID、目录模式、证书路径及是否误用了非空数据库。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a></div>
+<div><small>下一篇 →</small><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Docker-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#1-用一个域名安装">1. 用一个域名安装</a><a href="#2-登录后台添加手机和电脑">2. 登录后台，添加手机和电脑</a><a href="#3-用-compose-自定义首次安装">3. 用 Compose 自定义首次安装</a><a href="#4-参数与生效时间">4. 参数与生效时间</a><a href="#5-连接外部数据库">5. 连接外部数据库</a><a href="#6-可选功能和日常管理">6. 可选功能和日常管理</a><a href="#7-只用-docker-engine">7. 只用 Docker Engine</a><a href="#8-升级停机和排错">8. 升级、停机和排错</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Docker-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Run the center in Docker · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Run the center in Docker · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="docker-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html" aria-current="page"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 03</div>
+<h1>Run the center in Docker</h1><p>One Linux x64 or ARM64 host can coordinate your home computer and phone. For a new installation, choose one path below. If you already have a center, skip to <strong>Upgrades</strong> and keep its original state.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Get a PC and phone online quickly</td>
+<td>One-step install with generated passwords</td>
+</tr>
+<tr>
+<td>Pick accounts, an external database or limits in a NAS panel</td>
+<td>Custom Compose settings</td>
+</tr>
+<tr>
+<td>Run without the Compose plugin</td>
+<td>Docker Engine only</td>
+</tr>
+<tr>
+<td>Run natively on Windows or use a local setup wizard</td>
+<td><a href="self-hosting.html">Native center</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1-install-with-a-hostname">1. Install with a hostname</h2>
+<p>Use a maintained Docker Engine release, BuildKit and the Compose plugin. We recommend Engine 28 or newer because <a href="https://docs.docker.com/engine/network/port-publishing/">older versions could expose loopback-published ports to other hosts on the same network</a>. Use Compose 2.24.4 or newer for the optional override files. The script uses <code>curl</code>, <code>sha256sum</code>, <code>tar</code> and <code>od</code>.</p>
+<p>Replace <code>connect.example.org</code> with a <strong>directly reachable</strong> DNS name or IPv4 address. Point device DNS at the host. An HTTP-only CDN cannot handle the UDP path. Download and review the installer in a private working directory.</p>
+<pre><code class="language-sh">curl -fsSL https://mysteriousmy.github.io/AwaConnect/docker/install.sh -o install.sh
+sh install.sh connect.example.org
+cd awaconnect-center
+docker compose ps
+</code></pre>
+<p>The installer selects the Linux archive for this CPU, checks it against a SHA-256 digest embedded in the installer, then builds locally. Trust the script's source before running it. For offline installation <a href="updates.html">verify</a> and extract a Linux server archive yourself. Run <code>sh start.sh connect.example.org</code> from its top directory and stay in that directory for the following commands. This build requires no base image download.</p>
+<ul>
+<li>For a local trial, substitute <code>127.0.0.1</code>. To change ports on a fresh install use <code>sh install.sh connect.example.org 8443 8450</code>. The last two arguments are the device and local admin ports respectively.</li>
+<li>For remote access the script publishes <strong>TCP and UDP 7443</strong> on all IPv4 interfaces. Allow or forward those ports at your host, cloud firewall and router as needed. <strong>TCP 7450</strong> is published on the host's loopback interface only. The admin service listens on the container bridge. Keep untrusted containers off that network.</li>
+<li><code>healthy</code> in <code>docker compose ps</code> means the center passed its local TLS and device API check. Test a second connection over mobile data to confirm the external path.</li>
+</ul>
+<h2 id="2-sign-in-and-add-devices">2. Sign in and add devices</h2>
+<p>Setup created SQLite storage and two accounts. Go directly to <a href="http://127.0.0.1:7450/">127.0.0.1:7450</a> on the host. For remote administration, forward the port from your laptop with <code>ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@server</code> or use a separate protected HTTPS origin as described below.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Where to sign in</th>
+<th>Account</th>
+<th>Random password file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Admin console</td>
+<td><code>admin</code></td>
+<td><code>.secrets/admin</code></td>
+</tr>
+<tr>
+<td>Phone and computer</td>
+<td><code>devices</code></td>
+<td><code>.secrets/personal</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Read these files privately on the host and store both passwords in a password manager. The long-running container has neither file mounted. It does not require them on restart. Keep passwords, QR codes and <code>.env</code> private.</p>
+<figure><img src="images/docker-login.png" loading="lazy" alt="Console login showing account, password and sign in" /></figure>
+<p>Enter <strong>①</strong> <code>admin</code> and <strong>②</strong> the admin password. Select <strong>③</strong> to sign in. An unexpected setup wizard is a reason to check the port, Compose project and data mount before proceeding.</p>
+<figure><img src="images/docker-devices.png" loading="lazy" alt="Personal network showing add device, connection details and advanced mode" /></figure>
+<p>Choose <strong>① 添加设备</strong> to add a device. Sign in on the phone or PC using the device account. <strong>② 查看连接方式</strong> shows connection details again. Compare the device and confirmation code before approving. <strong>③ 高级模式</strong> opens advanced controls for invitations, device approval and relay. The device endpoint is <code>https://connect.example.org:7443</code>. Continue to <a href="personal-mode.html">personal mode</a> or <a href="remote-access.html">access your home computer</a>.</p>
+<h2 id="3-custom-compose-settings">3. Custom Compose settings</h2>
+<p>On a fresh install skip <code>start.sh</code> and start in the extracted directory. Alternatively save the <a href="docker/compose.yaml">standalone Compose file</a> and <a href="docker/example.env">example.env</a> to an empty directory. The standalone file uses BuildKit to download and verify the correct GitHub archive. If your panel lacks <code>dockerfile_inline</code> or <code>ADD --unpack</code>, use the extracted server archive instead.</p>
+<pre><code class="language-sh">umask 077
+cp example.env .env
+chmod 600 .env
+</code></pre>
+<p>Edit <code>.env</code>. Fill in both blank passwords using <strong>different</strong> values of 15–128 characters. Single quotes preserve <code>$</code> in Compose values. Omit both <code>AWA_PERSONAL_*</code> lines to create the device account later.</p>
+<pre><code class="language-dotenv">AWA_HOST=connect.example.org
+AWA_BIND=0.0.0.0
+AWA_PORT=7443
+AWA_ADMIN_PORT=7450
+AWA_TITLE='Home network'
+AWA_ADMIN_ACCOUNT=admin
+AWA_ADMIN_PASSWORD=''
+AWA_PERSONAL_ACCOUNT=devices
+AWA_PERSONAL_PASSWORD=''
+AWA_DB_DRIVER=sqlite
+AWA_MAX_RELAYS=8
+AWA_RELAY_MBPS=50
+</code></pre>
+<pre><code class="language-sh">docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+</code></pre>
+<p>Anyone who can inspect containers can see plain environment values. Once you have signed in, remove bootstrap passwords from <code>.env</code>, set <code>AWA_SETUP=false</code> and run <code>docker compose up -d --force-recreate --wait</code>. Avoid sharing expanded Compose configuration, <code>inspect</code> output or raw logs.</p>
+<p><strong>To use password files</strong>, omit the password values. With the included <code>secrets.yaml</code>, put separate single-line UTF-8 passwords in <code>.secrets/admin</code> and <code>.secrets/personal</code>. Restrict the parent directory to mode 0700 and temporarily allow container UID 1654 to read the individual mounts. Use the secrets overlay only for the initializer.</p>
+<pre><code class="language-sh">docker compose build center
+docker compose -f compose.yaml -f secrets.yaml run --rm -T --no-deps center bootstrap
+chmod 600 .secrets/admin .secrets/personal
+docker compose up -d --no-build --wait
+</code></pre>
+<h2 id="4-configuration-and-timing">4. Configuration and timing</h2>
+<p>Command-line options override their runtime environment counterparts. A native installation starts the local wizard unless you opt into <code>AWA_SETUP=true</code>. The container image enables automatic setup by default. <code>bootstrap</code> initializes once and exits. An existing center starts from saved state without needing the original passwords. Changing setup variables cannot reset an account or migrate the database.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>First installation</th>
+<th>Meaning and default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AWA_HOST</code> or <code>AWA_ENDPOINT</code></td>
+<td>Choose one hostname or full HTTPS origin. Match the port in the URL to <code>AWA_PORT</code></td>
+</tr>
+<tr>
+<td><code>AWA_PORT</code>, <code>AWA_LISTEN</code></td>
+<td>Device port 7443. Listen on <code>0.0.0.0</code> in Docker or <code>127.0.0.1</code> by default on a native host</td>
+</tr>
+<tr>
+<td><code>AWA_TITLE</code>, <code>AWA_ADMIN_ACCOUNT</code></td>
+<td><code>AwaConnect</code> and <code>admin</code></td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_PASSWORD</code>, <code>AWA_PERSONAL_ACCOUNT</code>, <code>AWA_PERSONAL_PASSWORD</code></td>
+<td>The admin password is required. Supply device credentials as a pair, distinct from the owner's</td>
+</tr>
+<tr>
+<td><code>AWA_STUN_PORT</code></td>
+<td>UDP discovery defaults to the device TCP port number. Use <code>no-stun.yaml</code> to disable discovery and its port mapping together</td>
+</tr>
+<tr>
+<td><code>AWA_RELAY</code>, <code>AWA_LEASE_SECONDS</code></td>
+<td>Relay defaults to <code>true</code>. Online lease defaults to 120 seconds, range 5–300</td>
+</tr>
+<tr>
+<td><code>AWA_MAX_RELAYS</code>, <code>AWA_RELAY_MBPS</code>, <code>AWA_RELAY_BYTES</code></td>
+<td>128 concurrent relays, 0 for unlimited aggregate rate and 68719476736 bytes per relay across both directions</td>
+</tr>
+<tr>
+<td><code>AWA_DB_DRIVER</code> and <code>AWA_DB_*</code></td>
+<td><code>sqlite</code> by default. External databases below</td>
+</tr>
+</tbody>
+</table></div>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Runtime or Compose</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AWA_BIND</code></td>
+<td>Host IPv4 address for published device ports. Manual Compose defaults to <code>127.0.0.1</code>. Change to a specific host IP or <code>0.0.0.0</code> for remote devices</td>
+</tr>
+<tr>
+<td><code>AWA_IMAGE</code>, <code>AWA_STATE_DIR</code></td>
+<td>Image name and host data directory. Omit the latter for a named volume. Pre-create any bind directory with mode 0700 and the host identity mapped to UID 1654</td>
+</tr>
+<tr>
+<td><code>AWA_DATA</code>, <code>AWA_SETUP</code></td>
+<td>The image uses <code>/state</code>. Native programs can override <code>./data</code>. Disable auto-setup to avoid creating a new center on an empty mount</td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_PORT</code>, <code>AWA_ADMIN_ORIGIN</code></td>
+<td>Compose defaults to 7450. For a separate HTTPS admin site set <code>https://panel.example.org</code> and forward via a local TLS proxy preserving Host and Origin</td>
+</tr>
+<tr>
+<td><code>AWA_ADMIN_BRIDGE</code>, <code>AWA_ADMIN_UNIX</code></td>
+<td>Supplied by the templates. Bridge mode requires a configured center. Unix sockets and bridge mode are mutually exclusive</td>
+</tr>
+<tr>
+<td><code>AWA_QUIC_PORT</code></td>
+<td>Off by default. <code>quic.yaml</code> uses UDP 7444. Enable relaying and use a different UDP port from STUN</td>
+</tr>
+<tr>
+<td><code>AWA_DATABASE_CA</code></td>
+<td>Absolute in-container path to the database PEM trust chain. Keep it mounted on restart</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each of the three <code>_PASSWORD</code> variables accepts a matching <code>_PASSWORD_FILE</code> alternative such as <code>AWA_DB_PASSWORD_FILE=/run/secrets/database</code>. Mount that file separately. Use one source per password. Listener ports must be 1024–65535. Use distinct TCP ports for admin and devices. Compose publishes ports from the environment, so keep these aligned with the listeners saved in an existing instance.</p>
+<h2 id="5-external-database">5. External database</h2>
+<p>Use an empty, dedicated database and a user with schema and read/write permissions. Merge these settings into <code>.env</code> and provide the database password. The default port is 5432 for <code>postgresql</code> and 3306 for <code>mysql</code> or <code>mariadb</code>. Omit all external DB parameters for SQLite.</p>
+<pre><code class="language-dotenv">AWA_DB_DRIVER=postgresql
+AWA_DB_HOST=db.example.org
+AWA_DB_PORT=5432
+AWA_DB_NAME=awaconnect
+AWA_DB_USER=awaconnect
+AWA_DB_PASSWORD=''
+AWA_DB_TLS=true
+AWA_DATABASE_CA=/run/db/ca.crt
+</code></pre>
+<p>The minimal image has no system CA bundle. Save your CA as <code>db-ca.crt</code>, make it readable by the service account, and mount it read-only with <code>database.yaml</code>. The database hostname must match the certificate. Plaintext is allowed only on a loopback IP in the same network namespace. A separate container's service name does not qualify.</p>
+<pre><code class="language-yaml">services:
+  center:
+    volumes:
+      - ./db-ca.crt:/run/db/ca.crt:ro
+</code></pre>
+<pre><code class="language-sh">docker compose -f compose.yaml -f database.yaml up -d --build --wait
+</code></pre>
+<p>Include the same file on every recreation. Database connection settings persist in the private state directory. Back up the external database along with the center's keys, certificates and configuration.</p>
+<h2 id="6-options-and-daily-operations">6. Options and daily operations</h2>
+<p>Use the overlays you need from the extracted directory and keep the same combination on each <code>up</code>. With multiple <code>!override</code> lists the last one replaces earlier port lists. Review the resulting mappings before starting.</p>
+<pre><code class="language-sh">docker compose -f compose.yaml -f quic.yaml up -d --build --wait
+docker compose exec -T center /opt/awaconnect/awaconnect-server health
+docker compose exec -T center /opt/awaconnect/awaconnect-server info
+docker compose logs --tail 50 center
+</code></pre>
+<ul>
+<li><code>headless.yaml</code> disables admin access and its port. <code>admin.yaml</code> offers local setup and admin via a private Unix socket. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">admin access and reverse proxy</a>.</li>
+<li><code>no-stun.yaml</code> disables UDP discovery on first installation, which may reduce direct connectivity. <code>quic.yaml</code> publishes a separate UDP relay port. Allow only the ports you use.</li>
+<li>If login fails check that you used the administrator password. To recover access run <code>docker compose exec -T center /opt/awaconnect/awaconnect-server admin-code</code> privately on the host, then change your password.</li>
+</ul>
+<h2 id="7-docker-engine-only">7. Docker Engine only</h2>
+<p>From the extracted Linux archive use Bash to supply a temporary password for initialization. Create a separate device account after signing in.</p>
+<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.1.2 .
+docker volume create awa-state
+read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
+echo
+export AWA_ADMIN_PASSWORD
+docker run --rm --network none -v awa-state:/state \
+  -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
+  awaconnect-server:0.1.2 bootstrap
+unset AWA_ADMIN_PASSWORD
+</code></pre>
+<p>After successful initialization, start the service. Standalone Docker defaults to no admin listener. These flags explicitly publish the console to loopback.</p>
+<pre><code class="language-sh">docker run -d --name awa-center --restart unless-stopped \
+  --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
+  --cap-drop ALL --security-opt no-new-privileges=true \
+  -v awa-state:/state -e AWA_SETUP=false \
+  -p 7443:7443/tcp -p 7443:7443/udp \
+  -p 127.0.0.1:7450:7450/tcp \
+  -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
+  awaconnect-server:0.1.2
+docker exec awa-center /opt/awaconnect/awaconnect-server health
+</code></pre>
+<h2 id="8-upgrades-and-troubleshooting">8. Upgrades and troubleshooting</h2>
+<ol>
+<li>Record the <code>info</code> fingerprint, project name, existing volume or <code>AWA_STATE_DIR</code>, ports and overlays. At a quiet time stop the old center and back up both the private state and any external database.</li>
+<li>Extract the new Linux archive. Reuse the project name, state mount and <code>.env</code>. Set <code>AWA_SETUP=false</code>. Update any pinned <code>AWA_IMAGE</code> tag. A previously headless deployment can keep using <code>-f headless.yaml</code> alongside the base file.</li>
+<li>Run <code>docker compose up -d --build --wait</code> including your overlays. Check the fingerprint, device list and a phone connection. Stop and check mounts if the wizard reappears or the fingerprint changes. Roll back with a matching binary and backup.</li>
+</ol>
+<p>The default Compose project is <code>awaconnect</code> and its named volume is normally <code>awaconnect_center-data</code>. <code>docker compose stop</code> preserves data. <strong>Never upgrade with <code>down -v</code></strong>, which deletes named volumes. Never point two running instances at the same data. For a port conflict, check host services and other containers. For setup errors check the mapped UID, permissions, CA path and whether the database is empty.</p>
+</article><div class="pager"><div><small>Previous</small><a href="self-hosting.html"><span>02</span>Install the center</a></div>
+<div><small>Next →</small><a href="personal-mode.html"><span>04</span>Personal mode</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Docker.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#1-install-with-a-hostname">1. Install with a hostname</a><a href="#2-sign-in-and-add-devices">2. Sign in and add devices</a><a href="#3-custom-compose-settings">3. Custom Compose settings</a><a href="#4-configuration-and-timing">4. Configuration and timing</a><a href="#5-external-database">5. External database</a><a href="#6-options-and-daily-operations">6. Options and daily operations</a><a href="#7-docker-engine-only">7. Docker Engine only</a><a href="#8-upgrades-and-troubleshooting">8. Upgrades and troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Docker.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

@@ -11,8 +11,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html" aria-current="page"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 09</div>
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html" aria-current="page"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 10</div>
 <h1>Boot service, sign-in startup and permanent firewall rules</h1><p><strong>Install a system service if you need to reach a computer after it reboots, before anyone signs in.</strong> To open a window when you sign in, choose a login item. Closing the desktop window leaves the agent running. A sleeping computer or a disk waiting for an unlock password can still prevent access.</p>
 <div><figure><div class="screen wide"><img src="images/startup-settings.png" loading="lazy" alt="Settings with separate boot service, sign-in and firewall controls" /><i class="pin" aria-hidden="true" style="left:89%;top:22.8%;width:6%;height:6.3%"><b>1</b></i><i class="pin" aria-hidden="true" style="left:89%;top:32.5%;width:6%;height:6.3%"><b>2</b></i><i class="pin" aria-hidden="true" style="left:89%;top:42.2%;width:6%;height:6.3%"><b>3</b></i></div></figure>
 </div>
@@ -37,15 +37,15 @@
 </tr>
 <tr>
 <td>Debian / Ubuntu</td>
-<td>In the download directory run <code>sudo apt install ./AwaConnect-0.1.1-linux-x64.deb</code>.</td>
+<td>In the download directory run <code>sudo apt install ./AwaConnect-0.1.2-linux-x64.deb</code>.</td>
 </tr>
 <tr>
 <td>Arch Linux</td>
-<td>Run <code>sudo pacman -U ./awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst</code>.</td>
+<td>Run <code>sudo pacman -U ./awaconnect-bin-0.1.2-1-x86_64.pkg.tar.zst</code>.</td>
 </tr>
 <tr>
 <td>AppImage</td>
-<td>Run <code>chmod +x AwaConnect-0.1.1-linux-x64.AppImage</code> then <code>./AwaConnect-0.1.1-linux-x64.AppImage</code>. Append <code>cli system</code> to inspect the agent.</td>
+<td>Run <code>chmod +x AwaConnect-0.1.2-linux-x64.AppImage</code> then <code>./AwaConnect-0.1.2-linux-x64.AppImage</code>. Append <code>cli system</code> to inspect the agent.</td>
 </tr>
 </tbody>
 </table></div>
@@ -110,14 +110,14 @@ awaconnect firewall status
 <p>Review the proposal and type <code>yes</code> to apply. To include public sources inspect <code>awaconnect firewall status --public</code> first, then use <code>awaconnect firewall allow --public</code> if appropriate. To withdraw the rules run <code>awaconnect firewall remove</code>. Scripts can read <code>data.firewall.allowId</code> or <code>removeId</code> from <code>firewall status --json</code> and pass the reviewed ID to <code>--approve</code> on the corresponding operation. If the proposal changes, inspect it again.</p>
 <p>Linux supports UFW, firewalld and compatible nftables configurations. Check the OS directly if multiple managers are active or existing rules conflict. The macOS Application Firewall allows the agent as a whole, including all its listeners. Decline and manage your own policy if you need finer control. Android skips this step.</p>
 <h2 id="center-router-and-removal">Center, router and removal</h2>
-<p>For a Linux center, check its listeners in the admin panel. On the <strong>center host</strong>, point these commands at its real data directory. Private sources are the default. For a public center, inspect <code>status --public</code> first, then add <code>--public</code> to <code>allow</code> if appropriate. The local admin listener is excluded. Review container port publishing, reverse proxies and cloud policies separately.</p>
+<p>For a native Linux or Windows center, check its listeners in the admin panel. On the <strong>center host</strong>, point these commands at its real data directory. Private sources are the default. For a public center, inspect <code>status --public</code> first, then add <code>--public</code> to <code>allow</code> if appropriate. The local admin listener is excluded. Review container port publishing, reverse proxies and cloud policies separately.</p>
 <pre><code class="language-bash">awaconnect-server firewall status --data ./data
 awaconnect-server firewall allow --data ./data
 </code></pre>
 <p>Run <code>awaconnect-server firewall remove --data ./data</code> to remove the center rules. On a router, follow the <a href="openwrt.html">LuCI and Web console walkthrough</a> for the boot checkbox, permanent LAN/WAN rules and removal.</p>
 <p>After upgrading the desktop check <code>awaconnect service status</code>. Reinstall the service if the path or version changed. Stop and start it with <code>awaconnect service stop</code> and <code>awaconnect service start</code>. To uninstall, disable any login item, remove unwanted rules and run <code>awaconnect service uninstall</code>. This interrupts sessions held by the service and preserves the local identity and pairings.</p>
-</article><div class="pager"><div><small>Previous</small><a href="openwrt.html"><span>08</span>OpenWrt</a></div>
-<div><small>Next →</small><a href="updates.html"><span>10</span>Themes &amp; updates</a></div></div>
+</article><div class="pager"><div><small>Previous</small><a href="openwrt.html"><span>09</span>OpenWrt</a></div>
+<div><small>Next →</small><a href="updates.html"><span>11</span>Themes &amp; updates</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside><h4>On this page</h4><a href="#install-in-a-stable-location">Install in a stable location</a><a href="#start-a-home-computer-before-login">Start a home computer before login</a><a href="#start-only-when-you-sign-in">Start only when you sign in</a><a href="#allow-only-the-inbound-connections-you-need">Allow only the inbound connections you need</a><a href="#center-router-and-removal">Center, router and removal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

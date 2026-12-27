@@ -11,10 +11,22 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html" aria-current="page"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 02</div>
-<h1>从零部署中心服务</h1><p>多台设备长期使用、统一审批、直连困难时需要中继，可自建中心。使用独立配对可以跳过本章。先下载并<a href="updates-zh-CN.html">校验</a>与服务器架构匹配的 Linux 服务包。</p>
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html" aria-current="page"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 02</div>
+<h1>从零部署中心服务</h1><p>多台设备长期使用、统一审批、直连困难时需要中继，可自建中心。使用独立配对可以跳过本章。希望自动初始化可选 <a href="docker-zh-CN.html">Docker 与 Compose</a>。原生运行请先下载并<a href="updates-zh-CN.html">校验</a>与主机架构匹配的<strong>服务端包</strong>。</p>
 <h2 id="1-选一个能长期保存数据的目录">1. 选一个能长期保存数据的目录</h2>
+<h3 id="windows-11-或-windows-server-2022-及以上">Windows 11 或 Windows Server 2022 及以上</h3>
+<p>Intel 和 AMD 电脑选 <code>win-x64-server.zip</code>，ARM64 主机选 <code>win-arm64-server.zip</code>。中心依赖系统的 <a href="https://learn.microsoft.com/en-us/windows/win32/secauthn/protocols-in-tls-ssl--schannel-ssp-">Schannel TLS 1.3</a>。Windows 7 兼容范围适用于 x64 <strong>客户端</strong>。管理页面、SQLite、Quinn 均已内置，中心无需安装 .NET 或虚拟网卡。</p>
+<p>把 ZIP 解压到本机私有目录，打开 <code>server</code>，双击 <code>awaconnect-server.exe</code>，保持窗口运行。想把数据保存在固定目录，也可以从解压包顶层打开 PowerShell 执行以下命令。两种方式选一种，后续启动始终用同一路径。</p>
+<pre><code class="language-powershell">.\server\awaconnect-server.exe --data &quot;$env:LOCALAPPDATA\AwaConnect-Center\data&quot;
+</code></pre>
+<p>让中心在 NTFS 上自行创建最后一级数据目录。程序会限制账号权限并拒绝权限过宽的目录和链接。完成向导后另开 PowerShell，使用相同账号与路径检查服务。</p>
+<pre><code class="language-powershell">$state = &quot;$env:LOCALAPPDATA\AwaConnect-Center\data&quot;
+.\server\awaconnect-server.exe health --data $state
+.\server\awaconnect-server.exe firewall status --data $state
+</code></pre>
+<p>双击启动时，将 <code>$state</code> 改成实际生成的 <code>server\data</code> 绝对路径。按需确认<a href="system-service-zh-CN.html">永久防火墙规则</a>，需要管理员权限时用同一账号在提升权限的终端中执行防火墙命令。希望开机运行，可在任务计划程序中用数据所有者账号创建启动任务，程序与 <code>--data</code> 参数均填绝对路径。先退出交互进程再测试任务。升级前备份原数据目录。</p>
+<h3 id="linux">Linux</h3>
 <p>下例从已解压的服务包根目录执行，使用普通用户。配置自启动时也要保持工作目录一致，或使用绝对数据路径。</p>
 <pre><code class="language-bash">umask 077
 mkdir -p &quot;$HOME/awa-center&quot;
@@ -23,6 +35,7 @@ cd &quot;$HOME/awa-center&quot;
 ./awaconnect-server
 </code></pre>
 <p>直接运行等效于 <code>./awaconnect-server serve --data ./data --admin-port 7450</code>。如果旧中心升级后又出现安装向导，先停下来核对工作目录和数据路径，避免初始化出另一个中心。</p>
+<h3 id="两个平台都在浏览器继续">两个平台都在浏览器继续</h3>
 <p>打开 <a href="http://127.0.0.1:7450/">本机安装页</a>。<strong>向导没有初始化码，首次能访问的人可以创建管理员。</strong> 远程服务器可以先用受保护的管理网络，或者在自己的电脑上临时运行以下命令，再打开同一地址。</p>
 <pre><code class="language-bash">ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@your-server
 </code></pre>
@@ -71,7 +84,7 @@ cd &quot;$HOME/awa-center&quot;
 <figure><img src="images/center-empty.png" loading="lazy" alt="个人模式管理首页的设置设备账号和高级模式" /></figure>
 <p>登录后台，点 <strong>① 设置设备账号</strong>。② 是高级管理入口。下一章讲<a href="personal-mode-zh-CN.html">首台设备审批</a>。需要开机自动运行时按 <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd 或容器部署</a>操作，指定刚刚初始化的同一份数据目录。</p>
 </article><div class="pager"><div><small>上一篇</small><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a></div>
-<div><small>下一篇 →</small><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a></div></div>
+<div><small>下一篇 →</small><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside><h4>本页目录</h4><a href="#1-选一个能长期保存数据的目录">1. 选一个能长期保存数据的目录</a><a href="#2-把设备入口和管理页分开">2. 把设备入口和管理页分开</a><a href="#3-按需选择数据库">3. 按需选择数据库</a><a href="#4-创建超级管理员">4. 创建超级管理员</a><a href="#5-加入第一台设备">5. 加入第一台设备</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>
