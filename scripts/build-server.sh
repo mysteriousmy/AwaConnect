@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-link a static musl PIE with its web console on a Linux build host.
+# Build a self-contained Linux or Windows center on a Linux build host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/build-environment.sh
@@ -7,7 +7,8 @@ rid=${1:-linux-x64}
 case "$rid" in
   linux-x64) export AWA_CPU=x86_64 ;;
   linux-arm64) export AWA_CPU=aarch64 ;;
-  *) echo 'Expected linux-x64 or linux-arm64' >&2; exit 2 ;;
+  win-x64|win-arm64) ;;
+  *) echo 'Expected linux-x64, linux-arm64, win-x64 or win-arm64' >&2; exit 2 ;;
 esac
 lock=true
 [[ ${AWA_REFRESH_LOCKS:-0} == 1 ]] && lock=false
@@ -17,6 +18,10 @@ mkdir -p "artifacts/$rid"
 exec 9>artifacts/.server-build.lock
 flock 9
 scripts/build-admin.sh 9>&-
+if [[ $rid == win-* ]]; then
+    scripts/build-windows-server.sh "$rid" 9>&-
+    exit
+fi
 AWA_SYSROOT=$(scripts/awa server-native "$rid" 9>&-)
 export AWA_SYSROOT CMAKE_TOOLCHAIN_FILE="$PWD/scripts/server-toolchain.cmake"
 target=linux-musl-${rid#linux-}

@@ -17,11 +17,12 @@ internal sealed class ServerFirewall(string home) : IDisposable
 {
     private readonly string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(home));
     private string PathName => Path.Combine(directory, "listener-ports.json");
-    private string Key => Digest("AwaConnect.Server\n" + directory)[..16];
+    private string Key => Digest("AwaConnect.Server\n" + (OperatingSystem.IsWindows() ? directory.ToUpperInvariant() : directory))[..16];
     private static string Digest(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static readonly Lazy<string> Rules = new(() =>
     {
-        using var stream = typeof(ServerFirewall).Assembly.GetManifestResourceStream("Linux.Firewall")
+        var name = OperatingSystem.IsWindows() ? "Windows.Firewall" : "Linux.Firewall";
+        using var stream = typeof(ServerFirewall).Assembly.GetManifestResourceStream(name)
             ?? throw new CommandError("未找到系统防火墙组件");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
@@ -33,6 +34,20 @@ internal sealed class ServerFirewall(string home) : IDisposable
     private static string Started(int pid)
     {
         if (pid < 1) throw new CommandError("监听信息无效");
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                if (!string.Equals(process.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("请使用正在运行的同一程序管理防火墙");
+                return process.StartTime.ToUniversalTime().Ticks.ToString();
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                throw new IOException("中心进程已退出或不可访问", e);
+            }
+        }
         string proc = File.ReadAllText($"/proc/{pid}/stat");
         return proc[(proc.LastIndexOf(')') + 2)..].Split(' ')[19];
     }
@@ -74,7 +89,36 @@ internal sealed class ServerFirewall(string home) : IDisposable
         catch (IOException) { return null; }
     }
 
-    private async Task<string> RunAsync(string op, string[] tokens, string scope, string manager = "", string zone = "")
+    private ProcessStartInfo WindowsCommand(string op, string[] tokens, string scope)
+    {
+        string system = Environment.SystemDirectory;
+        var launch = new ProcessStartInfo(Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        {
+            WorkingDirectory = system,
+            InheritedHandles = [],
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        launch.Environment.Clear();
+        foreach (string name in new[] { "SystemRoot", "windir", "USERPROFILE", "TEMP", "TMP", "ProgramData",
+                                        "ProgramFiles", "LOCALAPPDATA", "APPDATA", "ComSpec" })
+            if (Environment.GetEnvironmentVariable(name) is { } value) launch.Environment[name] = value;
+        launch.Environment["PATH"] = system;
+        launch.Environment["PSModulePath"] = Path.Combine(system, "WindowsPowerShell", "v1.0", "Modules");
+        launch.Environment["AWA_FIREWALL_TAG"] = Key;
+        launch.Environment["AWA_FIREWALL_OP"] = op;
+        launch.Environment["AWA_FIREWALL_EXE"] = Environment.ProcessPath;
+        launch.Environment["AWA_FIREWALL_SCOPE"] = scope;
+        launch.Environment["AWA_FIREWALL_PORTS"] = string.Join(' ', tokens);
+        foreach (string arg in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", Rules.Value })
+            launch.ArgumentList.Add(arg);
+        return launch;
+    }
+
+    private ProcessStartInfo LinuxCommand(string op, string[] tokens, string scope, string manager, string zone)
     {
         bool elevate = op != "probe" && PrivateFiles.EffectiveUserId() != 0;
         if (elevate && !File.Exists("/usr/bin/sudo"))
@@ -91,6 +135,8 @@ internal sealed class ServerFirewall(string home) : IDisposable
         if (!elevate) launch.Environment.Clear();
         if (elevate)
         {
+            foreach (string name in launch.Environment.Keys.Where(k => k.StartsWith("AWA_", StringComparison.Ordinal)).ToArray())
+                launch.Environment.Remove(name);
             if (!Interactive) launch.ArgumentList.Add("-n");
             launch.ArgumentList.Add("--");
             launch.ArgumentList.Add("/bin/sh");
@@ -98,6 +144,13 @@ internal sealed class ServerFirewall(string home) : IDisposable
         foreach (var arg in new[] { "-c", Rules.Value, "AwaConnect", op, Key, manager, zone, scope })
             launch.ArgumentList.Add(arg);
         foreach (var arg in tokens) launch.ArgumentList.Add(arg);
+        return launch;
+    }
+
+    private async Task<string> RunAsync(string op, string[] tokens, string scope, string manager = "", string zone = "")
+    {
+        var launch = OperatingSystem.IsWindows() ? WindowsCommand(op, tokens, scope)
+            : LinuxCommand(op, tokens, scope, manager, zone);
         using var timeout = new CancellationTokenSource();
         if (op == "probe") timeout.CancelAfter(TimeSpan.FromSeconds(12));
         var output = await Process.RunAndCaptureTextAsync(launch, timeout.Token);
@@ -110,7 +163,7 @@ internal sealed class ServerFirewall(string home) : IDisposable
     {
         string[] tokens = Current() is { } live ? Ports(live) : [];
         string[] read = (await RunAsync("probe", tokens, scope)).Split('|');
-        if (read.Length != 5 || read[0] is not ("ufw" or "firewalld" or "nftables" or "off" or "unsupported") ||
+        if (read.Length != 5 || read[0] is not ("ufw" or "firewalld" or "nftables" or "windows" or "off" or "unsupported") ||
             read[1].Length > 48 || !read[1].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'))
             throw new CommandError("无法识别系统防火墙");
         string start = $"{Key}|{read[0]}|{read[1]}|";
@@ -147,7 +200,7 @@ internal sealed class ServerFirewall(string home) : IDisposable
     }
     internal async Task CommandAsync(string op, bool internet, string? approval, bool json)
     {
-        if (!OperatingSystem.IsLinux()) throw new CommandError("此命令适用于 Linux 中心服务。");
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) throw new CommandError("此命令适用于 Linux 或 Windows 中心服务。");
         if (op is not ("status" or "allow" or "remove") || op == "status" && approval != null)
             throw new CommandError("请使用 firewall status、allow 或 remove。");
         string scope = internet ? "public" : "lan";
@@ -173,7 +226,7 @@ internal sealed class ServerFirewall(string home) : IDisposable
 
     internal void Publish(Instance instance, int quicPort)
     {
-        if (!OperatingSystem.IsLinux()) return;
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) return;
         try
         {
             var info = new ListenerInfo(Environment.ProcessId, Started(Environment.ProcessId), instance.Listen,

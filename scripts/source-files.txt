@@ -1,6 +1,7 @@
 .gitattributes
 .github/workflows/ci.yml
 .github/workflows/release.yml
+.github/workflows/windows-server.yml
 .gitignore
 AwaConnect.slnx
 Cargo.lock
@@ -249,11 +250,13 @@ scripts/build-openwrt.sh
 scripts/build-server.sh
 scripts/build-web.sh
 scripts/build-win7.sh
+scripts/build-windows-server.sh
 scripts/ci/arch.sh
 scripts/ci/assemble.sh
 scripts/ci/build-linux.sh
 scripts/ci/build-windows.ps1
 scripts/ci/install-windows.ps1
+scripts/ci/test-windows-server.ps1
 scripts/ci/universal.sh
 scripts/demo.sh
 scripts/deploy/compose/.dockerignore
@@ -297,6 +300,7 @@ scripts/source-files.txt
 scripts/test-bionic.sh
 scripts/upx.json
 scripts/verify.sh
+scripts/windows-sqlite.sha256
 src/Admin/README.md
 src/Admin/embed.mjs
 src/Admin/index.html
@@ -460,6 +464,7 @@ src/Server/CenterDatabase.cs
 src/Server/Certificates.cs
 src/Server/Contract.cs
 src/Server/Control.cs
+src/Server/Deployment.cs
 src/Server/Discovery.cs
 src/Server/Entities.cs
 src/Server/FirstRun.cs
@@ -480,6 +485,8 @@ src/Server/packages.linux-musl-arm64.lock.json
 src/Server/packages.linux-musl-x64.lock.json
 src/Server/packages.linux-x64.lock.json
 src/Server/packages.lock.json
+src/Server/packages.win-arm64.lock.json
+src/Server/packages.win-x64.lock.json
 src/ServerQuic/Cargo.toml
 src/ServerQuic/src/lib.rs
 src/UI/Appearance.cs
@@ -589,6 +596,7 @@ tests/AwaConnect.Lab/Withdrawal.cs
 tests/AwaConnect.Lab/packages.lock.json
 tests/AwaConnect.Tests/AwaConnect.Tests.csproj
 tests/AwaConnect.Tests/BrokerTests.cs
+tests/AwaConnect.Tests/DeploymentTests.cs
 tests/AwaConnect.Tests/FormatTests.cs
 tests/AwaConnect.Tests/HostTests.cs
 tests/AwaConnect.Tests/PairQrTests.cs

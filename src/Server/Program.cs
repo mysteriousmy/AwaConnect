@@ -31,12 +31,20 @@ public static class Program
                         Use --admin-port 0 to run an initialized center without the console.
                         Optional: --admin-origin https://admin.example, --admin-unix
                       All commands default to --data ./data in the current working directory.
+                      bootstrap [--data DIR]   Initialize an empty directory from AWA_* and exit.
+                        AWA_SETUP=true does this on first serve only. See docs/wiki/Docker.md.
+                        Required: AWA_HOST or AWA_ENDPOINT, AWA_ADMIN_PASSWORD or AWA_ADMIN_PASSWORD_FILE.
+                        Optional: AWA_TITLE, AWA_ADMIN_ACCOUNT, AWA_PERSONAL_ACCOUNT and its
+                        password, AWA_DB_DRIVER, AWA_LISTEN, AWA_STUN_PORT and relay settings.
+                        Runtime: AWA_DATA, AWA_ADMIN_PORT, AWA_ADMIN_ORIGIN, AWA_ADMIN_UNIX,
+                        AWA_ADMIN_BRIDGE (initialized containers only), AWA_QUIC_PORT.
+                        Explicit CLI arguments override their corresponding environment settings.
                       init [--data DIR] [--endpoint https://127.0.0.1:7443] [--listen 127.0.0.1]
                            [--stun-port 7443] [--lease-seconds 120] [--no-relay]
                            [--max-relays 128] [--relay-mbps 0] [--relay-bytes 68719476736]
                       limits [--data DIR] [--max-relays N] [--relay-mbps N] [--relay-bytes N] (offline)
                       firewall [status | allow | remove] [--data DIR] [--public] [--json] [--approve ID]
-                        Inspect or approve permanent Linux rules for active device listeners.
+                        Inspect or approve permanent Linux or Windows rules for active device listeners.
                       admin-code | admin-lock | health [--data DIR]
                       invite [--data DIR] --out FILE [--ttl 600]
                       cancel-invites [--data DIR]
@@ -51,6 +59,8 @@ public static class Program
             }
             if (args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal))
                 args = ["serve", .. args];
+            if (OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
+                throw new CommandError("中心要求系统支持 TLS 1.3，请使用 Windows 11 或 Windows Server 2022 及以上版本");
             string? firewall=null;
             if (args[0]=="firewall")
             {
@@ -85,7 +95,8 @@ public static class Program
                 RelayMbps = int.Parse(Take("relay-mbps", config.RelayMbps.ToString())),
                 RelayBytes = long.Parse(Take("relay-bytes", config.RelayBytes.ToString()))
             };
-            var home = Path.GetFullPath(Take("data", "./data"));
+            var deployment = new Deployment(Environment.GetEnvironmentVariable);
+            var home = Path.GetFullPath(Take("data", deployment.Get("DATA") ?? "./data"));
             if (firewall != null)
             {
                 bool internet=options.Remove("--public"),json=options.Remove("--json");
@@ -123,20 +134,34 @@ public static class Program
             bool initialized = File.Exists(Path.Combine(home, "instance.json"));
             if (!initialized && args[0] is "admin-code" or "admin-lock")
                 throw new CommandError("中心尚未初始化，请直接启动 awaconnect-server 并打开安装向导");
-            if (args[0] == "serve")
+            if (args[0] is "serve" or "bootstrap")
             {
-                int quicPort = int.Parse(Take("quic-port", "0"));
-                options.Remove("--admin-origin", out var origin);
-                var binding = AdminBinding.Parse(int.Parse(Take("admin-port", "7450")), origin,
-                    Take("admin-unix", "false") == "true", -1);
+                int quicPort = int.Parse(Take("quic-port", deployment.Get("QUIC_PORT") ?? "0"));
+                string? origin = options.Remove("--admin-origin", out var address) ? address : deployment.Get("ADMIN_ORIGIN");
+                bool forceUnix = options.Remove("--admin-unix");
+                bool unix = forceUnix || deployment.Flag("ADMIN_UNIX");
+                bool bridge = !forceUnix && deployment.Flag("ADMIN_BRIDGE");
+                if (OperatingSystem.IsWindows() && (unix || bridge))
+                    throw new CommandError("Windows 中心仅使用本机管理端口，请关闭 Unix 套接字和容器桥接选项");
+                var binding = AdminBinding.Parse(int.Parse(Take("admin-port", deployment.Get("ADMIN_PORT") ?? "7450")),
+                    origin, unix, -1, bridge);
                 Check();
-                if (binding != null && !initialized && (binding.Unix || origin != null))
-                    Console.WriteLine("首次安装时，请仅允许受信任的管理设备访问向导。");
+                if (args[0] == "bootstrap" && initialized)
+                    throw new CommandError("实例已初始化，保留原配置。请使用 serve 启动");
+                if (!initialized && (args[0] == "bootstrap" || deployment.Flag("SETUP")))
+                {
+                    deployment.Bootstrap(home, binding?.Port ?? 0, quicPort);
+                    Console.WriteLine("中心已初始化。以后启动将沿用数据目录中的配置和账号");
+                    if (args[0] == "bootstrap") return 0;
+                    initialized = true;
+                }
                 if (!initialized)
                 {
                     if (binding == null)
                         throw new CommandError("实例尚未初始化，请直接启动 awaconnect-server 进入向导，或先运行 init");
-                    if (!await new FirstRun(home, binding).StartAsync()) return 0;
+                    if (binding.Unix || origin != null)
+                        Console.WriteLine("首次安装时，请仅允许受信任的管理设备访问向导。");
+                    if (!await new FirstRun(home, binding, quicPort).StartAsync()) return 0;
                 }
                 using var active = new Registry(home);
                 if (binding?.Port == active.Config.Address.Port)

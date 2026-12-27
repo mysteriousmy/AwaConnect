@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
   <PropertyGroup>
     <AssemblyName>awaconnect-server</AssemblyName>
     <RootNamespace>AwaConnect.Server</RootNamespace>
@@ -9,20 +10,27 @@
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
-  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-')) or $(RuntimeIdentifier.StartsWith('win-'))">
     <PublishAot>true</PublishAot>
-    <StaticExecutable>true</StaticExecutable>
-    <StaticOpenSslLinking>true</StaticOpenSslLinking>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <LinkerFlavor>lld</LinkerFlavor>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     <ServerGarbageCollection>false</ServerGarbageCollection>
-    <ObjCopyName>llvm-objcopy</ObjCopyName>
     <OptimizationPreference>Size</OptimizationPreference>
     <StackTraceSupport>true</StackTraceSupport>
     <NativeDebugSymbols>false</NativeDebugSymbols>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
+    <StaticExecutable>true</StaticExecutable>
+    <StaticOpenSslLinking>true</StaticOpenSslLinking>
+    <LinkerFlavor>lld</LinkerFlavor>
+    <ObjCopyName>llvm-objcopy</ObjCopyName>
     <CrossCompileRid>$(RuntimeIdentifier)</CrossCompileRid>
   </PropertyGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-'))">
+    <DirectPInvoke Include="e_sqlite3;awaconnect_quic_relay" />
+    <NativeLibrary Include="$(AwaQuicArchive);$(AwaSQLiteArchive)" />
+    <LinkerArg Include="bcrypt.lib;ws2_32.lib;userenv.lib;ntdll.lib;advapi32.lib;crypt32.lib;iphlpapi.lib;secur32.lib;ole32.lib;shell32.lib;user32.lib" />
+  </ItemGroup>
   <Import Project="../../scripts/NativeCompression.targets" />
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
     <DirectPInvoke Include="libc;e_sqlite3;awaconnect_quic_relay" />
@@ -38,6 +46,7 @@
   <ItemGroup>
     <Content Remove="packages*.lock.json" />
     <EmbeddedResource Include="../../scripts/deploy/linux/firewall.sh" LogicalName="Linux.Firewall" />
+    <EmbeddedResource Include="../../scripts/deploy/windows/Firewall.ps1" LogicalName="Windows.Firewall" />
     <EmbeddedResource Include="../Admin/dist/embed/*.br" LogicalName="Admin.%(Filename)%(Extension)" />
     <Compile Include="../Protocol/WireFormat.cs" Link="WireFormat.cs" />
     <InternalsVisibleTo Include="AwaConnect.Tests" />
@@ -52,4 +61,10 @@
     <Error Condition="!Exists('$(AwaQuicArchive)') or !Exists('$(SysRoot)/usr/lib/libsqlite3.a') or !Exists('../Admin/dist/embed/index.html.br')"
            Text="Run scripts/build-server.sh to prepare the musl sysroot and embed the admin UI." />
   </Target>
+  <Target Name="ValidateWindowsServer" BeforeTargets="PrepareForBuild" Condition="$(RuntimeIdentifier.StartsWith('win-'))">
+    <Error Condition="!Exists('$(AwaQuicArchive)') or !Exists('$(AwaSQLiteArchive)') or !Exists('../Admin/dist/embed/index.html.br')"
+           Text="Run scripts/build-server.sh with win-x64 or win-arm64 to prepare SQLite, Quinn and the admin UI." />
+  </Target>
+  <Import Project="Sdk.targets" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
+  <Import Project="../../scripts/NativeLink.targets" Condition="'$(UseAotAnywhere)' == 'true'" />
 </Project>

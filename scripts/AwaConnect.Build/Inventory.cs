@@ -248,6 +248,11 @@ internal sealed class Inventory
             names.Add($"{name} {version}  {license}");
             Component("generic", name, version, license, row[1].Value, package == "openssl-dev");
         }
+        var pin = File.ReadAllText(Combine(Scripts, "windows-sqlite.sha256")).Trim();
+        Require(Regex.IsMatch(pin, @"^[0-9a-f]{64}  sqlite-amalgamation-3550000\.zip$"),
+            "Check Windows SQLite source and version");
+        names.Add("Windows SQLite 3.55.0  LicenseRef-Public-Domain-SQLite");
+        Component("generic", "windows-sqlite-amalgamation", "3.55.0", "LicenseRef-Public-Domain-SQLite", pin[..64], false);
     }
 
     public void Generate(Arguments args)

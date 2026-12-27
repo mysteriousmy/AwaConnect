@@ -22,6 +22,7 @@ global.json.bak
 .local/
 .env
 .env.*
+.secrets/
 *.sqlite*
 *.pfx
 *.p12

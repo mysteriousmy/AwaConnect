@@ -51,7 +51,9 @@ case "$job" in
     scripts/setup-dotnet.sh
     rustup toolchain install nightly-2026-12-23 --profile minimal --component rust-src
     scripts/build-server.sh "$rid"
-    install -Dm755 "artifacts/$rid/server/awaconnect-server" "$out/$rid/server/awaconnect-server"
+    name=awaconnect-server
+    if [[ $rid == win-* ]]; then name+=.exe; fi
+    install -Dm755 "artifacts/$rid/server/$name" "$out/$rid/server/$name"
     ;;
   desktop-*)
     rid=${job#desktop-}

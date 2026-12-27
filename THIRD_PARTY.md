@@ -18,7 +18,8 @@ AwaConnect 自有代码和资料使用 [MITNC 1.0](LICENSE)。第三方代码、
 | Windows 虚拟网卡 | [Wintun 0.14.1](https://www.wintun.net/)，仅通过公开 API 调用，原样附带匹配架构的 DLL 和许可 | [原始条款](licenses/Wintun-0.14.1.txt)与[归档及 DLL 摘要](scripts/AwaConnect.Build/Binaries.cs) |
 | 中心 ORM 与驱动 | FreeSql、SqliteCore、MySqlConnector 与 Custom 提供程序 3.5.312，MySqlConnector 3.0.0，Npgsql 11.0.0 | [FreeSql](licenses/FreeSql-3.5.312.txt)、[MySqlConnector](licenses/MySqlConnector-3.0.0.txt)、[Npgsql](licenses/Npgsql-11.0.0.txt) |
 | 发布压缩 | [UPX 5.3.1](https://github.com/upx/upx/releases/tag/v5.3.1) | Windows、Linux 和 OpenWrt 使用未修改的官方程序。解压代码的许可例外见[随附许可](licenses/UPX-5.3.1.txt) |
-| 中心原生库 | Alpine 3.25 的 musl 1.2.6、OpenSSL 3.5.10、SQLite 3.54.1、LLVM compiler-rt 与 libunwind 23.1.6 | [归档校验值](scripts/server-native.sha256)、[musl](licenses/musl-1.2.6.txt)、[OpenSSL](licenses/OpenSSL-3.5.10.txt)、[compiler-rt](licenses/compiler-rt-23.1.6.txt)、[libunwind](licenses/libunwind-23.1.6.txt) |
+| Linux 中心原生库 | Alpine 3.25 的 musl 1.2.6、OpenSSL 3.5.10、SQLite 3.54.1、LLVM compiler-rt 与 libunwind 23.1.6 | [归档校验值](scripts/server-native.sha256)、[musl](licenses/musl-1.2.6.txt)、[OpenSSL](licenses/OpenSSL-3.5.10.txt)、[compiler-rt](licenses/compiler-rt-23.1.6.txt)、[libunwind](licenses/libunwind-23.1.6.txt) |
+| Windows 中心原生库 | [SQLite 3.55.0](https://sqlite.org/2026/sqlite-amalgamation-3550000.zip) 静态链接，属公有领域。HTTPS 使用系统 Schannel | [归档校验值](scripts/windows-sqlite.sha256)、[SQLite 许可声明](https://sqlite.org/copyright.html) |
 | 中心管理页 | Vite 8.4.6、pnpm 12.30.1、React 19.3.1、Zustand 5.1.1、Motion、Lucide 和 qrcode.react 4.2.0 | [锁文件](src/Admin/pnpm-lock.yaml)、[离线输入](scripts/admin-archives.txt)、[随页依赖声明](licenses/Center-Web.txt) |
 | Arc UI | [uiarc.dev](https://uiarc.dev/docs/installation) 注册表中的基础样式和组件源码，少量本地化改动 | [MIT 许可](src/Admin/src/components/arc/LICENSE)、[组件目录](src/Admin/src/components/arc) |
 | 浏览器验证 | Playwright 1.66.1，仅测试使用 | [npm 锁文件](tests/ui/package-lock.json) |

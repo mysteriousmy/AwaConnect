@@ -6,11 +6,14 @@ namespace AwaConnect.Server;
 internal sealed record SiteInfo(string Title, bool Setup, bool PasswordEnabled);
 internal sealed record StorageTest(StorageSettings Storage);
 internal sealed record Installation(string Title, string Account, string Password,
-    StorageSettings Storage, string Endpoint, string Listen, int StunPort, bool Relay, PersonalAccount? Personal = null);
+    StorageSettings Storage, string Endpoint, string Listen, int StunPort, bool Relay, PersonalAccount? Personal = null)
+{
+    public override string ToString() => "Installation (credentials omitted)";
+}
 
 // The setup listener is loopback-only (or a private Unix socket) and has
 // no device, session or management routes. Stop it once the instance exists.
-internal sealed class FirstRun(string home, AdminBinding binding)
+internal sealed class FirstRun(string home, AdminBinding binding, int quicPort = 0)
 {
     private readonly TaskCompletionSource<bool> completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object gate = new();
@@ -33,30 +36,45 @@ internal sealed class FirstRun(string home, AdminBinding binding)
 
     private IResult Install(Installation request)
     {
-        Owner.Validate(request.Title, request.Account);
-        request.Storage.Validate();
         var uri = Registry.EndpointOrigin(request.Endpoint);
         var settings = new Instance(uri.AbsoluteUri.TrimEnd('/'), request.Listen, request.StunPort, request.Relay, 120);
+        try
+        {
+            InstallLocked(home, request, settings, binding.Port, quicPort);
+            completed.TrySetResult(true);
+            return Results.NoContent();
+        }
+        catch (CommandError) { return AdminHost.Error("invalid_listener"); }
+        catch (SocketException) { return AdminHost.Error("invalid_listener", 409); }
+        catch (DatabaseInUseException) { return AdminHost.Error("database_not_empty", 409); }
+        catch (ArgumentException) { throw; }
+        catch (Exception) { return AdminHost.Error("installation_failed", 422); }
+    }
+
+    // Both the local wizard and unattended startup hold the same exclusive
+    // lock and use exactly the same checks and descriptor-last commit.
+    internal static void InstallLocked(string home, Installation request, Instance settings, int adminPort, int quic)
+    {
+        Owner.Validate(request.Title, request.Account);
+        request.Storage.Validate();
         Registry.Validate(settings);
-        if (uri.Port == binding.Port || uri.Port < 1024 || request.StunPort is > 0 and < 1024)
-            return AdminHost.Error("invalid_listener");
+        int port = settings.Address.Port;
+        if (port == adminPort || port < 1024 || settings.StunPort is > 0 and < 1024)
+            throw new CommandError("设备端口须在 1024 至 65535 之间，TCP 不能与管理端口相同。STUN 可用 0 关闭");
+        QuicRelay.ValidatePort(quic, settings);
         var site = new SiteRow
         {
             Title = request.Title, Account = request.Account, Credential = Owner.Protect(request.Password)
         };
         var personal = request.Personal is { Enabled: true } input ? Registry.MakeAccount(input, site) : null;
         // Check port availability before any remote DDL or key installation.
-        try
         {
-            var ip = IPAddress.Parse(request.Listen);
-            using var tcp = new TcpListener(ip, uri.Port);
+            var ip = IPAddress.Parse(settings.Listen);
+            using var tcp = new TcpListener(ip, port);
             tcp.Start();
-            if (request.StunPort != 0)
-            {
-                using var udp = new UdpClient(new IPEndPoint(ip, request.StunPort));
-            }
+            using var udp = settings.StunPort == 0 ? null : new UdpClient(new IPEndPoint(ip, settings.StunPort));
+            using var relay = quic == 0 ? null : new UdpClient(new IPEndPoint(ip, quic));
         }
-        catch (SocketException) { return AdminHost.Error("invalid_listener", 409); }
 
         var stage = Path.Combine(home, ".initialize-" + Guid.NewGuid().ToString("N"));
         PrivateFiles.CreateDirectory(stage);
@@ -72,11 +90,7 @@ internal sealed class FirstRun(string home, AdminBinding binding)
             // Commit the descriptor last. Never overwrite an existing file.
             foreach (var path in Directory.GetFiles(stage).OrderBy(p => Path.GetFileName(p) == "instance.json"))
                 File.Move(path, Path.Combine(home, Path.GetFileName(path)));
-            completed.TrySetResult(true);
-            return Results.NoContent();
         }
-        catch (DatabaseInUseException) { return AdminHost.Error("database_not_empty", 409); }
-        catch (Exception) { return AdminHost.Error("installation_failed", 422); }
         finally { Directory.Delete(stage, recursive: true); }
     }
 
@@ -92,20 +106,25 @@ internal sealed class FirstRun(string home, AdminBinding binding)
         finally { Monitor.Exit(gate); }
     }
 
-    private void CheckDirectory()
+    internal static FileStream LockEmpty(string home, bool unix = false)
     {
-        foreach (string name in Directory.EnumerateFileSystemEntries(home).Select(p => Path.GetFileName(p)))
-            if (name != "service.lock" && !(binding.Unix && name == "admin.sock"))
-                throw new CommandError("初始化需要一个空的私有目录，请检查现有实例和备份");
+        void CheckDirectory()
+        {
+            foreach (string name in Directory.EnumerateFileSystemEntries(home).Select(p => Path.GetFileName(p)))
+                if (name != "service.lock" && !(unix && name == "admin.sock"))
+                    throw new CommandError("初始化需要一个空的私有目录，请检查现有实例和备份");
+        }
+        PrivateFiles.CreateDirectory(home);
+        CheckDirectory();
+        PrivateFiles.CheckFile(Path.Combine(home, "service.lock"), writable: true, optional: true);
+        var handle = Registry.LockHome(home);
+        try { CheckDirectory(); return handle; }
+        catch { handle.Dispose(); throw; }
     }
 
     internal async Task<bool> StartAsync()
     {
-        PrivateFiles.CreateDirectory(home);
-        CheckDirectory();
-        PrivateFiles.CheckFile(Path.Combine(home, "service.lock"), writable: true, optional: true);
-        using var maintenance = Registry.LockHome(home);
-        CheckDirectory();
+        using var maintenance = LockEmpty(home, binding.Unix);
         await using var app = AdminHost.Build(binding, home, null);
         var setup = app.MapGroup("/api/setup").RequireRateLimiting("login");
         setup.MapPost("/test", (StorageTest input) => Run(() => CheckStorage(input.Storage)));

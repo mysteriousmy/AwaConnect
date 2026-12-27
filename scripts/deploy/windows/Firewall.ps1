@@ -31,7 +31,7 @@ $expected = @{}
 $index = 0
 foreach ($token in ($env:AWA_FIREWALL_PORTS -split ' ')) {
     if (!$token) { continue }
-    if ($token -notmatch '^(udp|tcp)(4|6):([0-9]{4,5})(:discovery|:[0-9.]+:[0-9.]+)?$') { exit 2 }
+    if ($token -notmatch '^(udp|tcp)(4|6):([0-9]{4,5})(:discovery|:[0-9.]+:[0-9.]+|:to:[0-9A-Fa-f._]+)?$') { exit 2 }
     $proto = 6
     if ($matches[1] -eq 'udp') { $proto = 17 }
     $v6 = $matches[2] -eq '6'
@@ -45,7 +45,7 @@ foreach ($token in ($env:AWA_FIREWALL_PORTS -split ' ')) {
     if ($v6) { $remote = 'fc00::/7,fe80::/10' }
     if ($suffix -eq ':discovery') {
         $local = '239.255.43.15'
-    } elseif ($suffix) {
+    } elseif ($suffix -and !$suffix.StartsWith(':to:')) {
         $pieces = $suffix -split ':'
         $remote = $pieces[1]
         $local = $pieces[2]
@@ -55,6 +55,10 @@ foreach ($token in ($env:AWA_FIREWALL_PORTS -split ' ')) {
         # Preserve the socket family even for public access.
         $remote = '0.0.0.0/1,128.0.0.0/1'
         if ($v6) { $remote = '::/1,8000::/1' }
+    }
+    if ($suffix -like ':to:*') {
+        $local = [System.Net.IPAddress]::Parse($suffix.Substring(4).Replace('_', ':')).ToString()
+        if ($local.Contains(':') -ne $v6) { exit 2 }
     }
     foreach ($app in $apps) {
         if (![System.IO.Path]::IsPathRooted($app)) { exit 2 }

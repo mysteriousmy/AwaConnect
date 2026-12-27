@@ -10,7 +10,7 @@ using System.Text;
 namespace AwaConnect.Server;
 
 // A native Quinn endpoint avoids a shared libmsquic dependency on musl.
-// Only a private socket pair is passed up. No new local control listener.
+// Only a private socket pair is passed up. No persistent local control listener.
 internal sealed partial class QuicRelay : SafeHandle
 {
     private sealed record Context(Registry Storage, Certificates Certificates, Broker Broker, CancellationToken Stopping);
@@ -21,7 +21,7 @@ internal sealed partial class QuicRelay : SafeHandle
     [LibraryImport("awaconnect_quic_relay", EntryPoint="awa_quic_start_v1")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe partial nint StartNative(byte* address, nuint addressSize, byte* cert, nuint certSize,
-        byte* key, nuint keySize, byte* issuer, nuint issuerSize, delegate* unmanaged[Cdecl]<nint, int, void> accept, nint context);
+        byte* key, nuint keySize, byte* issuer, nuint issuerSize, delegate* unmanaged[Cdecl]<nint, nint, void> accept, nint context);
 
     [LibraryImport("awaconnect_quic_relay", EntryPoint="awa_quic_stop_v1")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
@@ -34,15 +34,21 @@ internal sealed partial class QuicRelay : SafeHandle
         return true;
     }
 
+    internal static void ValidatePort(int port, Instance config)
+    {
+        if (port != 0 && (!(OperatingSystem.IsLinux() || OperatingSystem.IsWindows()) ||
+            !config.Relay || port is <1024 or >65535 || port == config.StunPort))
+            throw new CommandError("QUIC 中继需要已启用的中继以及独立于 STUN 的 UDP 端口（1024 至 65535）");
+    }
+
     internal static unsafe QuicRelay? Start(int port, Registry registry, Certificates certificates, Broker broker, CancellationToken stopping)
     {
         if (port == 0) return null;
-        if (!OperatingSystem.IsLinux() || !registry.Config.Relay || port is <1024 or >65535 || port == registry.Config.StunPort)
-            throw new CommandError("QUIC 中继需要 Linux、已启用的中继以及独立于 STUN 的 UDP 端口（1024 至 65535）");
+        ValidatePort(port, registry.Config);
         byte[] bind = Encoding.ASCII.GetBytes(new IPEndPoint(IPAddress.Parse(registry.Config.Listen),port).ToString());
         byte[] leaf = certificates.Server.RawData, issuer = certificates.IssuerPublic.RawData;
-        using var privateKey = certificates.Server.GetECDsaPrivateKey()!;
-        byte[] key = privateKey.ExportPkcs8PrivateKey();
+        // The Windows Schannel key container intentionally disallows export.
+        byte[] key = File.ReadAllBytes(Path.Combine(registry.Home, "https.pk8"));
         var service = new QuicRelay();
         try
         {
@@ -66,7 +72,7 @@ internal sealed partial class QuicRelay : SafeHandle
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void Accept(nint state, int fd)
+    private static void Accept(nint state, nint fd)
     {
         var owned = new SafeSocketHandle(fd, true);
         try

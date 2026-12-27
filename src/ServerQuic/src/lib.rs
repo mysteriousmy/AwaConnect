@@ -1,7 +1,7 @@
-//! Optional Quinn front end for the static Linux center. Each verified
+//! Optional Quinn front end for the Linux and Windows center. Each verified
 //! connection becomes a private socket pair: leaf length (u16 BE), DER leaf,
 //! 16-byte SID, opaque payload. Only the broker can acknowledge a reservation.
-#![cfg(target_os = "linux")]
+#![cfg(any(target_os = "linux", windows))]
 use anyhow::{Context, Result, ensure};
 use quinn::{Endpoint, Incoming, ServerConfig, TransportConfig, crypto::rustls::QuicServerConfig};
 use rustls::{
@@ -10,20 +10,44 @@ use rustls::{
     pki_types::{CertificateDer, PrivatePkcs8KeyDer},
     server::WebPkiClientVerifier,
 };
-use std::{
-    net::SocketAddr,
-    os::{fd::IntoRawFd, unix::net::UnixStream},
-    sync::Arc,
-    thread,
-    time::Duration,
-};
+use std::{net::SocketAddr, sync::Arc, thread, time::Duration};
 use tokio::{
     io::AsyncWriteExt,
     sync::{Semaphore, oneshot},
     time::timeout,
 };
 
-type Dispatch = extern "C" fn(usize, i32);
+// SOCKET is pointer-sized on Windows. Do not truncate it to a Unix fd.
+type Dispatch = extern "C" fn(usize, isize);
+
+#[cfg(target_os = "linux")]
+async fn socket_pair() -> Result<(std::os::unix::net::UnixStream, tokio::net::UnixStream)> {
+    let (managed, native) = std::os::unix::net::UnixStream::pair()?;
+    native.set_nonblocking(true)?;
+    Ok((managed, tokio::net::UnixStream::from_std(native)?))
+}
+
+#[cfg(windows)]
+async fn socket_pair() -> Result<(std::net::TcpStream, tokio::net::TcpStream)> {
+    // Winsock has no socketpair. Only the Rust end may be associated with
+    // Tokio's IOCP. The other socket is handed to the .NET completion port.
+    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await?;
+    let address = listener.local_addr()?;
+    let managed = tokio::task::spawn_blocking(move || {
+        std::net::TcpStream::connect_timeout(&address, Duration::from_secs(2))
+    })
+    .await??;
+    let (native, peer) = listener.accept().await?;
+    // Reject a competing local connection before exchanging even a single
+    // byte. Keep both ends alive while comparing the complete TCP tuple.
+    ensure!(
+        peer == managed.local_addr()? && native.local_addr()? == managed.peer_addr()?,
+        "unexpected relay socket"
+    );
+    managed.set_nodelay(true)?;
+    native.set_nodelay(true)?;
+    Ok((managed, native))
+}
 pub struct Service {
     stop: oneshot::Sender<()>,
     thread: thread::JoinHandle<()>,
@@ -63,7 +87,7 @@ fn configuration(leaf: &[u8], key: &[u8], issuer: &[u8]) -> Result<ServerConfig>
 }
 
 async fn bridge(incoming: Incoming, dispatch: Dispatch, ctx: usize) -> Result<()> {
-    let (conn, tx, rx, mut unix) = timeout(Duration::from_secs(8), async {
+    let (conn, tx, rx, mut local) = timeout(Duration::from_secs(8), async {
         let conn = incoming.await?;
         let chain = conn
             .peer_identity()
@@ -74,20 +98,22 @@ async fn bridge(incoming: Incoming, dispatch: Dispatch, ctx: usize) -> Result<()
         let (tx, mut rx) = conn.accept_bi().await?;
         let mut sid = [0u8; 16];
         rx.read_exact(&mut sid).await?;
-        let (managed, native) = UnixStream::pair()?;
-        native.set_nonblocking(true)?;
-        let mut unix = tokio::net::UnixStream::from_std(native)?;
-        unix.write_u16(der.len() as u16).await?;
-        unix.write_all(der).await?;
-        unix.write_all(&sid).await?;
-        dispatch(ctx, managed.into_raw_fd());
-        Ok::<_, anyhow::Error>((conn, tx, rx, unix))
+        let (managed, mut local) = socket_pair().await?;
+        local.write_u16(der.len() as u16).await?;
+        local.write_all(der).await?;
+        local.write_all(&sid).await?;
+        #[cfg(target_os = "linux")]
+        let handle = std::os::fd::IntoRawFd::into_raw_fd(managed) as isize;
+        #[cfg(windows)]
+        let handle = std::os::windows::io::IntoRawSocket::into_raw_socket(managed) as isize;
+        dispatch(ctx, handle);
+        Ok::<_, anyhow::Error>((conn, tx, rx, local))
     })
     .await??;
     let mut tunnel = tokio::io::join(rx, tx);
     tokio::select! {
         _=conn.closed()=>{},
-        _=tokio::io::copy_bidirectional_with_sizes(&mut unix,&mut tunnel,32768,32768)=>{}
+        _=tokio::io::copy_bidirectional_with_sizes(&mut local,&mut tunnel,32768,32768)=>{}
     }
     Ok(())
 }

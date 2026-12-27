@@ -23,15 +23,16 @@ internal sealed record AdminView(string Version, string Fingerprint, long Now, l
     Instance Config, NetworkView Network, Device[] Devices, DeviceLabel[] Labels, int Invitations, AuditItem[] Recent,
     string Title, string Account, string Driver, int? QuicPort = null);
 
-internal sealed record AdminBinding(int Port, Uri Origin, bool Unix)
+internal sealed record AdminBinding(int Port, Uri Origin, bool Unix, bool Bridge = false)
 {
-    internal static AdminBinding? Parse(int port, string? origin, bool unix, int servicePort)
+    internal static AdminBinding? Parse(int port, string? origin, bool unix, int servicePort, bool bridge = false)
     {
+        if (bridge && unix) throw new CommandError("管理后台不能同时使用容器桥接和 Unix 套接字");
         if (port == 0 && origin == null && !unix) return null;
         if (port is < 1024 or > 65535 || port == servicePort)
             throw new ArgumentException("管理端口须在 1024 至 65535 之间，并与设备端口分开");
         var address = origin == null ? new Uri($"http://127.0.0.1:{port}") : Registry.EndpointOrigin(origin);
-        return new(port, address, unix);
+        return new(port, address, unix, bridge);
     }
 }
 
@@ -50,6 +51,10 @@ internal static class AdminHost
     // on the public mTLS listener can never select an administrative endpoint.
     internal static WebApplication Build(AdminBinding binding, string home, Registry? store)
     {
+        // A Docker bridge needs a non-loopback listener inside the container.
+        // Never make an unauthenticated first-run wizard reachable this way.
+        if (binding.Bridge && store == null)
+            throw new CommandError("容器桥接不允许开放安装向导，请先设置 AWA_SETUP=true 和管理员密码");
         if (!AdminFiles.Available)
             throw new CommandError("缺少管理页面，请运行 scripts/build-server.sh 重新发布中心");
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
@@ -82,7 +87,8 @@ internal static class AdminHost
             options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(20);
             if (binding.Unix)
                 options.ListenUnixSocket(Path.Combine(home, "admin.sock"), l => l.Protocols = HttpProtocols.Http1);
-            else options.Listen(IPAddress.Loopback, binding.Port, l => l.Protocols = HttpProtocols.Http1);
+            else options.Listen(binding.Bridge ? IPAddress.Any : IPAddress.Loopback,
+                binding.Port, l => l.Protocols = HttpProtocols.Http1);
         });
         var app = builder.Build();
         var origin = binding.Origin.GetLeftPart(UriPartial.Authority);

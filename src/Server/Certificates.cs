@@ -15,14 +15,14 @@ internal sealed class Certificates : IDisposable
     public Certificates(string dir)
     {
         issuer = LoadKeypair(dir, "devices");
-        Server = LoadKeypair(dir, "https");
+        Server = LoadKeypair(dir, "https", forTls: true);
         IssuerPublic = X509CertificateLoader.LoadCertificate(issuer.RawData);
     }
 
     public static string Id(X509Certificate2 certificate) =>
         Convert.ToHexStringLower(SHA256.HashData(certificate.PublicKey.ExportSubjectPublicKeyInfo()));
 
-    internal static X509Certificate2 LoadKeypair(string dir, string name)
+    internal static X509Certificate2 LoadKeypair(string dir, string name, bool forTls = false)
     {
         using var cert = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(dir, $"{name}.crt"));
         using var key = ECDsa.Create();
@@ -30,7 +30,17 @@ internal sealed class Certificates : IDisposable
         try
         {
             key.ImportPkcs8PrivateKey(privateData, out _);
-            return cert.CopyWithPrivateKey(key);
+            var pair = cert.CopyWithPrivateKey(key);
+            if (!forTls || !OperatingSystem.IsWindows()) return pair;
+            // Schannel requires a key container. Import only the HTTPS leaf in
+            // the current user profile and let disposal release the temporary key.
+            using (pair)
+            {
+                string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                byte[] pfx = pair.Export(X509ContentType.Pkcs12, password);
+                try { return X509CertificateLoader.LoadPkcs12(pfx, password, X509KeyStorageFlags.UserKeySet); }
+                finally { CryptographicOperations.ZeroMemory(pfx); }
+            }
         }
         finally { CryptographicOperations.ZeroMemory(privateData); }
     }
