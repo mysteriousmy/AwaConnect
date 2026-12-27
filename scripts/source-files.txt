@@ -78,7 +78,9 @@ docs/quickstart.md
 docs/recovery.md
 docs/release.md
 docs/releases/v0.1.1.md
+docs/releases/v0.1.2.md
 docs/verification/0.1.1.md
+docs/verification/0.1.2.md
 docs/verification/README.md
 docs/verification/android.md
 docs/verification/data/gc.json
@@ -103,6 +105,8 @@ docs/wiki/Android-zh-CN.md
 docs/wiki/Android.md
 docs/wiki/Command-line-zh-CN.md
 docs/wiki/Command-line.md
+docs/wiki/Docker-zh-CN.md
+docs/wiki/Docker.md
 docs/wiki/First-connection-zh-CN.md
 docs/wiki/First-connection.md
 docs/wiki/Home-zh-CN.md
@@ -150,6 +154,8 @@ docs/wiki/images/center-setup.png
 docs/wiki/images/center-storage.png
 docs/wiki/images/dashboard.png
 docs/wiki/images/daylight.png
+docs/wiki/images/docker-devices.png
+docs/wiki/images/docker-login.png
 docs/wiki/images/home-hero.png
 docs/wiki/images/incoming.png
 docs/wiki/images/invitation.png
@@ -220,6 +226,7 @@ scripts/AwaConnect.Build/Binaries.cs
 scripts/AwaConnect.Build/Common.cs
 scripts/AwaConnect.Build/Corresponding.cs
 scripts/AwaConnect.Build/Distribution.cs
+scripts/AwaConnect.Build/DockerDownloads.cs
 scripts/AwaConnect.Build/FontSubset.cs
 scripts/AwaConnect.Build/Handbook.cs
 scripts/AwaConnect.Build/HandbookCatalog.cs
@@ -263,6 +270,13 @@ scripts/deploy/compose/.dockerignore
 scripts/deploy/compose/Dockerfile
 scripts/deploy/compose/admin.yaml
 scripts/deploy/compose/compose.yaml
+scripts/deploy/compose/example.env
+scripts/deploy/compose/headless.yaml
+scripts/deploy/compose/install.sh.in
+scripts/deploy/compose/no-stun.yaml
+scripts/deploy/compose/quic.yaml
+scripts/deploy/compose/secrets.yaml
+scripts/deploy/compose/start.sh
 scripts/deploy/launchd/org.awaconnect.agent.plist
 scripts/deploy/linux/AppRun
 scripts/deploy/linux/PKGBUILD.in
@@ -604,6 +618,7 @@ tests/AwaConnect.Tests/RegistryTests.cs
 tests/AwaConnect.Tests/packages.lock.json
 tests/android/build-lab.sh
 tests/android/verify-emulator.sh
+tests/docker/verify.sh
 tests/openwrt/fetch.sh
 tests/openwrt/guest.sh
 tests/openwrt/init.sh
@@ -612,6 +627,7 @@ tests/ui/close-window.c
 tests/ui/console.mjs
 tests/ui/databases.sh
 tests/ui/desktop.sh
+tests/ui/docker.mjs
 tests/ui/guide.mjs
 tests/ui/package-lock.json
 tests/ui/package.json

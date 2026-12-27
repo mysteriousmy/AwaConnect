@@ -54,7 +54,7 @@ if [[ $1 != android && $1 != openwrt ]]; then
     (cd src/Admin && pnpm --store-dir "$AWA_PNPM_STORE" store add /inputs/admin/*.tgz --offline --ignore-scripts)
 fi
 if [[ $1 == server ]]; then
-    for rid in linux-x64 linux-arm64; do
+    for rid in linux-x64 linux-arm64 win-x64 win-arm64; do
         scripts/build-server.sh "$rid"
         scripts/awa package server "$rid"
     done
@@ -73,7 +73,7 @@ if [[ $1 != openwrt ]]; then
     server=(linux-x64)
     clients=(linux-x64)
     if [[ $1 == all || $1 == desktop ]]; then
-        server+=(linux-arm64)
+        server+=(linux-arm64 win-x64 win-arm64)
         clients+=(linux-arm64 win-x64 win-arm64 osx-x64 osx-arm64)
     fi
     for rid in "${server[@]}"; do

@@ -11,7 +11,8 @@
 | Situation | First guide | What you need |
 | --- | --- | --- |
 | Just a computer and a phone | [Independent pairing](First-connection.md) | A reachable path and access to both screens, at least during approval |
-| Several personal devices | [Install a center](Self-hosting.md), then [Personal mode](Personal-mode.md) | A Linux host, an administrator and a separate device account |
+| Several personal devices | [Windows or Linux](Self-hosting.md), then [Personal mode](Personal-mode.md) | An administrator and a separate device account |
+| A new Docker host or NAS | [Docker and Compose](Docker.md) | Linux x64 or ARM64 and a reachable DNS name or IP |
 | A friend's device, separate trust policies or custom ports | [Advanced mode](Advanced-mode.md) | Device approval, verified identities and explicit grants |
 | A computer without a desktop | [CLI](Command-line.md) | A CLI archive for that OS and processor |
 | A home router | [OpenWrt](OpenWrt.md) | An exact ABI match and a way to recover the router |

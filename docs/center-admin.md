@@ -1,6 +1,6 @@
 # 使用中心管理后台
 
-Linux x64 和 ARM64 的 `awaconnect-server` 内置管理网页和 Web API。适合一个人管理自己的设备。默认仅在本机回环地址开放管理页，设备登记和中继端口始终没有管理路由。客户端的 Web 控制台仍由各设备独立开启，负责本机共享和映射。
+Linux 和 Windows 的 x64、ARM64 中心都内置管理网页和 Web API。原生运行默认只在本机回环地址开放管理页，设备登记和中继端口始终没有管理路由。客户端的 Web 控制台由各设备独立开启，负责本机共享和映射。[Windows 与 Linux 安装向导](wiki/Self-hosting-zh-CN.md)和 [Docker 预配置](wiki/Docker-zh-CN.md)均可使用同一个后台。
 
 ![个人中心展示已批准的设备、共享范围及离线有效期](media/personal-center.png)
 
@@ -87,10 +87,12 @@ ExecStart=/opt/awaconnect/server/awaconnect-server --data /var/lib/awaconnect --
 
 ### Docker Compose
 
-容器默认将数据保存在 `/state`，基础镜像显式使用 `--admin-port 0`。使用 `admin.yaml` 通过私有套接字访问管理页。首次安装跳过 `init`，启动时不带 `--wait`，向导完成后健康检查才会通过。设备地址请填主机可达地址，在容器内监听 `0.0.0.0`，端口须与 Compose 发布配置一致。无需映射管理端口。
+容器默认将数据保存在 `/state`。单独运行镜像时默认关闭管理端口。随包 `compose.yaml` 对已初始化的中心启用管理桥接，只在宿主机 `127.0.0.1:7450` 发布。使用 `start.sh` 或填好 `.env` 自动初始化后，打开该地址直接登录。管理域名可用 `AWA_ADMIN_ORIGIN=https://panel.example.com`，更改后按下节配置代理。桥接模式拒绝提供无密码向导。
+
+如果希望手动安装，可在 `.env` 设置 `AWA_STATE_DIR=/var/lib/awacontainer`，按[部署手册](deployment.md)准备该私有目录，使用 `admin.yaml` 仅通过 Unix 套接字访问。首次安装跳过 `init`，启动时不带 `--wait`，向导完成后健康检查才会通过。设备地址请填主机可达地址，在容器内监听 `0.0.0.0`，端口须与 Compose 发布配置一致。
 
 ```bash
-docker compose -f compose.yaml -f admin.yaml up -d --no-build
+docker compose -f compose.yaml -f admin.yaml up -d --build
 ```
 
 在自己的电脑上使用有权访问该套接字的 SSH 账号，将远端路径换成宿主机实际的 `$AWA_STATE_DIR/admin.sock`。
@@ -99,7 +101,7 @@ docker compose -f compose.yaml -f admin.yaml up -d --no-build
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:7450:/var/lib/awacontainer/admin.sock user@server
 ```
 
-在浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/) 进入向导或登录。保留目录的 0700 权限。若 SSH 账号无法访问该目录，可由授权管理员在服务器上使用受控的代理。不要放宽整个目录或私钥权限。后续更新继续指定两个 Compose 文件。要禁用管理页，重新用单个 `compose.yaml` 执行 `up -d --no-build --wait`。
+在浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/) 进入向导或登录。保留目录的 0700 权限。若 SSH 账号无法访问该目录，可由授权管理员在服务器上使用受控的代理。不要放宽整个目录或私钥权限。后续更新继续指定两个 Compose 文件。要关闭已初始化中心的管理页，执行 `docker compose -f compose.yaml -f headless.yaml up -d --no-build --wait`。
 
 ### 可选的独立 HTTPS 域名
 

@@ -13,6 +13,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         ("Home", "Overview", "使用手册"),
         ("First-connection", "Scan & pair", "扫码配对"),
         ("Self-hosting", "Install the center", "部署中心"),
+        ("Docker", "Docker & Compose", "Docker 部署"),
         ("Personal-mode", "Personal mode", "个人模式"),
         ("Remote-access", "Streaming & remote apps", "串流与远程访问"),
         ("Android", "Android walkthrough", "安卓手机实操"),
@@ -45,6 +46,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         foreach (var asset in new[] { "LICENSE", "assets/awaconnect.svg", "docs/handbook/manual.css", "docs/handbook/manual.js" })
             File.Copy(Combine(Root, asset), Combine(tree, GetFileName(asset)));
         var files = manifest == null ? null : LoadCatalog(manifest, tree, Combine(Root, "assets/keys", "awaconnect.pub"));
+        if (files != null) DockerDownloads.Generate(tree, files);
         foreach (bool zh in new[] { false, true }) new Handbook(zh, tree, files).Render();
         Directory.Move(tree, target);
         Console.WriteLine($"Generated {Topics.Length * 2} pages with {files?.Count ?? 0} verified downloads in {target}");

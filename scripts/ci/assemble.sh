@@ -24,7 +24,7 @@ for rid in linux-x64 linux-arm64 osx-x64 osx-arm64 win-arm64 win-x64; do
     scripts/awa package desktop "$rid" --no-web
     scripts/awa package cli "$rid"
 done
-chmod +x artifacts/linux-*/server/awaconnect-server artifacts/openwrt/*/awaconnect
+chmod +x artifacts/linux-*/server/awaconnect-server artifacts/win-*/server/awaconnect-server.exe artifacts/openwrt/*/awaconnect
 for category in source server openwrt web; do scripts/awa package "$category"; done
 scripts/awa corresponding
 

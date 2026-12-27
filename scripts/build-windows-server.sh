@@ -58,14 +58,15 @@ cargo build -p awaconnect-quic-relay --locked --target "$triple" --lib --release
 archive="${CARGO_TARGET_DIR:-$PWD/target}/$triple/release/awaconnect_quic_relay.lib"
 
 # SQLite 3.55.0 public-domain amalgamation. Fail closed on any cache mismatch.
-zip="$tools/sqlite-amalgamation-3550000.zip"
-if [[ ! -f "$zip" ]]; then
+source_dir=${AWA_SERVER_ARCHIVES:-$tools}
+zip="$source_dir/sqlite-amalgamation-3550000.zip"
+if [[ ! -f "$zip" && -z ${AWA_SERVER_ARCHIVES:-} ]]; then
     curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
         https://sqlite.org/2026/sqlite-amalgamation-3550000.zip -o "$zip.part"
     mv "$zip.part" "$zip"
 fi
 pin="$PWD/scripts/windows-sqlite.sha256"
-(cd "$tools" && sha256sum --check --strict "$pin")
+(cd "$source_dir" && sha256sum --check --strict "$pin")
 unzip -p "$zip" sqlite-amalgamation-3550000/sqlite3.c > "$tools/sqlite3.c"
 "$tools/cc" "${cflags[@]}" -Os -DNDEBUG -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_COLUMN_METADATA \
     -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_TEMP_STORE=2 \

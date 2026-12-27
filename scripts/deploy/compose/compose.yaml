@@ -1,7 +1,8 @@
 name: awaconnect
 services:
   center:
-    image: "${AWA_IMAGE:-awaconnect-server:0.1.1}"
+    image: "${AWA_IMAGE:-awaconnect-server:0.1.2}"
+    build: .
     pull_policy: never
     restart: unless-stopped
     user: "1654:1654"
@@ -16,16 +17,47 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
     volumes:
-      - type: bind
-        source: "${AWA_STATE_DIR:?Set AWA_STATE_DIR to a private absolute path}"
-        target: /state
-        bind:
-          create_host_path: false
+      - "${AWA_STATE_DIR:-center-data}:/state"
+    # Bind only the device ports to AWA_BIND. Never publish admin on all interfaces.
     ports:
       - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
-      - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/udp"
+      - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}/udp"
+      - "127.0.0.1:${AWA_ADMIN_PORT:-7450}:${AWA_ADMIN_PORT:-7450}/tcp"
+    environment:
+      AWA_SETUP: "${AWA_SETUP:-true}"
+      AWA_ADMIN_BRIDGE: "true"
+      AWA_ADMIN_PORT: "${AWA_ADMIN_PORT:-7450}"
+      AWA_ADMIN_ORIGIN:
+      AWA_LISTEN: "${AWA_LISTEN:-0.0.0.0}"
+      AWA_HOST:
+      AWA_ENDPOINT:
+      AWA_PORT: "${AWA_PORT:-7443}"
+      AWA_STUN_PORT:
+      AWA_TITLE:
+      AWA_ADMIN_ACCOUNT:
+      AWA_ADMIN_PASSWORD:
+      AWA_ADMIN_PASSWORD_FILE:
+      AWA_PERSONAL_ACCOUNT:
+      AWA_PERSONAL_PASSWORD:
+      AWA_PERSONAL_PASSWORD_FILE:
+      AWA_RELAY:
+      AWA_LEASE_SECONDS:
+      AWA_MAX_RELAYS:
+      AWA_RELAY_MBPS:
+      AWA_RELAY_BYTES:
+      AWA_DB_DRIVER:
+      AWA_DB_HOST:
+      AWA_DB_PORT:
+      AWA_DB_NAME:
+      AWA_DB_USER:
+      AWA_DB_PASSWORD:
+      AWA_DB_PASSWORD_FILE:
+      AWA_DB_TLS:
+      AWA_DATABASE_CA:
     logging:
       driver: local
       options:
         max-size: "5m"
         max-file: "2"
+volumes:
+  center-data: {}

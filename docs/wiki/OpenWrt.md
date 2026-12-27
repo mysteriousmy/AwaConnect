@@ -31,7 +31,7 @@ free
 
 Stop if the firmware only has `opkg` or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires `luci-base` and `rpcd`. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.
 
-1. [Verify](Updates.md) `AwaConnect-0.1.1-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.1.1-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
+1. [Verify](Updates.md) `AwaConnect-0.1.2-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.1.2-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
 2. Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or `scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/` in another terminal.
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.
 
 ```sh
-set -- ./awaconnect-0.1.1-r1.apk ./luci-app-awaconnect-0.1.1-r1.apk ./awaconnect-web-0.1.1-r1.apk
+set -- ./awaconnect-0.1.2-r1.apk ./luci-app-awaconnect-0.1.2-r1.apk ./awaconnect-web-0.1.2-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```

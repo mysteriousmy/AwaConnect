@@ -6,7 +6,7 @@ public sealed class MaintainerTests
     public void ReleaseHasEveryCanonicalDownloadExactlyOnce()
     {
         var files = Maintainer.Packages();
-        Assert.Equal(42, files.Count);
+        Assert.Equal(44, files.Count);
         Assert.Equal(2, files.Count(name => name.EndsWith(".apk")));
         Assert.Equal(2, files.Count(name => name.EndsWith(".pkg.tar.zst")));
         var targets = files.Select(name => Release.Target(VersionName, name));

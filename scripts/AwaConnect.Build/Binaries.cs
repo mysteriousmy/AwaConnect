@@ -95,6 +95,16 @@ internal static class Binaries
     public static byte[] Server(string file, string rid)
     {
         var data = File.ReadAllBytes(file);
+        if (rid.StartsWith("win-"))
+        {
+            if (!VerifyPe(data, rid)) return data;
+            using var directory = new Scratch();
+            var plain = directory.In("server.exe");
+            Unpack(file, plain);
+            data = File.ReadAllBytes(plain);
+            VerifyPe(data, rid, "plain");
+            return data;
+        }
         if (data.AsSpan(0, Math.Min(4096, data.Length)).IndexOf("UPX!"u8) >= 0)
         {
             VerifyElf(data, rid, packed: true);

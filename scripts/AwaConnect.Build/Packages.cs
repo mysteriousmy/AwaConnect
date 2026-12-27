@@ -7,6 +7,7 @@ namespace AwaConnect.Build;
 internal static class Downloads
 {
     internal static readonly string[] Linux = ["linux-x64", "linux-arm64"];
+    internal static readonly string[] Servers = [.. Linux, "win-x64", "win-arm64"];
     internal static readonly Dictionary<string, (byte Bits, byte Order, int Machine)> Routers = new()
     {
         ["mips_24kc"] = (1, 2, 8),
@@ -36,9 +37,9 @@ internal static class Downloads
             items.Add("desktop-" + rid, rid + ext);
             items.Add("desktop-lean-" + rid, rid + "-lean" + ext);
             items.Add("cli-" + rid, rid + "-cli" + ext);
+            if (Servers.Contains(rid)) items.Add("server-" + rid, rid + "-server" + ext);
             if (linux)
             {
-                items.Add("server-" + rid, rid + "-server.tar.gz");
                 items.Add("desktop-" + rid + "-deb", rid + ".deb");
                 items.Add("desktop-" + rid + "-appimage", rid + ".AppImage");
                 items.Add("desktop-" + rid + "-arch", rid.EndsWith("x64") ? "x86_64" : "aarch64");

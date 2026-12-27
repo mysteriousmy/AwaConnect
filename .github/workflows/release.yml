@@ -114,6 +114,9 @@ jobs:
           retention-days: 4
           compression-level: 0
 
+  windows-server:
+    uses: ./.github/workflows/windows-server.yml
+
   win7:
     name: desktop-win-x64 · Windows 7 compatibility
     runs-on: windows-2025
@@ -167,7 +170,7 @@ jobs:
 
   assemble:
     name: Check all native packages and run the CLI integration test
-    needs: [tests, web, inventory, native, win7, android]
+    needs: [tests, web, inventory, native, windows-server, win7, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -237,6 +240,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  containers:
+    needs: assemble
+    name: Docker Compose · ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+      - name: Initialize and recreate the packaged center
+        env:
+          RID: ${{ matrix.rid }}
+        run: bash tests/docker/verify.sh artifacts/packages/AwaConnect-*-"$RID"-server.tar.gz
 
   bionic:
     needs: assemble

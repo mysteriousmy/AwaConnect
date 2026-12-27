@@ -4,7 +4,9 @@ $ErrorActionPreference = 'Stop'
 $tag = 'AwaConnect-' + $env:AWA_FIREWALL_TAG
 $op = $env:AWA_FIREWALL_OP
 if ($tag -cnotmatch '^AwaConnect-[a-f0-9]{16}$' -or $op -notmatch '^(probe|allow|remove)$') { exit 2 }
-$fw = New-Object -ComObject HNetCfg.FwPolicy2
+# Avoid loading the entire PowerShell Utility module on a cold start.
+# Its New-Object command can exceed the probe timeout on ARM64.
+$fw = [System.Activator]::CreateInstance([System.Type]::GetTypeFromProgID('HNetCfg.FwPolicy2'))
 $active = 0
 $current = [int]$fw.CurrentProfileTypes
 foreach ($flag in 1,2,4) {
@@ -65,7 +67,7 @@ foreach ($token in ($env:AWA_FIREWALL_PORTS -split ' ')) {
         $index++
         $name = "$tag $index"
         if ($seen.ContainsKey($name) -and !$owned.ContainsKey($name)) { exit 1 }
-        $rule = New-Object -ComObject HNetCfg.FwRule
+        $rule = [System.Activator]::CreateInstance([System.Type]::GetTypeFromProgID('HNetCfg.FwRule'))
         $rule.Name = $name
         $rule.Description = "$tag $token $scope"
         $rule.Grouping = $tag

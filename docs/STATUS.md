@@ -1,6 +1,6 @@
 # AwaConnect 平台与验证范围
 
-**0.1.1** · [发行说明](releases/v0.1.1.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.1.1.md) · [复现方法](verification/README.md)
+**0.1.2** · [发行说明](releases/v0.1.2.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.1.2.md) · [复现方法](verification/README.md)
 
 ## 个人模式与高级模式
 
@@ -10,13 +10,13 @@
 
 ## 开机启动与防火墙
 
-[桌面和命令行](wiki/System-service-zh-CN.md)区分开机运行的系统服务与登录启动项。关闭界面可保留后台连接。防火墙放行需用户批准，重启后保留。Linux 中心只对实际设备监听生成放行方案。OpenWrt 使用 LuCI 或 `awactl` 管理持久规则。Android 由系统管理网络权限和后台运行。
+[桌面和命令行](wiki/System-service-zh-CN.md)区分开机运行的系统服务与登录启动项。关闭界面可保留后台连接。防火墙放行需用户批准，重启后保留。原生 Linux 与 Windows 中心只对实际设备监听生成放行方案。OpenWrt 使用 LuCI 或 `awactl` 管理持久规则。Android 由系统管理网络权限和后台运行。
 
 ## 中心管理与静态部署
 
-直接运行 `awaconnect-server`，默认使用工作目录内的 `./data` 并在 `http://127.0.0.1:7450/` 提供管理后台。请在受保护的环境完成首次安装，再允许其他管理员访问。管理界面内置于静态 Linux 服务程序。默认 SQLite，也可选择 MySQL、MariaDB 或 PostgreSQL。
+直接运行 `awaconnect-server`，默认使用工作目录内的 `./data` 并在 `http://127.0.0.1:7450/` 提供管理后台。请在受保护的环境完成首次安装，再允许其他管理员访问。Linux 静态版和 Windows 原生版均内置管理页面，均发布 x64 与 ARM64。Windows 中心要求 Windows 11 或 Server 2022 及以上。默认 SQLite，也可选择 MySQL、MariaDB 或 PostgreSQL。
 
-[初始化与管理](center-admin.md) · [systemd 和 Compose 部署](deployment.md) · [备份恢复](recovery.md)
+[初始化与管理](center-admin.md) · [Docker 一键部署](wiki/Docker-zh-CN.md) · [systemd 和容器运维](deployment.md) · [备份恢复](recovery.md)
 
 ## 平台边界
 

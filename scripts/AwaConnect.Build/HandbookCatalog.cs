@@ -105,8 +105,10 @@ internal sealed partial class Handbook
                 "桌面包已经包含命令行工具。无桌面系统可以单独下载下面的包。") + Guide("Command-line", "CLI guide", "命令行教程"),
             [.. Pair("cli-linux", "Linux"), .. Pair("cli-win", "Windows"), .. Pair("cli-osx", "macOS")]);
         Section("center", Say("Self-hosted center", "自建中心"),
-            Say("Static Linux server with an embedded admin console.", "静态 Linux 服务程序，内置管理界面。") +
-            Guide("Self-hosting", "Installation guide", "部署说明"), Pair("server-linux", "Linux"));
+            Say("Linux archives include Docker Compose. Windows requires Windows 11 or Server 2022 or later. Both include the admin console.",
+                "Linux 包含 Docker Compose。Windows 要求 Windows 11 或 Server 2022 及以上。两者均内置管理界面。") +
+            Guide("Self-hosting", "Installation guide", "部署说明") +
+            Guide("Docker", "Docker & Compose", "Docker 部署"), [.. Pair("server-linux", "Linux"), .. Pair("server-win", "Windows")]);
         Section("openwrt", "OpenWrt",
             Say("The signed bundle contains six router architectures, a LuCI app and a local Web console. Check your ABI before installing.",
                 "签名合集包含 6 种路由器架构、LuCI 应用和本地 Web 控制台。请在安装前核对 ABI。") +

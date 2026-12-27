@@ -103,8 +103,8 @@ internal sealed class ServerFirewall(string home) : IDisposable
             StandardErrorEncoding = Encoding.UTF8
         };
         launch.Environment.Clear();
-        foreach (string name in new[] { "SystemRoot", "windir", "USERPROFILE", "TEMP", "TMP", "ProgramData",
-                                        "ProgramFiles", "LOCALAPPDATA", "APPDATA", "ComSpec" })
+        foreach (string name in new[] { "SystemRoot", "windir", "SystemDrive", "USERPROFILE", "TEMP", "TMP",
+                                        "ProgramData", "ProgramFiles", "LOCALAPPDATA", "APPDATA", "ComSpec" })
             if (Environment.GetEnvironmentVariable(name) is { } value) launch.Environment[name] = value;
         launch.Environment["PATH"] = system;
         launch.Environment["PSModulePath"] = Path.Combine(system, "WindowsPowerShell", "v1.0", "Modules");
@@ -153,10 +153,17 @@ internal sealed class ServerFirewall(string home) : IDisposable
             : LinuxCommand(op, tokens, scope, manager, zone);
         using var timeout = new CancellationTokenSource();
         if (op == "probe") timeout.CancelAfter(TimeSpan.FromSeconds(12));
-        var output = await Process.RunAndCaptureTextAsync(launch, timeout.Token);
-        if (output.ExitStatus.Canceled || output.ExitStatus.ExitCode != 0)
-            throw new CommandError("防火墙操作未完成，请检查管理员权限、现有规则和系统服务。");
-        return output.StandardOutput.Trim();
+        try
+        {
+            var output = await Process.RunAndCaptureTextAsync(launch, timeout.Token);
+            if (output.ExitStatus.Canceled || output.ExitStatus.ExitCode != 0)
+                throw new CommandError("防火墙操作未完成，请检查管理员权限、现有规则和系统服务。");
+            return output.StandardOutput.Trim();
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new CommandError("检查系统防火墙超时，请稍后重试或手动检查入站规则。");
+        }
     }
 
     private async Task<FirewallStatus> InspectAsync(string scope)

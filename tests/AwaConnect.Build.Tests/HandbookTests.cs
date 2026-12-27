@@ -52,7 +52,7 @@ public sealed class HandbookTests : IDisposable
         Assert.Equal($"{Repository}/releases/tag/v{VersionName}", page.Link);
         Assert.Contains(chinese ? "openwrt-zh-CN.html" : "openwrt.html", page.Html);
         var rows = Regex.Matches(page.Html, """<div class="choice">.*?</details></div>""", RegexOptions.Singleline);
-        Assert.Equal(42, rows.Count);
+        Assert.Equal(44, rows.Count);
         var links = rows.Select(m => m.Value).ToArray();
         foreach (string target in Downloads.Suffixes.Keys)
         {
@@ -65,6 +65,7 @@ public sealed class HandbookTests : IDisposable
         foreach (string name in new[] { $"awaconnect-bin-{VersionName}-1-aarch64.pkg.tar.zst",
             $"awaconnect-bin-{VersionName}-1-x86_64.pkg.tar.zst", $"{Product}-linux-x64.AppImage",
             $"{Product}-linux-arm64.deb", $"{Product}-win-x64-setup.exe", $"{Product}-linux-x64-cli.tar.gz",
+            $"{Product}-win-x64-server.zip", $"{Product}-win-arm64-server.zip",
             $"{Product}-openwrt-apk.tar.gz", $"{Product}-android-arm64.apk" })
             Assert.Contains($"title=\"{name}\"", page.Html);
     }
@@ -83,6 +84,34 @@ public sealed class HandbookTests : IDisposable
         if (mode == "tamper") File.AppendAllText(Input, " ");
         string site = MakeDir(dir.In("site"));
         Reject(() => Handbook.LoadCatalog(Input, site, PublicKey));
+    }
+
+    [Fact]
+    public void DockerSetupPinsBothSignedServerArchivesWithoutBundlingSecrets()
+    {
+        Sign();
+        string site = MakeDir(dir.In("site"));
+        DockerDownloads.Generate(site, Handbook.LoadCatalog(Input, site, PublicKey));
+        string Local(string name) => File.ReadAllText(Combine(site, "docker", name));
+        string online = Local("compose.yaml");
+        string docker = Local("Dockerfile");
+        Assert.Contains("FROM payload-$${TARGETARCH} AS payload", online);
+        Assert.Contains("FROM payload-${TARGETARCH} AS payload", docker);
+        Assert.Contains("127.0.0.1:${AWA_ADMIN_PORT:-7450}", online);
+        Assert.Contains("USER 1654:1654", docker);
+        Assert.DoesNotContain("COPY . ", docker);
+        foreach (string arch in new[] { "x64", "arm64" })
+        {
+            string key = "server-linux-" + arch;
+            string digest = Sha(Utf8.GetBytes(key));
+            string url = $"{Repository}/releases/download/v{VersionName}/{Downloads.Name(key)}";
+            Assert.Contains($"--checksum=sha256:{digest} {url}", online);
+            Assert.Contains($"--checksum=sha256:{digest} {url}", docker);
+            Assert.Contains($"digest={digest}", Local("install.sh"));
+        }
+        Assert.DoesNotContain("@VERSION@", Local("install.sh"));
+        files["server-linux-arm64"]!["sha256"] = "untrusted";
+        Reject(() => DockerDownloads.Generate(site, files));
     }
 
     [Fact]

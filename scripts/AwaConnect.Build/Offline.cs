@@ -54,6 +54,8 @@ internal sealed class Offline
             yield return new("rust/" + row[1], row[0], "https://static.rust-lang.org/dist/2026-12-23/" + row[1]);
         foreach (var row in Rows("server-native.sha256"))
             yield return new("server/" + row[1], row[0], "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/" + row[1]);
+        foreach (var row in Rows("windows-sqlite.sha256"))
+            yield return new("server/" + row[1], row[0], "https://sqlite.org/2026/" + row[1]);
         foreach (var row in Rows("admin-archives.txt"))
         {
             string file = $"{GetFileName(row[1])}-{row[2]}.tgz";

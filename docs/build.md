@@ -15,11 +15,15 @@ Linux x64 构建机需要 Node.js 24、pnpm 12.30.1、Clang、LLD、llvm-objcopy
 ./scripts/setup-rust.sh
 ./scripts/build-server.sh linux-x64
 ./scripts/build-server.sh linux-arm64
+./scripts/build-server.sh win-x64
+./scripts/build-server.sh win-arm64
 ```
 
-每个目标只需带走 `artifacts/<目标>/server/awaconnect-server`。在目标机器上按[部署手册](deployment.md)初始化，按需[启用管理后台](center-admin.md)。构建阶段使用 pnpm 冻结锁文件、TypeScript 检查、Vite 和 Brotli，随后将 HTML、CSS、JS 和 SVG 作为程序集资源编入原生程序。相关设计参考[内嵌静态资源的示例](https://blog.darkthread.net/blog/aspnetcore-emb-static-files/)。需要更新界面时重新运行目标构建脚本。
+Windows 两个目标额外需要 `unzip` 和 `llvm-ar`。脚本从已锁定的 AotAnywhere 工具链调用 Zig，以[固定摘要](../scripts/windows-sqlite.sha256)检查 SQLite 源码，链接 SQLite、Quinn 和内嵌管理页，输出 `artifacts/<目标>/server/awaconnect-server.exe`。HTTPS 使用系统 Schannel，目标系统为 Windows 11 或 Windows Server 2022 及以上。可设 `AWA_WINDOWS_UPX=0` 构建启用 CFG 的未压缩版。旧的离线缓存需要重新执行 `offline fetch` 补齐 SQLite 源码。
 
-中心使用 [ASP.NET Core Minimal API 与 NativeAOT](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/native-aot)、请求委托生成器和 System.Text.Json 源生成上下文。普通 `dotnet build` 只用于开发，不会自动跑 pnpm。发布脚本选择 `linux-musl-x64` 或 `linux-musl-arm64`，用 [NativeAOT 静态链接设置](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/docs/compiling.md)和项目的[交叉工具链](../scripts/server-toolchain.cmake)构建目标 OpenSSL 适配层。两个架构使用匹配的 musl、SQLite、OpenSSL 和 LLVM 静态文件。ARM64 交叉链接依赖此自定义流程，升级 .NET SDK 或原生库时需重新验证。
+每个 Linux 目标只需带走 `artifacts/<目标>/server/awaconnect-server`。在目标机器上按[部署手册](deployment.md)初始化，按需[启用管理后台](center-admin.md)。构建阶段使用 pnpm 冻结锁文件、TypeScript 检查、Vite 和 Brotli，随后将 HTML、CSS、JS 和 SVG 作为程序集资源编入原生程序。相关设计参考[内嵌静态资源的示例](https://blog.darkthread.net/blog/aspnetcore-emb-static-files/)。需要更新界面时重新运行目标构建脚本。
+
+Linux 中心使用 [ASP.NET Core Minimal API 与 NativeAOT](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/native-aot)、请求委托生成器和 System.Text.Json 源生成上下文。普通 `dotnet build` 只用于开发，不会自动跑 pnpm。发布脚本选择 `linux-musl-x64` 或 `linux-musl-arm64`，用 [NativeAOT 静态链接设置](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/docs/compiling.md)和项目的[交叉工具链](../scripts/server-toolchain.cmake)构建目标 OpenSSL 适配层。两个架构使用匹配的 musl、SQLite、OpenSSL 和 LLVM 静态文件。ARM64 交叉链接依赖此自定义流程，升级 .NET SDK 或原生库时需重新验证。
 
 业务表由 [FreeSql Code First](https://github.com/dotnetcore/FreeSql) 管理。参见 [CenterDatabase.cs](../src/Server/CenterDatabase.cs) 和 [Entities.cs](../src/Server/Entities.cs)。SQLite 使用 SqliteCore，MySQL 与 MariaDB 使用 MySqlConnector，PostgreSQL 使用 FreeSql.Provider.Custom 的 PostgreSQL 方言和 Npgsql 11。驱动均编入程序，无需独立数据库客户端。自动结构同步关闭。初始化、SQLite v1 升级和个人网络扩展按指定实体建表。SQLite 的 WAL 与结构版本使用 PRAGMA。
 
@@ -87,9 +91,9 @@ done
 
 Linux 桌面和 Agent 的交叉链接目标为 glibc 2.27。`scripts/awa check-compat` 从解压后的实际程序检查引用版本，`scripts/test-bionic.sh` 在 Ubuntu 18.04 镜像运行启动检查。中心使用静态 musl。macOS 由 AotAnywhere 链接存根生成 Mach-O，GitHub Actions 在 macOS 上合并通用程序并进行临时签名。运行仍受 CPU、窗口后端、系统库和驱动限制。
 
-上面的通用 Windows 构建适用于现代系统。正式版 x64 采用[兼容构建](../scripts/ci/build-windows.ps1)，配套 VS C++ 工具与 SDK、`x86_64-win7-windows-msvc` 标准库、[兼容链接设置](../scripts/WindowsCompatibility.targets)、YY-Thunks 和 VC-LTL5。Linux 构建机也可将 `AWA_WINDOWS_SDK` 指向已取得许可的 xwin SDK 目录并执行 `scripts/build-win7.sh`。Windows ARM64 继续使用现代目标。
+上面的通用 Windows 构建适用于现代系统。客户端正式版 x64 采用[兼容构建](../scripts/ci/build-windows.ps1)，配套 VS C++ 工具与 SDK、`x86_64-win7-windows-msvc` 标准库、[兼容链接设置](../scripts/WindowsCompatibility.targets)、YY-Thunks 和 VC-LTL5。Linux 构建机也可将 `AWA_WINDOWS_SDK` 指向已取得许可的 xwin SDK 目录并执行 `scripts/build-win7.sh`。Windows ARM64 继续使用现代目标。
 
-Windows 构建通过 [Wintun 校验工具](../scripts/AwaConnect.Build/Binaries.cs) 从 [Wintun 官网](https://www.wintun.net/) 获取 `wintun-0.14.1.zip` 并校验归档和对应架构 DLL 的 SHA-256。可用 `AWA_WINTUN_ARCHIVE` 指定已经核对的原始归档。离线缓存新增 `wintun/` 目录，旧缓存请补齐后再检查。
+Windows 客户端构建通过 [Wintun 校验工具](../scripts/AwaConnect.Build/Binaries.cs) 从 [Wintun 官网](https://www.wintun.net/) 获取 `wintun-0.14.1.zip` 并校验归档和对应架构 DLL 的 SHA-256。可用 `AWA_WINTUN_ARCHIVE` 指定已经核对的原始归档。离线缓存新增 `wintun/` 目录，旧缓存请补齐后再检查。
 
 ## Android
 
@@ -135,9 +139,9 @@ scripts/awa offline build "$archive/inputs" "$archive/rebuilt" --profile all
 
 | 配置 | 生成的归档 |
 |---|---|
-| `server` | 两种 Linux 静态中心及其内置管理页。无需安装 WASM 工作负载 |
+| `server` | Linux 静态中心和 Windows 原生中心各两种架构及其内置管理页。无需安装 WASM 工作负载 |
 | `linux-x64` | Linux x64 中心、桌面和 Web |
-| `desktop` | 两种 Linux 中心、六种桌面和 Web |
+| `desktop` | 四种中心、六种桌面和 Web |
 | `openwrt` | 六种路由器 ABI |
 | `all` | `desktop` 与 `openwrt`，共 15 个 |
 | `android` | 两种 ABI 的 APK 的归档和 Web，另需本地 SDK 与 JDK |

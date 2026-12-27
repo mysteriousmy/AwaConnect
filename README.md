@@ -29,7 +29,7 @@ The current UI is in Simplified Chinese. The English Wiki pairs the labels you'l
 | --- | --- |
 | Try two devices without a server | [Scan one invitation, compare a code, then share](docs/wiki/First-connection.md) |
 | Reach a home PC while away | [Personal mode](docs/wiki/Personal-mode.md) and [Sunshine / Moonlight, RDP or SSH](docs/wiki/Remote-access.md) |
-| Host a private center | [Install the Linux server, set up an administrator and add devices](docs/wiki/Self-hosting.md) |
+| Host a private center | [One-step Docker Compose setup](docs/wiki/Docker.md) or [the Windows and Linux setup wizard](docs/wiki/Self-hosting.md) |
 | Use a headless Linux PC or router with an Android phone | [CLI recipes](docs/wiki/Command-line.md), [Android walkthrough](https://mysteriousmy.github.io/AwaConnect/android.html) and [OpenWrt installation](docs/wiki/OpenWrt.md) |
 | Share a home NAS or connect several peers | [Virtual networks, restricted subnets and separate grants](docs/wiki/Advanced-mode.md) |
 | Keep working during a center outage | [Set offline permissions before leaving home](docs/wiki/Personal-mode.md#when-the-center-is-offline) |
@@ -46,7 +46,8 @@ Download a matching file from [Releases](https://github.com/mysteriousmy/AwaConn
 | macOS Intel / Apple silicon | `osx-universal.dmg` or universal ZIP | Copy AwaConnect.app into Applications. The universal build is ad hoc signed, without Apple notarization. |
 | Android | `android-arm64.apk` for most phones, `android-x64.apk` for x86-64 | Check the signing certificate. Install in place to keep pairings. |
 | Headless | `linux-x64-cli.tar.gz`, `win-x64-cli.zip` or `osx-arm64-cli.zip`, both CPUs on all three systems | Run `awaconnect -h`. No desktop or web server is required. |
-| Center | `linux-x64-server.tar.gz` or `linux-arm64-server.tar.gz` | Copy `server/awaconnect-server` to a private directory and run `./awaconnect-server`. |
+| Linux center · x64 / ARM64 | `linux-*-server.tar.gz` | Run `sh start.sh connect.example.org` for Docker Compose or `./server/awaconnect-server` for the native wizard. |
+| Windows center · x64 / ARM64 | `win-*-server.zip` | On Windows 11 or Server 2022 and later, run `server\awaconnect-server.exe`. No separate .NET runtime or Wintun is needed. |
 | OpenWrt | `openwrt-apk.tar.gz` for signed packages or one of six ABI archives | Choose the exact package ABI. [LuCI and Web console](docs/wiki/OpenWrt.md) |
 
 The full desktop archive includes an optional loopback WebAssembly console. The `*-lean.*` archive omits those assets. Both include the background service and CLI. The center has its own embedded React administration page.
@@ -83,7 +84,24 @@ When the local firewall is active, review the actual inbound listeners and scope
 
 ## Host a center
 
-Copy `server/awaconnect-server` to a private directory and run `./awaconnect-server` there without arguments. It uses `./data` and opens the admin UI at [127.0.0.1:7450](http://127.0.0.1:7450/). Keep that endpoint private until setup is complete. **The first person with access can create the administrator.** For a remote host use an SSH tunnel or a protected management network during setup.
+### Docker Compose on Linux
+
+For a **new** center, replace `connect.example.org` with a DNS name or IPv4 address your devices can reach. On an x64 or ARM64 Docker host with the Compose plugin, download and inspect the [installer](https://mysteriousmy.github.io/AwaConnect/docker/install.sh), then run it once.
+
+```sh
+curl -fsSL https://mysteriousmy.github.io/AwaConnect/docker/install.sh -o install.sh
+sh install.sh connect.example.org
+cd awaconnect-center
+docker compose ps
+```
+
+Already have the verified Linux server archive? From its extracted root just run `sh start.sh connect.example.org`. Both paths build the image locally and initialize SQLite. Device ports **7443/TCP and UDP** are published on all IPv4 interfaces for a remote host. The console stays on [127.0.0.1:7450](http://127.0.0.1:7450/). Save the **admin** password from `.secrets/admin` and the separate **devices** password from `.secrets/personal` in a password manager. Approve each device in the console.
+
+To choose the site name, accounts, storage and limits yourself, copy `example.env` to `.env`, set permissions to `600`, fill in the host, bind address and passwords, then run `docker compose up -d --build --wait`. See the [illustrated Docker guide](docs/wiki/Docker.md) for password files, external databases, plain Docker, optional QUIC relay and upgrades. Existing instances keep their configuration.
+
+### Windows or Linux without Docker
+
+Run `.\server\awaconnect-server.exe` on Windows or `./server/awaconnect-server` on Linux from a private working directory. Both use `./data`. Open [127.0.0.1:7450](http://127.0.0.1:7450/). **The first person with access can create the administrator.** For a remote host use an SSH tunnel or a protected management network during setup.
 
 The wizard defaults to SQLite. Advanced setup supports MySQL, MariaDB and PostgreSQL. Set a client-reachable device address and listener. The default device ports are TCP 7443 for control and UDP 7443 for address discovery. Keep these separate from the management website. [Full setup with screenshots](docs/wiki/Self-hosting.md).
 
@@ -114,6 +132,7 @@ scripts/setup-dotnet.sh
 bash scripts/build-admin.sh
 bash scripts/verify.sh unit
 scripts/build-server.sh linux-x64
+scripts/build-server.sh win-x64
 AWA_WITH_WEB=0 scripts/build-desktop.sh linux-x64
 ```
 

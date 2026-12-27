@@ -24,13 +24,19 @@ internal static class Distribution
 
     private static void Center(Package pkg, string rid)
     {
-        string exe = Combine(Artifacts, rid, "server", "awaconnect-server");
-        pkg.Program("server/awaconnect-server", exe, rid);
+        bool windows = rid.StartsWith("win-");
+        string program = windows ? "awaconnect-server.exe" : "awaconnect-server";
+        string exe = Combine(Artifacts, rid, "server", program);
+        pkg.Program("server/" + program, exe, rid);
         var bytes = Binaries.Server(exe, rid).AsSpan();
         Require(bytes.IndexOf(Utf8.GetBytes(VersionName)) >= 0 && bytes.IndexOf("Admin.index.html.br"u8) >= 0,
             "Wrong server version or missing embedded admin console");
-        foreach (string name in new[] { "Dockerfile", ".dockerignore", "compose.yaml", "admin.yaml" })
-            pkg.Add(name, Combine(Root, "scripts/deploy", "compose", name));
+        if (windows) return;
+        foreach (string name in new[] { "Docker.md", "Docker-zh-CN.md", "images/docker-login.png", "images/docker-devices.png" })
+            pkg.Add("docs/wiki/" + name, Combine(Root, "docs/wiki", name));
+        foreach (string name in new[] { "Dockerfile", ".dockerignore", "compose.yaml", "admin.yaml",
+            "quic.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml", "example.env", "start.sh" })
+            pkg.Add(name, Combine(Root, "scripts/deploy", "compose", name), executable: name == "start.sh");
         pkg.Add("awaconnect-server.service", Combine(Root, "scripts/deploy", "systemd", "awaconnect-server.service"));
     }
 
@@ -147,7 +153,7 @@ internal static class Distribution
         {
             ["desktop"] = DesktopRids,
             ["cli"] = DesktopRids,
-            ["server"] = Downloads.Linux,
+            ["server"] = Downloads.Servers,
             ["openwrt"] = [.. Downloads.Routers.Keys],
             ["web"] = ["browser-wasm"],
             ["source"] = ["src"]

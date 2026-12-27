@@ -1,5 +1,7 @@
 # 在自己的 Linux 主机部署中心
 
+个人使用优先阅读 [Docker 一键安装与全部环境变量](wiki/Docker-zh-CN.md)或 [Windows 和 Linux 原生向导](wiki/Self-hosting-zh-CN.md)。下文适合手动管理专用账号、systemd 和持久化路径。
+
 中心管理一个所有者的设备。选择**原生 systemd**或**单机 Compose**中的一种。两种方式使用同一套文件格式和管理命令。禁止把同一份状态挂给两个中心同时运行。
 
 示例面向已经核验的 `linux-x64-server.tar.gz` 或 `linux-arm64-server.tar.gz` 包。请从解包后的顶层目录执行。请先核对下载来源，公开发行流程见[版本校验](release.md)。Debian 13 x64 在隔离 KVM 中实际验证过，其他平台见[安装矩阵](platforms.md)。
@@ -46,7 +48,7 @@ if [[ -e /var/lib/awaconnect || -L /var/lib/awaconnect ]]; then exit 1; fi
 sudo useradd --system --user-group --no-create-home --home-dir /var/lib/awaconnect \
     --shell /usr/sbin/nologin awaconnect
 sudo install -d -o awaconnect -g awaconnect -m 0700 /var/lib/awaconnect
-release=/opt/awaconnect/versions/0.1.1
+release=/opt/awaconnect/versions/0.1.2
 sudo install -d -o root -g root -m 0755 /opt/awaconnect /opt/awaconnect/versions "$release"
 test ! -e "$release/server"
 sudo install -d -o root -g root -m 0755 "$release/server"
@@ -78,13 +80,17 @@ awacenter_native health
 
 ## 路径二 · Compose
 
-在解包根目录保留 `server/`、`Dockerfile`、`.dockerignore`、`compose.yaml` 和可选的 `admin.yaml`。使用支持 `--wait` 和 `bind.create_host_path` 的 Docker Compose v2。镜像构建使用 BuildKit 设置程序权限。先运行 `docker buildx version`，在 Debian 上可安装 `docker-buildx`，使用 Docker 官方软件源时安装 `docker-buildx-plugin`。镜像从 [scratch](https://docs.docker.com/build/building/base-images/) 构建，只复制匹配架构的中心程序，无需拉取基础镜像。容器内没有 shell，执行命令请直接指定可执行文件。可按[中心后台说明](center-admin.md)选择是否启用管理套接字。
+全新安装可直接在已校验的包根目录执行 `sh start.sh connect.example.org`，用设备直达的域名或 IPv4 代替示例。安装完成后 `admin` 和 `devices` 的密码分别存放在 `.secrets/admin` 与 `.secrets/personal`。管理页只发布到宿主机 `127.0.0.1:7450`。数据保存在项目命名卷。已有实例请勿重复执行，升级时保持原项目名和状态挂载，设置 `AWA_SETUP=false`。
+
+### 手动管理宿主目录并关闭管理页
+
+请保留解包根目录与所有 Compose 文件，使用支持 `!override` 的 Compose 2.24.4 或更高版本。镜像构建使用 BuildKit 设置程序权限。先运行 `docker buildx version`，在 Debian 上可安装 `docker-buildx`，使用 Docker 官方软件源时安装 `docker-buildx-plugin`。镜像从 [scratch](https://docs.docker.com/build/building/base-images/) 构建，只复制匹配架构的中心程序，无需拉取基础镜像。容器内没有 shell，执行命令请直接指定可执行文件。可按[中心后台说明](center-admin.md)选择是否启用管理套接字。
 
 这里以可操作 Docker 的管理员运行。容器内以数值 UID/GID 1654 运行。先确认这个 UID 在主机上不会赋予其他账户访问实例的权限。启用用户命名空间映射或 rootless Docker 时，使用实际映射后的宿主 UID/GID。服务需要新的、可写的 0700 目录。
 
 ```bash
 set -euo pipefail
-export AWA_IMAGE=awaconnect-server:0.1.1
+export AWA_IMAGE=awaconnect-server:0.1.2
 export AWA_STATE_DIR=/var/lib/awacontainer
 export AWA_BIND=127.0.0.1
 export AWA_PORT=7443
@@ -95,6 +101,7 @@ docker image inspect --format '{{.Id}}' "$AWA_IMAGE"
 docker compose config --quiet
 docker compose run --rm -T --no-deps center init --data /state \
     --endpoint https://127.0.0.1:7443 --listen 0.0.0.0
+export COMPOSE_FILE=compose.yaml:headless.yaml
 docker compose up -d --no-build --wait --wait-timeout 90
 awacenter_container() {
     docker compose exec -T center /opt/awaconnect/awaconnect-server "$@" --data /state
@@ -103,7 +110,7 @@ awacenter_container info
 awacenter_container health
 ```
 
-`--listen 0.0.0.0` 位于容器内，宿主绑定仍由 `AWA_BIND` 决定。跨设备时把 `AWA_BIND` 改为宿主有权开放的接口地址。在 `init` 中使用真实外部 HTTPS 地址，端口跟 `AWA_PORT` 一致。示例将同号 TCP 与 UDP 映射到宿主。若禁用 UDP 或使用独立端口，请同时调整 `compose.yaml` 中的 UDP 行并重新核验。Docker 对发布端口的处理见[官方端口发布说明](https://docs.docker.com/engine/network/port-publishing/)。
+`--listen 0.0.0.0` 位于容器内，宿主绑定仍由 `AWA_BIND` 决定。跨设备时把 `AWA_BIND` 改为宿主有权开放的接口地址。在 `init` 中使用真实外部 HTTPS 地址，端口跟 `AWA_PORT` 一致。示例将同号 TCP 与 UDP 映射到宿主。若禁用 UDP 或更改端口，请同步检查最终发布规则和实际监听。Docker 对发布端口的处理见[官方端口发布说明](https://docs.docker.com/engine/network/port-publishing/)。
 
 保留实际环境变量、镜像 ID 与配置副本。新终端也要使用同一组参数和工作目录。示例的 Compose 项目名是 `awaconnect`，不要与另一套部署复用。运行时不自动拉镜像。只读容器、临时 `/tmp`、无 Linux capabilities、受限进程与文件描述符、轮转日志和私有状态挂载都写在部署文件中。不要挂载 Docker 套接字或服务器私钥以外的其他宿主凭据。
 

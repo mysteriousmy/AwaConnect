@@ -13,7 +13,7 @@ internal sealed class Maintainer(long run, long serial)
     internal static readonly Dictionary<string, string[]> Groups = new()
     {
         ["packages"] = [..new[]{"desktop","desktop-lean","cli"}.SelectMany(g=>DesktopRids.Select(r=>g+"-"+r)),
-            ..Downloads.Linux.Select(r=>"server-"+r), ..Downloads.Routers.Keys.Select(r=>"openwrt-"+r),
+            ..Downloads.Servers.Select(r=>"server-"+r), ..Downloads.Routers.Keys.Select(r=>"openwrt-"+r),
             "web-browser-wasm","source","third-party-source"],
         ["installers-linux"] = [.. new[] { "deb", "appimage", "arch" }.SelectMany(g => Abis.Select(a => $"desktop-linux-{a}-{g}"))],
         ["installers-windows"] = [.. Abis.Select(a => $"desktop-win-{a}-setup")],

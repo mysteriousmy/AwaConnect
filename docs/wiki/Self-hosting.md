@@ -2,9 +2,31 @@
 
 [简体中文](Self-hosting-zh-CN.md) · [Handbook](Home.md) · [Download](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. Download and [verify](Updates.md) the Linux server archive that matches the host.
+Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. For automatic setup see [Docker and Compose](Docker.md). For native setup, download and [verify](Updates.md) the **server** archive matching the host.
 
 ## 1. Launch in a persistent, private directory
+
+### Windows 11 or Windows Server 2022 and later
+
+Choose `win-x64-server.zip` for Intel or AMD, `win-arm64-server.zip` for ARM64. The center relies on [Schannel TLS 1.3](https://learn.microsoft.com/en-us/windows/win32/secauthn/protocols-in-tls-ssl--schannel-ssp-). The Windows 7 compatibility build applies to the x64 **client**. The center includes the admin page, SQLite and Quinn. No .NET installation or virtual adapter is required.
+
+Extract the ZIP into a private local folder. Open `server`, then double-click `awaconnect-server.exe`. Keep the console open. If you prefer PowerShell, run this from the extracted package root. Use the same data path every time.
+
+```powershell
+.\server\awaconnect-server.exe --data "$env:LOCALAPPDATA\AwaConnect-Center\data"
+```
+
+Let the program create the final data directory on NTFS. It restricts access to the current account and rejects broad permissions or links. In a second PowerShell window, use the same account and path after setup.
+
+```powershell
+$state = "$env:LOCALAPPDATA\AwaConnect-Center\data"
+.\server\awaconnect-server.exe health --data $state
+.\server\awaconnect-server.exe firewall status --data $state
+```
+
+For a double-click launch, use the absolute path of the resulting `server\data` instead. Check the required scope before approving [permanent firewall rules](System-service.md). If needed, run the firewall command as the same user in an elevated terminal. For startup use a Task Scheduler task under the data owner's account with an absolute executable path and `--data` path. Stop the interactive process before starting the task. Keep a private backup before upgrading.
+
+### Linux
 
 The following example assumes the extracted server binary is in `./server/`. Run it as the ordinary account that will own the data. Use an absolute data path or always start it from the same directory.
 
@@ -17,6 +39,8 @@ cd "$HOME/awa-center"
 ```
 
 This is equivalent to `./awaconnect-server serve --data ./data --admin-port 7450`. Opening a different empty directory starts another setup wizard. Stop and check your working directory if you expected an existing instance.
+
+### Open the wizard on either system
 
 Open [the local setup page](http://127.0.0.1:7450/). **Keep the uninitialized wizard private.** On a remote host you can use an authenticated management network, or run this temporary tunnel on your laptop and browse to the same address.
 

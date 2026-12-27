@@ -10,7 +10,7 @@
 | --- | --- |
 | CLI 独立包 | 解压后的 `./awaconnect`，Windows 为 `.\awaconnect.exe` |
 | Linux deb、pacman 安装 | `awaconnect`，图形界面用 `awaconnect-ui` |
-| AppImage | `./AwaConnect-0.1.1-linux-x64.AppImage cli`，ARM64 选择对应文件 |
+| AppImage | `./AwaConnect-0.1.2-linux-x64.AppImage cli`，ARM64 选择对应文件 |
 | Linux 桌面归档 | `./agent/awaconnect` |
 | Windows 桌面归档 | `.\agent\awaconnect.exe` |
 | macOS | `/Applications/AwaConnect.app/Contents/Helpers/awaconnect` |

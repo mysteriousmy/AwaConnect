@@ -27,7 +27,7 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 | --- | --- |
 | 没有服务器，先试试电脑和手机 | [手机扫一次，电脑核对配对码](docs/wiki/First-connection-zh-CN.md) |
 | 在公司连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
-| 自建服务，统一管理设备 | [安装中心、创建账号、添加设备](docs/wiki/Self-hosting-zh-CN.md) |
+| 自建服务，统一管理设备 | [Docker Compose 一键部署](docs/wiki/Docker-zh-CN.md) · [Windows 和 Linux 安装向导](docs/wiki/Self-hosting-zh-CN.md) |
 | 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/cli.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
 | 让多台设备互通，或只访问一台 NAS | [高级模式、虚拟网卡和点对网](docs/wiki/Advanced-mode-zh-CN.md) |
 | 担心临时连不上中心 | [提前设置离线授权](docs/personal.md#中心停机时保持连接) |
@@ -46,7 +46,8 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 | macOS Intel / Apple 芯片 | `osx-universal.dmg` 或通用 ZIP | 拖入「应用程序」。通用包使用临时签名，未经 Apple 公证 |
 | Android | 多数手机选 `android-arm64.apk`，x86-64 设备选 `android-x64.apk` | 核对签名后覆盖安装，保留设备身份和配对 |
 | 无桌面主机 | `linux-x64-cli.tar.gz`、`win-x64-cli.zip` 或 `osx-arm64-cli.zip`，三个系统均有两种架构 | 解压后执行 `awaconnect -h` |
-| 中心服务器 | `linux-x64-server.tar.gz` 或 `linux-arm64-server.tar.gz` | 把 `server/awaconnect-server` 放到独立的私有目录，再执行 `./awaconnect-server` |
+| Linux 中心 · x64 / ARM64 | `linux-*-server.tar.gz` | 用 Docker 执行 `sh start.sh connect.example.org`，原生运行用 `./server/awaconnect-server` |
+| Windows 中心 · x64 / ARM64 | `win-*-server.zip` | Windows 11 或 Server 2022 及以上，运行 `server\awaconnect-server.exe`。无需另装 .NET 或 Wintun |
 | OpenWrt | `openwrt-apk.tar.gz` 含签名安装包，另有六种 ABI 的归档 | 查准确 ABI，按 [LuCI 与 Web 控制台图解](docs/wiki/OpenWrt-zh-CN.md)操作 |
 
 完整桌面版附带可选的本机 Web 控制台，`*-lean.*` 省去这部分资源。两种桌面包都能直接用 CLI。服务中心的管理后台已嵌入服务端程序。
@@ -83,7 +84,24 @@ awaconnect share moonlight --to Phone --for 2h
 
 ## 自建中心
 
-将解压后的 `server/awaconnect-server` 放在独立的私有目录内，在该目录下执行 `./awaconnect-server`，默认使用当前目录的 `./data`，在本机浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/)。**首次能打开向导的人可以创建管理员。** 初次安装在可信本机或受保护的管理网络完成，远程主机也可以临时用 SSH 转发。
+### Linux 用 Docker Compose 一键部署
+
+**首次安装**时，把 `connect.example.org` 换成设备能直达的域名或 IPv4 地址。在已安装 Docker 和 Compose 插件的 x64 或 ARM64 主机上下载并检查[安装脚本](https://mysteriousmy.github.io/AwaConnect/docker/install.sh)，再运行一次。
+
+```sh
+curl -fsSL https://mysteriousmy.github.io/AwaConnect/docker/install.sh -o install.sh
+sh install.sh connect.example.org
+cd awaconnect-center
+docker compose ps
+```
+
+已有校验过的 Linux 服务端包，解压后在顶层目录执行 `sh start.sh connect.example.org` 即可。两种方式都会在本机构建镜像、初始化 SQLite 并生成两套密码。使用远程域名时会在所有 IPv4 网卡发布 **7443/TCP 和 UDP**，后台只发布到服务器本机 [127.0.0.1:7450](http://127.0.0.1:7450/)。把 `.secrets/admin` 中的管理员 `admin` 密码和 `.secrets/personal` 中的设备账号 `devices` 密码分别转存到密码管理器。设备首次登录后，在后台核对并批准。
+
+想自己设置站点名、账号、数据库和中继上限，可以将 `example.env` 复制为 `.env`，权限设为 `600`，填好域名、绑定地址和密码，再执行 `docker compose up -d --build --wait`。已有实例沿用原配置。密码文件、外部数据库、单独使用 Docker、可选 QUIC 中继以及升级步骤见 [Docker 图文教程](docs/wiki/Docker-zh-CN.md)。
+
+### Windows 或 Linux 直接运行
+
+从解压目录运行 Windows 的 `.\server\awaconnect-server.exe` 或 Linux 的 `./server/awaconnect-server`。默认使用当前工作目录下的 `./data`，在本机浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/)。**首次能打开向导的人可以创建管理员。** 初次安装在可信本机或受保护的管理网络完成，远程主机也可以临时用 SSH 转发。
 
 默认使用 SQLite。在高级设置中可选 MySQL、MariaDB、PostgreSQL。填写设备实际可达的地址，勾选允许其他设备连接。常用设备端口为 TCP 7443 和 UDP 7443，管理页面单独走 7450。完整步骤见[带标注的安装教程](docs/wiki/Self-hosting-zh-CN.md)。
 
@@ -114,6 +132,7 @@ scripts/setup-dotnet.sh
 bash scripts/build-admin.sh
 bash scripts/verify.sh unit
 scripts/build-server.sh linux-x64
+scripts/build-server.sh win-x64
 AWA_WITH_WEB=0 scripts/build-desktop.sh linux-x64
 ```
 
