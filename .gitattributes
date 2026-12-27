@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.otf binary
+*.icns binary
+*.ico binary
+*.woff2 binary
+licenses/Wintun-0.14.1.txt -text

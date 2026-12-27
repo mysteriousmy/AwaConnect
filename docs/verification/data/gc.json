@@ -1,0 +1,386 @@
+{
+  "utc": "2026-12-25",
+  "platform": "linux-x64",
+  "runtime": ".NET 11.0.1 NativeAOT",
+  "awaui": "0.3.22",
+  "arc": "0.3.9",
+  "scope": "Local Linux test-only builds with GC sampling, X11 software UI, isolated loopback, SQLite, two NativeAOT agents, 12 s grants. No production traffic.",
+  "test_build_sha256": {
+    "desktop/AwaConnect": "a304a4a5b0896a48480242d323e9d1c16e0ab19ab25e68e0b1a90ea6ea3066ea",
+    "agent/awaconnect": "cfad07ea8d522a1142a51276492f449ba384e0e44ce72743054a68ffd32d3016",
+    "server/awaconnect-server": "31a8c84909211c980496fed9a50be081e19561821a272bf559cb7b4a1a25b9a3"
+  },
+  "sampling_ms": 20,
+  "collections_order": [
+    "Gen0",
+    "Gen1",
+    "Gen2"
+  ],
+  "collection_counts": "Inclusive counts. One full GC normally increments all three.",
+  "warmup_rounds": 70,
+  "target_round_ms": 10,
+  "bytes_per_tcp_echo": 32768,
+  "bytes_per_udp_echo": 1100,
+  "normal": "No induced GC. Each round checks TCP direct, UDP direct, TCP relay and UDP relay echoes in that order.",
+  "stress": "Five forced blocking compacting full collections per process, approximately two seconds apart, with the same connections.",
+  "timing": "RTTs use monotonic time. The center GC intervals bracket each observed increment, not exact start and end times. Echo timestamps are round start times. P95 and P99 use nearest ranks.",
+  "runs": [
+    {
+      "phase": "normal",
+      "seconds": 60.01,
+      "rounds": 5955,
+      "byte_checks": 403367880,
+      "sessions": 4,
+      "renewed_seconds": 60,
+      "cycles_over_10ms": 0,
+      "processes": {
+        "ui": {
+          "samples": 2988,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "pause_ms": 0.0,
+          "max_seen_pause_ms": 0.0,
+          "heap_gc_index_delta": 0,
+          "server_gc": false,
+          "forced": 0,
+          "allocated_bytes_estimate": 7593792
+        },
+        "agentA": {
+          "samples": 2989,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "pause_ms": 0.0,
+          "max_seen_pause_ms": 0.0,
+          "heap_gc_index_delta": 0,
+          "server_gc": false,
+          "forced": 0,
+          "allocated_bytes_estimate": 0
+        },
+        "agentB": {
+          "samples": 2988,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "pause_ms": 0.0,
+          "max_seen_pause_ms": 0.0,
+          "heap_gc_index_delta": 0,
+          "server_gc": false,
+          "forced": 0,
+          "allocated_bytes_estimate": 0
+        },
+        "center": {
+          "samples": 2988,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "pause_ms": 7.982,
+          "max_seen_pause_ms": 7.982,
+          "heap_gc_index_delta": 1,
+          "server_gc": false,
+          "forced": 0,
+          "allocated_bytes_estimate": 4344648
+        }
+      },
+      "rtt_ms": {
+        "tcp-direct": {
+          "median": 0.4143,
+          "p95": 0.896,
+          "p99": 1.2788,
+          "max": 4.2292
+        },
+        "udp-direct": {
+          "median": 0.1573,
+          "p95": 0.6236,
+          "p99": 0.9078,
+          "max": 4.0714
+        },
+        "tcp-relay": {
+          "median": 0.4552,
+          "p95": 0.9824,
+          "p99": 1.4001,
+          "max": 6.5268
+        },
+        "udp-relay": {
+          "median": 0.199,
+          "p95": 0.6896,
+          "p99": 1.0717,
+          "max": 3.754
+        }
+      },
+      "center_gc_sampling_intervals": [
+        {
+          "start_ms": 45114.799,
+          "end_ms": 45134.862,
+          "pause_ms": 7.982,
+          "echoes": [
+            {
+              "start_ms": 45119.59,
+              "rtt_ms": {
+                "tcp-direct": 0.7544,
+                "udp-direct": 0.4733,
+                "tcp-relay": 6.5268,
+                "udp-relay": 0.1552
+              }
+            },
+            {
+              "start_ms": 45129.653,
+              "rtt_ms": {
+                "tcp-direct": 0.3847,
+                "udp-direct": 0.478,
+                "tcp-relay": 0.4341,
+                "udp-relay": 0.142
+              }
+            }
+          ]
+        }
+      ],
+      "errors": 0,
+      "dropped": 0,
+      "session_ids_changed": false,
+      "tcp_target_connections": 2
+    },
+    {
+      "phase": "stress",
+      "seconds": 11.007,
+      "rounds": 1071,
+      "byte_checks": 72545256,
+      "sessions": 4,
+      "renewed_seconds": 67,
+      "cycles_over_10ms": 0,
+      "processes": {
+        "ui": {
+          "samples": 547,
+          "collections": [
+            5,
+            5,
+            5
+          ],
+          "pause_ms": 21.399,
+          "max_seen_pause_ms": 5.733,
+          "heap_gc_index_delta": 5,
+          "server_gc": false,
+          "forced": 5,
+          "allocated_bytes_estimate": 1344024
+        },
+        "agentA": {
+          "samples": 549,
+          "collections": [
+            5,
+            5,
+            5
+          ],
+          "pause_ms": 0.809,
+          "max_seen_pause_ms": 0.227,
+          "heap_gc_index_delta": 5,
+          "server_gc": false,
+          "forced": 5,
+          "allocated_bytes_estimate": 10592
+        },
+        "agentB": {
+          "samples": 548,
+          "collections": [
+            5,
+            5,
+            5
+          ],
+          "pause_ms": 0.739,
+          "max_seen_pause_ms": 0.206,
+          "heap_gc_index_delta": 5,
+          "server_gc": false,
+          "forced": 5,
+          "allocated_bytes_estimate": 10592
+        },
+        "center": {
+          "samples": 547,
+          "collections": [
+            5,
+            5,
+            5
+          ],
+          "pause_ms": 15.069,
+          "max_seen_pause_ms": 4.173,
+          "heap_gc_index_delta": 5,
+          "server_gc": false,
+          "forced": 5,
+          "allocated_bytes_estimate": 830176
+        }
+      },
+      "rtt_ms": {
+        "tcp-direct": {
+          "median": 0.4072,
+          "p95": 0.8942,
+          "p99": 1.1558,
+          "max": 1.5999
+        },
+        "udp-direct": {
+          "median": 0.1674,
+          "p95": 0.6413,
+          "p99": 0.8804,
+          "max": 1.0285
+        },
+        "tcp-relay": {
+          "median": 0.4623,
+          "p95": 0.9372,
+          "p99": 1.2229,
+          "max": 3.6983
+        },
+        "udp-relay": {
+          "median": 0.1967,
+          "p95": 0.6868,
+          "p99": 0.9776,
+          "max": 1.3289
+        }
+      },
+      "center_gc_sampling_intervals": [
+        {
+          "start_ms": 240.028,
+          "end_ms": 264.285,
+          "pause_ms": 4.173,
+          "echoes": [
+            {
+              "start_ms": 240.233,
+              "rtt_ms": {
+                "tcp-direct": 0.6145,
+                "udp-direct": 0.0905,
+                "tcp-relay": 0.3266,
+                "udp-relay": 0.2643
+              }
+            },
+            {
+              "start_ms": 250.356,
+              "rtt_ms": {
+                "tcp-direct": 0.6581,
+                "udp-direct": 0.0893,
+                "tcp-relay": 0.7499,
+                "udp-relay": 0.575
+              }
+            },
+            {
+              "start_ms": 260.417,
+              "rtt_ms": {
+                "tcp-direct": 0.5466,
+                "udp-direct": 0.1307,
+                "tcp-relay": 3.5876,
+                "udp-relay": 0.1298
+              }
+            }
+          ]
+        },
+        {
+          "start_ms": 2251.013,
+          "end_ms": 2273.419,
+          "pause_ms": 2.333,
+          "echoes": [
+            {
+              "start_ms": 2254.36,
+              "rtt_ms": {
+                "tcp-direct": 0.5559,
+                "udp-direct": 0.1146,
+                "tcp-relay": 0.5195,
+                "udp-relay": 0.2835
+              }
+            },
+            {
+              "start_ms": 2264.425,
+              "rtt_ms": {
+                "tcp-direct": 0.3567,
+                "udp-direct": 0.1373,
+                "tcp-relay": 0.4659,
+                "udp-relay": 0.1956
+              }
+            }
+          ]
+        },
+        {
+          "start_ms": 4259.824,
+          "end_ms": 4282.443,
+          "pause_ms": 2.551,
+          "echoes": [
+            {
+              "start_ms": 4268.137,
+              "rtt_ms": {
+                "tcp-direct": 0.2863,
+                "udp-direct": 0.1142,
+                "tcp-relay": 0.3322,
+                "udp-relay": 0.1491
+              }
+            },
+            {
+              "start_ms": 4278.214,
+              "rtt_ms": {
+                "tcp-direct": 0.6668,
+                "udp-direct": 0.517,
+                "tcp-relay": 3.6983,
+                "udp-relay": 0.2007
+              }
+            }
+          ]
+        },
+        {
+          "start_ms": 6249.619,
+          "end_ms": 6272.688,
+          "pause_ms": 2.991,
+          "echoes": [
+            {
+              "start_ms": 6252.963,
+              "rtt_ms": {
+                "tcp-direct": 0.8103,
+                "udp-direct": 0.736,
+                "tcp-relay": 0.5864,
+                "udp-relay": 0.5221
+              }
+            },
+            {
+              "start_ms": 6263.045,
+              "rtt_ms": {
+                "tcp-direct": 1.4732,
+                "udp-direct": 0.5596,
+                "tcp-relay": 1.0848,
+                "udp-relay": 0.5436
+              }
+            }
+          ]
+        },
+        {
+          "start_ms": 8241.346,
+          "end_ms": 8264.447,
+          "pause_ms": 3.021,
+          "echoes": [
+            {
+              "start_ms": 8247.634,
+              "rtt_ms": {
+                "tcp-direct": 0.2634,
+                "udp-direct": 0.097,
+                "tcp-relay": 0.4566,
+                "udp-relay": 0.1555
+              }
+            },
+            {
+              "start_ms": 8257.71,
+              "rtt_ms": {
+                "tcp-direct": 0.7189,
+                "udp-direct": 0.5218,
+                "tcp-relay": 0.5458,
+                "udp-relay": 0.7434
+              }
+            }
+          ]
+        }
+      ],
+      "errors": 0,
+      "dropped": 0,
+      "session_ids_changed": false,
+      "tcp_target_connections": 2
+    }
+  ]
+}

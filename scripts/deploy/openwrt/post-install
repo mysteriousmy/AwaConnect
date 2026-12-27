@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs inside an installed OpenWrt system. Do not enable or start services on install.
+[ -r /etc/openwrt_release ] || exit 1
+# shellcheck source=/dev/null
+. /lib/functions.sh
+umask 077
+gid=$(group_add_next awaconnect) || exit 1
+[ -n "$gid" ] && [ "$gid" != 0 ] || exit 1
+user_exists awaconnect || user_add awaconnect "" "$gid" "AwaConnect" /etc/awaconnect /bin/false || exit 1
+[ "$(id -u awaconnect)" -gt 0 ] && [ "$(id -g awaconnect)" = "$gid" ] || exit 1
+state=/etc/awaconnect
+[ ! -L "$state" ] || exit 1
+if [ ! -e "$state" ]; then
+    mkdir -m 700 "$state" && chown awaconnect:awaconnect "$state" || exit 1
+else
+    # BusyBox stat is optional. Only read the owner and mode of a fixed directory.
+    # shellcheck disable=SC2012
+    [ -d "$state" ] && [ "$(ls -ldn "$state" | awk '{print $1,$3}')" = "drwx------ $(id -u awaconnect)" ] || exit 1
+fi
+exit 0

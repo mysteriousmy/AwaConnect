@@ -1,0 +1,11 @@
+158bbdc040e9d0a721d6a45047fd7b4fcf2e75eb76ea279e2ea23834a1baf5a5  cargo-nightly-x86_64-unknown-linux-gnu.tar.xz
+5f3aafc2cbc89fdc8f34429b5c4a3a7febd22883997c79f61d11ceadd3cd6a58  rustc-nightly-x86_64-unknown-linux-gnu.tar.xz
+ec63503e71f68cd6f424a0fd2affe17ea741930a3fd3c106a8ab52eacc2fbed1  rust-std-nightly-x86_64-unknown-linux-gnu.tar.xz
+3e2f42324c770e402293147f0827b2510e3e51831fe1e927c1a86bf7428042c6  rust-src-nightly.tar.xz
+53996664df29c49ec6711c4cf9b417f06b2ce17e14743968edcf3ab8156f5efe  rust-std-nightly-x86_64-linux-android.tar.xz
+573a873ad653c7958378782fe43d775c4ab417f9a9a4d53308612ebcd44a65d6  rust-std-nightly-aarch64-linux-android.tar.xz
+52871a95aacb766867071d368f12bde24276e7c2849d79747bd761e94cedc130  rust-std-nightly-aarch64-unknown-linux-gnu.tar.xz
+5011e0da5076bd4a8ebf27ad2299cca58c86c2f8ff29d19e3752e3f011fc1d97  rust-std-nightly-x86_64-pc-windows-msvc.tar.xz
+8d31840f0f395ccf0ea8fa056cd229f43860f3987976d3e11c87b5a83721f06f  rust-std-nightly-aarch64-pc-windows-msvc.tar.xz
+9c57fbacce5ad288a5179324fcad8335b208ff5f79ae440d65b2cdcd0ca4a0dd  rust-std-nightly-x86_64-apple-darwin.tar.xz
+025d1751b0b23ecb4e0419f6600137b2431ce4dbb3ea2e12074bc7ed19e245ff  rust-std-nightly-aarch64-apple-darwin.tar.xz

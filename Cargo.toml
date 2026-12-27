@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["src/Core", "src/ServerQuic"]
+default-members = ["src/Core"]
+exclude = ["docs/experiments/quic/native"]
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 8
+
+[profile.router]
+inherits = "release"
+# Cross-crate size matters on small NOR flash. The six router builds
+# trade build time for smaller installed binaries and peak resident sets.
+opt-level = "s"
+panic = "abort"
+lto = "fat"
+codegen-units = 1

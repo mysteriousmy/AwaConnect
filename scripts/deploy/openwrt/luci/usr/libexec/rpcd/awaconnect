@@ -1,0 +1,41 @@
+#!/bin/sh
+# rpcd checks the ubus method against the session ACL. Only the service
+# lifecycle is handled here as root. All device operations run as awaconnect.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+if [ "$1" = list ]; then
+    echo '{"status":{},"start":{},"stop":{},"enable":{},"disable":{},"invite":{"days":0},"cancel":{},"accept":{"code":""},"share":{"app":"","name":"","host":"","port":0,"peer":"","minutes":0},"unshare":{"id":""},"web_enable":{},"web_code":{},"web_disable":{},"firewall_allow":{"zone":"","ports":""},"firewall_remove":{"zone":""}}'
+    exit 0
+fi
+[ "$1" = call ] || exit 1
+case "$2" in
+    start|stop|enable|disable)
+        if /etc/init.d/awaconnect "$2" </dev/null >/dev/null 2>&1; then
+            echo '{"ok":true}'
+        else
+            echo '{"ok":false,"error":"service_failed"}'
+        fi
+        ;;
+    status)
+        enabled=false
+        /etc/init.d/awaconnect enabled </dev/null >/dev/null 2>&1 && enabled=true
+        installed=false
+        [ -f /usr/share/awaconnect/wwwroot/index.html ] && installed=true
+        result=$(/usr/sbin/awactl luci status 2>/dev/null)
+        [ -n "$result" ] || result='{"ok":false,"error":"agent_unavailable"}'
+        fw=$(printf '%s' "$result" | /usr/libexec/awa-firewall inspect 2>/dev/null)
+        [ -n "$fw" ] || fw='{"active":false}'
+        printf '{"enabled":%s,"installed":%s,"agent":%s,"firewall":%s}\n' "$enabled" "$installed" "$result" "$fw"
+        ;;
+    firewall_allow|firewall_remove)
+        /usr/libexec/awa-firewall "rpc-${2#firewall_}" 2>/dev/null
+        ;;
+    invite|accept|cancel|share|unshare|web_enable|web_code|web_disable)
+        result=$(/usr/sbin/awactl luci "$2" 2>/dev/null)
+        [ -n "$result" ] || result='{"ok":false,"error":"agent_unavailable"}'
+        printf '%s\n' "$result"
+        ;;
+    *) exit 1 ;;
+esac
+exit 0

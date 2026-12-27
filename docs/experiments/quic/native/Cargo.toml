@@ -1,0 +1,29 @@
+[package]
+name = "quinn-check"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["native-ffi"]
+native-ffi = []
+nat = ["native-ffi"]
+router = []
+
+[dependencies]
+quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+tokio = { version = "1", features = ["rt", "time", "macros", "net", "io-util", "sync"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+codegen-units = 4
+
+[lib]
+name = "qcheck"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "router-probe"
+path = "src/router.rs"
+required-features = ["router"]

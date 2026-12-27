@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+[ "$(id -u)" = "$(id -u awaconnect)" ] && [ "$(id -u)" -gt 0 ] || exit 1
+umask 077
+exec /usr/bin/awaconnect --data /etc/awaconnect "$@"

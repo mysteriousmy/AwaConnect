@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/Server/">
+    <Project Path="src/Server/AwaConnect.Server.csproj" />
+  </Folder>
+  <Folder Name="/Agent/">
+    <Project Path="src/Agent/AwaConnect.Agent.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="scripts/AwaConnect.Build/AwaConnect.Build.csproj" />
+  </Folder>
+  <Folder Name="/UI/">
+    <Project Path="src/UI/AwaConnect.UI.csproj" />
+    <Project Path="src/Desktop/AwaConnect.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/AwaConnect.Lab/AwaConnect.Lab.csproj" />
+    <Project Path="tests/AwaConnect.Build.Tests/AwaConnect.Build.Tests.csproj" />
+    <Project Path="tests/AwaConnect.Tests/AwaConnect.Tests.csproj" />
+  </Folder>
+</Solution>

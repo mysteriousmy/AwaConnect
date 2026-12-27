@@ -1,0 +1,19 @@
+[Unit]
+Description=AwaConnect per-user agent
+StartLimitIntervalSec=90
+StartLimitBurst=4
+
+[Service]
+Type=simple
+ExecStart=/opt/awaconnect/client/agent/awaconnect run
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=12
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+Environment=DOTNET_EnableDiagnostics=0
+
+[Install]
+WantedBy=default.target

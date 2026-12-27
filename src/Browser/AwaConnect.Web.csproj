@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmEnableThreads>false</WasmEnableThreads>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <WasmMainJSPath>wwwroot/main.js</WasmMainJSPath>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <DebuggerSupport>false</DebuggerSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <WasmNativeDebugSymbols>false</WasmNativeDebugSymbols>
+    <WasmNativeStrip>true</WasmNativeStrip>
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <EmccExtraCFlags>$(EmccExtraCFlags);-ffile-prefix-map=&quot;$(NetCoreRoot)=/_/dotnet/&quot;</EmccExtraCFlags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
+    <PackageReference Include="AwAUI.Browser.App" Version="0.3.22" />
+  </ItemGroup>
+</Project>

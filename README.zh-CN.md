@@ -1,0 +1,124 @@
+<p align="center"><img src="assets/awaconnect.svg" width="78" alt=""></p>
+<h1 align="center">AwaConnect</h1>
+<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
+<p align="center"><strong>从手机、笔记本或终端，连回自己的设备。</strong></p>
+<p align="center">
+  <a href="https://mysteriousmy.github.io/AwaConnect/downloads-zh-CN.html">下载正式版</a> ·
+  <a href="https://mysteriousmy.github.io/AwaConnect/index-zh-CN.html">图文 Wiki</a> ·
+  <a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">离线手册 ZIP</a> ·
+  <a href="docs/wiki/First-connection-zh-CN.md">扫码配对</a> ·
+  <a href="docs/wiki/Remote-access-zh-CN.md">Moonlight 串流</a> ·
+  <a href="docs/cli.md">命令行</a> ·
+  <a href="docs/wiki/Troubleshooting-zh-CN.md">常见问题</a>
+</p>
+<p align="center">
+  <a href="https://github.com/mysteriousmy/AwaConnect/actions/workflows/ci.yml"><img alt="测试" src="https://github.com/mysteriousmy/AwaConnect/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/mysteriousmy/AwaConnect/releases/latest"><img alt="正式版本" src="https://img.shields.io/github/v/release/mysteriousmy/AwaConnect?color=139889"></a>
+  <a href="LICENSE"><img alt="MITNC 1.0" src="https://img.shields.io/badge/license-MITNC--1.0-315c86"></a>
+</p>
+
+AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一款应用，把几台电脑组成虚拟网络，或通过家庭网关访问一台 NAS。两台设备可以直接配对，设备多了也可以自己部署中心，统一管理登录、审批和中继。**每个共享都由你指定允许访问的设备。**
+
+![网络概览、实时流量、设备和当前连接](docs/wiki/images/dashboard.png)
+
+## 从你的需求开始
+
+| 想做的事 | 建议读这篇 |
+| --- | --- |
+| 没有服务器，先试试电脑和手机 | [手机扫一次，电脑核对配对码](docs/wiki/First-connection-zh-CN.md) |
+| 在公司连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
+| 自建服务，统一管理设备 | [安装中心、创建账号、添加设备](docs/wiki/Self-hosting-zh-CN.md) |
+| 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/cli.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
+| 让多台设备互通，或只访问一台 NAS | [高级模式、虚拟网卡和点对网](docs/wiki/Advanced-mode-zh-CN.md) |
+| 担心临时连不上中心 | [提前设置离线授权](docs/personal.md#中心停机时保持连接) |
+
+离线阅读请解压手册 ZIP，打开 `index-zh-CN.html`，可以搜索和放大截图。也可以在仓库内阅读 [Markdown 版](docs/wiki/Home-zh-CN.md)。
+
+## 下载与安装
+
+打开 [GitHub Releases](https://github.com/mysteriousmy/AwaConnect/releases/latest)，按平台选择。下表除 pacman 包外，省略文件名前面的 `AwaConnect-版本号-`。`.minisig` 是签名文件。首次安装请先看[签名校验和升级](docs/wiki/Updates-zh-CN.md)。
+
+| 平台 | 选择哪个包 | 如何启动 |
+| --- | --- | --- |
+| Windows x64 / ARM64 | `win-x64-setup.exe` 或 `win-arm64-setup.exe`，另有便携 ZIP | 安装后启动 AwaConnect。便携版需完整解压，保留同级目录 |
+| Linux x64 / ARM64 | `linux-x64.AppImage`、`.deb` 或 `.tar.gz`，ARM64 同理 | AppImage 添加执行权限。解压版运行 `./desktop/AwaConnect` |
+| Arch Linux x64 / ARM64 | `awaconnect-bin-版本号-1-x86_64.pkg.tar.zst` 或 `aarch64` | 下载后用 `sudo pacman -U ./文件名` 安装 |
+| macOS Intel / Apple 芯片 | `osx-universal.dmg` 或通用 ZIP | 拖入「应用程序」。通用包使用临时签名，未经 Apple 公证 |
+| Android | 多数手机选 `android-arm64.apk`，x86-64 设备选 `android-x64.apk` | 核对签名后覆盖安装，保留设备身份和配对 |
+| 无桌面主机 | `linux-x64-cli.tar.gz`、`win-x64-cli.zip` 或 `osx-arm64-cli.zip`，三个系统均有两种架构 | 解压后执行 `awaconnect -h` |
+| 中心服务器 | `linux-x64-server.tar.gz` 或 `linux-arm64-server.tar.gz` | 把 `server/awaconnect-server` 放到独立的私有目录，再执行 `./awaconnect-server` |
+| OpenWrt | `openwrt-apk.tar.gz` 含签名安装包，另有六种 ABI 的归档 | 查准确 ABI，按 [LuCI 与 Web 控制台图解](docs/wiki/OpenWrt-zh-CN.md)操作 |
+
+完整桌面版附带可选的本机 Web 控制台，`*-lean.*` 省去这部分资源。两种桌面包都能直接用 CLI。服务中心的管理后台已嵌入服务端程序。
+
+Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Windows 7 SP1 x64 虚拟机已验证安装、直连、Wintun、系统服务和永久防火墙规则。老硬件、驱动和 GPU 的实际可用性需单独确认。Windows 压缩包内的程序关闭了 CFG，可从源码构建保留 CFG 的未压缩版本。详见[实测与平台限制](docs/platforms.md)。
+
+## 第一次连接
+
+1. 家中电脑打开「独立配对」，生成邀请二维码并保留邀请窗口。在 Android 上扫码，点「发送配对请求」。
+2. 比对两端的配对码。完全一致才在电脑确认。邀请有效 10 分钟，成功后的配对期限可选 24 小时、7 天或 30 天。
+3. 在家中电脑点「共享此设备」，选择应用，只勾选希望授权的设备。比如电脑已运行 Sunshine，就选「串流」。
+4. 手机会弹出「可用服务」。点「一键连接」，在本机入口核对监听端口后，打开 Moonlight 手动添加 `127.0.0.1:47989`，再在 Sunshine 中确认 PIN。只用应用映射时无需启动系统 VPN。
+
+异地的两台设备仍需有可达路径。部分网络无法直接打洞，可以使用启用中继的[自建中心](docs/wiki/Self-hosting-zh-CN.md)，或双方同意的独立辅助节点。
+
+## 一端命令行，一端用手机
+
+```bash
+awaconnect start --name Desk
+awaconnect pair
+# 手机扫码并发出请求
+awaconnect ls
+# 比对两端的配对码，一致后执行 awaconnect accept 实际配对码
+awaconnect share moonlight --to Phone --for 2h
+```
+
+把 `Phone` 替换为实际设备名。终端放不下二维码时，改用 `awaconnect pair --png invite.png`。进一步查看[命令行手册](docs/cli.md)，里面有无界面登录、按时撤回共享、固定协议和脚本调用示例。
+
+## 开机运行
+
+桌面端打开「设置 → 启动与防火墙」。希望开机后不用登录就能访问电脑，选择安装系统服务。希望登录后自动打开窗口，单独设置登录自启。无桌面主机可以用原系统账号执行 `awaconnect system` 检查状态，再运行 `awaconnect service install`。
+
+检测到防火墙正在运行时，请核对实际监听端口和来源范围。批准的规则重启后仍然生效。[安装、自启和永久防火墙规则图解](docs/wiki/System-service-zh-CN.md)包含 CLI 命令和撤回步骤。
+
+## 自建中心
+
+将解压后的 `server/awaconnect-server` 放在独立的私有目录内，在该目录下执行 `./awaconnect-server`，默认使用当前目录的 `./data`，在本机浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/)。**首次能打开向导的人可以创建管理员。** 初次安装在可信本机或受保护的管理网络完成，远程主机也可以临时用 SSH 转发。
+
+默认使用 SQLite。在高级设置中可选 MySQL、MariaDB、PostgreSQL。填写设备实际可达的地址，勾选允许其他设备连接。常用设备端口为 TCP 7443 和 UDP 7443，管理页面单独走 7450。完整步骤见[带标注的安装教程](docs/wiki/Self-hosting-zh-CN.md)。
+
+![个人中心管理三台设备和两个应用的授权](docs/wiki/images/center-hero.png)
+
+## 日常使用
+
+- 桌面窗口可以关闭，设备后台继续运行。Android 切到串流应用时请允许后台活动。
+- 优先 QUIC 直连。可以开启 TCP 备用、固定协议，或使用中继。切换网络后会重新寻址，显示「正在打洞」时不必反复点。
+- 对方新共享时会弹出列表，由你决定是否建立入口。撤销经完整目录确认后自动移除入口并释放监听。「入口就绪」仅表示本机准备好接收访问。
+- 已同步离线许可的设备能在期限内重新直连。中心不可达时也可能延后收到撤销。中继本身停机时，经过该中继的连接会中断。
+
+## 源码构建
+
+打开 [AwaConnect.slnx](AwaConnect.slnx) 可以浏览基于 .NET 11 的 C# 项目。在仓库根目录运行 Cargo 命令即可使用 [Rust 工作区](Cargo.toml)。
+
+| 模块 | 源码入口 |
+| --- | --- |
+| 设备服务与命令行 | [NativeAOT 宿主](src/Agent) · [Rust 传输核心、CLI 和 OpenWrt 后台](src/Core) · [通信协议](src/Protocol) |
+| 客户端 | [AwAUI 共享界面](src/UI) · [桌面端](src/Desktop) · [Android](src/Android) · [浏览器控制台](src/Browser) · [本机进程通信](src/Native) |
+| 自托管中心 | [ASP.NET Core 服务](src/Server) · [QUIC 中继](src/ServerQuic) · [React 管理界面](src/Admin) |
+| 构建与测试 | [构建脚本](scripts) · [打包和签名](scripts/AwaConnect.Build) · [部署文件和 LuCI](scripts/deploy) · [测试](tests) |
+
+以下为已准备好 Rust 工具链、Node.js 24、pnpm 12、Clang、LLVM 和 .NET 11 的 Linux x64 示例。具体版本和跨平台依赖见[从源码构建](docs/build.md)与[发行工作流](.github/workflows/release.yml)。
+
+```bash
+scripts/setup-dotnet.sh
+bash scripts/build-admin.sh
+bash scripts/verify.sh unit
+scripts/build-server.sh linux-x64
+AWA_WITH_WEB=0 scripts/build-desktop.sh linux-x64
+```
+
+[协议与架构](src/Protocol/README.md) · [变更记录](docs/CHANGELOG.md) · [安全边界](docs/SECURITY.md) · [参与贡献](docs/CONTRIBUTING.md) · [第三方组件](THIRD_PARTY.md)
+
+## 许可证
+
+项目采用 [MIT + NO CLAUDE 1.0](LICENSE)，源自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。源码公开，许可包含排除条款和再分发条件，请在使用和分发前阅读全文。第三方组件保留各自的许可。

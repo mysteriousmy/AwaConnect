@@ -1,0 +1,22 @@
+<Project>
+  <!-- NativeAOT normally uses PreserveNewest. UPX preserves timestamps,
+       so always refresh this one file, including when switching back to CFG. -->
+  <Target Name="AwaRefreshNativeBinary" AfterTargets="NativeCompile"
+          Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true'
+                     and ($(RuntimeIdentifier.StartsWith('linux-')) or '$(AwaWindowsUpx)' != '')">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="$(NativeBinary)" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Work on the final published copy. The raw linker output and all
+       signed dependencies must remain untouched. -->
+  <Target Name="AwaCompressNative" AfterTargets="Publish"
+          Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true'
+                     and ($(RuntimeIdentifier.StartsWith('linux-')) or '$(AwaWindowsUpx)' == 'true')">
+    <PropertyGroup>
+      <_AwaExecutable>$([System.IO.Path]::Combine('$(PublishDir)', '$(TargetName)$(NativeBinaryExt)'))</_AwaExecutable>
+    </PropertyGroup>
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)awa&quot; upx --rid &quot;$(RuntimeIdentifier)&quot; &quot;$(_AwaExecutable)&quot;" />
+  </Target>
+</Project>

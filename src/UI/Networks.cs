@@ -1,0 +1,366 @@
+using System.Net;
+using System.Text.Json;
+using AwAUI.UI;
+using static AwA.Arc.ArcIcons;
+
+namespace AwaConnect.UI;
+
+public sealed partial class Dashboard
+{
+    private string preset="moonlight", subnet="", localIp="", sourceIp="", localPort="";
+    private bool bridge;
+    private Offering[] offered=[];
+    private Offering? chosen;
+    private AdapterRequest? adapter;
+
+    private void ResetNetworkFields()
+    {
+        preset="moonlight";subnet=localIp=sourceIp=localPort="";
+        offered=[];chosen=null;bridge=false;adapter=null;
+    }
+
+    private static string AppName(string app)=>app switch
+    {
+        "moonlight"=>"Moonlight", "rdp"=>"远程桌面", "minecraft"=>"Minecraft",
+        _=>app.ToUpperInvariant()
+    };
+    private static string PortDetails(string app)=>app switch
+    {
+        "moonlight"=>"TCP 47984、47989、48010\nUDP 47998、47999、48000、48010",
+        "rdp"=>"TCP + UDP 3389 → 23389", "ssh"=>"TCP 22 → 24022",
+        "http"=>"TCP 80 → 28080", "https"=>"TCP 443 → 28443",
+        "vnc"=>"TCP 5900 → 25900", "smb"=>"TCP 445 → 24445",
+        "minecraft"=>"TCP 25565", _=>""
+    };
+    private Node PresetSheet()
+    {
+        void Choose(string next)
+        {
+            if (name==AppName(preset)||name.Length==0) name=AppName(next);
+            preset=next;
+        }
+        void Save()
+        {
+            if(!IPAddress.TryParse(target.Trim(),out var ip)){Error("请输入服务所在设备的 IP 地址");return;}
+            if(Expiry(0) is not { } until)return;
+            _=Execute(new("preset"){Name=name.Trim(),Host=ip.ToString(),Preset=preset,Allow=permitted.ToArray(),
+                Expires=until,IfMatch=editingTag},r=>{
+                    Open(Sheet.Service,r.Read("id"));
+                    Notify("应用已共享，对端可从「我的设备」连接");
+                });
+        }
+        return Box("stack form network-form",
+            Box("stack preset-grid",
+                ChoiceRow(preset,Choose,("moonlight","串流"),("rdp","远程桌面"),("vnc","VNC")),
+                ChoiceRow(preset,Choose,("ssh","SSH"),("https","HTTPS"),("http","HTTP")),
+                ChoiceRow(preset,Choose,("smb","SMB"),("minecraft","Minecraft"))),
+            Box("stack connection-stats",T(AppName(preset),"strong fg-mint"),
+                T(PortDetails(preset).Replace("\n","  ·  "),"small muted")),
+            preset=="smb"?Note("此映射需要支持自定义端口的文件客户端。系统文件管理器建议使用虚拟组网。"):null,
+            Field("应用名称",name,"例如 书房电脑",v=>name=v),
+            Field("目标设备 IP",target,"127.0.0.1",v=>target=v),
+            AllowList(),Field("授权时长（分钟）",expiry,"留空或填 0，不限时",v=>expiry=v),
+            Actions("共享应用",Save,disabled:permitted.Count==0));
+    }
+
+    private Node FamilySheet(bool lan)
+    {
+        void Save()
+        {
+            if(permitted.Count==0){Error("请选择允许访问的设备");return;}
+            string? scope=lan?subnet.Trim():null;
+            if(scope!=null){
+                if(!scope.Contains('/'))scope+="/32";
+                if(!PrivateSubnet(scope)){Error(Labels.Event("invalid_subnet"));return;}
+            }
+            _=Execute(new("publishMesh"){Name=name.Trim(),Allow=permitted.ToArray(),Subnet=scope,
+                Days=offlineDays==0?null:offlineDays,IfMatch=editingTag},r=>{
+                    Notify(client.SystemVpn?"已保存。请核对并启动系统 VPN":"已保存。请核对并启动本机网卡");
+                    PreviewAdapter(r.Read("id"));
+                });
+        }
+        return Box("stack form network-form",
+            Note(lan?"只向选定设备转发到指定地址，不包含本机服务。":"多台设备使用同一张虚拟网卡。每台获准设备可以和本机互访，设备之间不自动互通。"),
+            Info("本机虚拟 IP",state.Personal.Addresses.GetValueOrDefault(state.Id)??"准备中"),
+            Field("共享名称",name,"家庭网络",v=>name=v),
+            lan?Field("NAS 地址或本机直连的私有网段",subnet,"192.168.10.20 或 192.168.10.0/24",v=>subnet=v):null,
+            AllowList(),CanIssue?DayOptions():null,
+            Warning(lan?"建议填单台 NAS 的 IP。填整个网段会允许对端访问其中多台主机的服务。":"双方均可访问对方虚拟 IP 上的服务。只需要串流时，建议使用应用共享。"),
+            Actions(client.SystemVpn?"保存并检查 VPN":"保存并检查网卡",Save,disabled:permitted.Count==0));
+    }
+
+    private Node FamilyApproval(AdapterRequest launch)
+    {
+        var list=Box("stack form",Info("本机虚拟 IP",launch.Local+"/32"),
+            Note(client.SystemVpn?VpnNotice:"使用一张网卡。以下为本机将启用的全部连接，不会更改系统 DNS。"));
+        foreach(var p in launch.Plans()){
+            var scope=p.Network.Subnet;
+            list.Children.Add(Box("stack connection-stats",
+                Info(state.NameOf(p.Peer),scope==null?"虚拟 IP 互访":p.Publish?"转发到家庭内网":"添加内网路由"),
+                Info(scope==null?"对端 IP":"仅限",scope??AdapterRequest.Destination(p)+"/32"),
+                FingerprintBox("设备指纹",p.Peer)));
+        }
+        if(launch.Plans().Any(p=>p.Publish&&p.Network.Subnet!=null))
+            list.Children.Add(Warning("会添加转发和地址转换规则，请在网关上先开启 IPv4 转发。"));
+        if(launch.Running.Length>0)
+            list.Children.Add(Warning(client.SystemVpn?"更新 VPN 会短暂中断以上连接。如果取消系统授权，请重新启动 VPN。":"更新现有网卡会短暂中断以上连接。如果取消系统授权，请重新启动网卡。"));
+        list.Children.Add(client.Browser?
+            Box("stack tight",Note("在本机设备终端运行下列网卡参数。更新路由前请退出原网卡进程。"),
+                Button("复制网卡参数",()=>_=CopyAsync(string.Join(" ",launch.Args.Select(Quote))),Copy)):
+            Actions(launch.Running.Length>0?"同意并更新":"同意并启动",()=>_=StartAdapter(launch),disabled:editingTag!=state.ConfigTag));
+        return list;
+    }
+
+    private Node NetworkSheet()
+    {
+        bool lan=selected is "lan" or "nas";
+        if(Simple||selected is "mesh" or "nas")return FamilySheet(lan);
+        void Save()
+        {
+            if(permitted.Count!=1){Error("请选择一台已核验设备");return;}
+            if(lan&&!PrivateSubnet(subnet)){Error(Labels.Event("invalid_subnet"));return;}
+            if(Expiry(0) is not { } until)return;
+            _=Execute(new("publishNetwork"){Name=name.Trim(),Peer=permitted.Single(),
+                Host=string.IsNullOrWhiteSpace(target)?null:target.Trim(),Subnet=lan?subnet.Trim():null,
+                Expires=until,IfMatch=editingTag},r=>{
+                    Open(Sheet.Service,r.Read("id"));
+                    Notify(client.SystemVpn?"已保存，请在本机启动系统 VPN，对端也需启动组网":"已保存，请在两端分别启动网卡");
+                });
+        }
+        return Box("stack form network-form",
+            Note(lan?"本机作为网关。对端可访问指定网段的所有主机及本机虚拟 IP。":"每条虚拟网络连接两台设备。启动后，双方可通过虚拟 IP 访问彼此开放的服务。"),
+            Field("网络名称",name,"例如 家庭网络",v=>name=v),
+            lan?Field("本机直连的私有网段",subnet,"192.168.50.0/24",v=>subnet=v):null,
+            Field("本机虚拟 IP（选填）",target,"自动分配，例如 10.213.4.1",v=>target=v),
+            T("可使用 10.x.x.1 或同一 /30 的首个主机地址。另一端使用下一个地址。","small muted"),
+            AllowList(true),Field("授权时长（分钟）",expiry,"留空或填 0，不限时",v=>expiry=v),
+            Warning("此授权允许访问多个端口。请核对设备身份和应用自身的登录保护。"+(client.SystemVpn?"保存后还需同意启动 Android 系统 VPN。":"保存后仍需在本机同意创建网卡。")),
+            Actions("创建网络",Save,disabled:permitted.Count!=1));
+    }
+    private static bool PrivateSubnet(string value)=>IPNetwork.TryParse(value.Trim(),out var prefix) &&
+        prefix.PrefixLength is >=16 and <=32 && prefix.ToString()==value.Trim() &&
+        prefix.BaseAddress.GetAddressBytes() is [10,_,_,_] or [172,>=16 and <=31,_,_] or [192,168,_,_];
+
+    private static string OfferCaption(Offering item)=>item.Network is { } n?
+        n.Subnet is { } prefix?$"点对网 · {prefix}":$"虚拟组网 · {n.Host}":
+        item.Preset!=null?$"{AppName(item.Preset)} · {item.Ports.Length} 条映射":item.Protocol.ToUpperInvariant()+" · 自动分配端口";
+    private Node CatalogSheet()
+    {
+        var peer=state.Devices.FirstOrDefault(d=>d.Id==selected);
+        var list=Box("stack form",Box("row",Glyph(Laptop,18,"fg-mint"),
+            T(state.NameOf(selected),"grow strong ellipsis"),catalogRead!=null?T("正在同步…","small fg-mint"):LinkButton("refresh-catalog","刷新",()=>Discover(selected))),
+            peer!=null?Info("连接状态",state.Presence(peer)):null,
+            T("仅显示这台设备已授予本机的服务。端口映射默认只允许本机使用。","small muted"));
+        if (catalogStale)
+        {
+            list.Children.Add(Note(catalogRead!=null?"正在同步对方的共享列表…":"暂时无法读取共享列表，恢复连接后会自动更新。"));
+            return list;
+        }
+        foreach(var item in offered)
+        {
+            var current=state.Accesses.FirstOrDefault(a=>a.Share.Peer==selected&&a.Share.Mapping==item.Mapping&&a.Source==null);
+            bool active=current is {Enabled:true,Error:null} && current.Share.Revision==item.Revision &&
+                (item.Network!=null||current.Bound!=null);
+            list.Children.Add(Box("stack app-offer",
+                Box("row",Box("tile blue",Glyph(item.Network!=null?Link2:Layers,18)),
+                    Box("stack grow tight",T(item.Name,"strong ellipsis"),T(OfferCaption(item),"small muted ellipsis"))),
+                Box("row end",item.Network==null?LinkButton("options-"+item.Mapping,"连接选项",()=>OpenOffer(item)):null,
+                    Button(active?"查看连接":item.Network==null?"一键连接":"查看网络",()=>{
+                        if(active){
+                            if(Simple&&item.Network!=null&&state.AdapterAvailable&&!state.Adapters.Contains(current!.Id))PreviewAdapter(current.Id);
+                            else Open(Sheet.Access,current!.Id);
+                            return;
+                        }
+                        if(item.Network==null)ConnectOffer(item);else OpenOffer(item);
+                    },active?ChevronRight:Link2,!active,disabled:busy))));
+        }
+        if(offered.Length==0)list.Children.Add(Note("暂无可用服务。请在对端共享应用或创建虚拟组网，并选择本机。"));
+        return list;
+    }
+    private void PreviewOffering(string code,bool shareLan=false)=>_=Execute(new("preview"){Code=code},r=>{
+        if(r.Data.Deserialize(AgentJson.Default.Offering) is not { } o){Error(Labels.Event("invalid_share"));return;}
+        OpenOffer(o,shareLan);
+    });
+    private void OpenOffer(Offering item,bool shareLan=false)
+    {
+        Open(Sheet.Connect,item.Peer);
+        chosen=item;
+        bridge=shareLan;
+        localPort=item.Ports.FirstOrDefault() is >0 and var p?p.ToString():"";
+    }
+    private Node ConnectSheet()
+    {
+        if(chosen is not { } offer)return Warning("请重新选择服务。");
+        var net=offer.Network;
+        return Box("stack form network-form",Info("来自",state.NameOf(offer.Peer)),Info("服务",offer.Name),
+            Box("stack connection-stats",T(OfferCaption(offer),"strong fg-mint"),
+                offer.Preset is { } app?T(PortDetails(app),"small muted"):null,
+                net!=null?Info("本机虚拟 IP",net.Client):null,
+                net!=null?Info("远端虚拟 IP",net.Host):null),
+            net==null?Choices("本地可用范围",bridge?"lan":"local",v=>bridge=v=="lan",("local","仅本机"),("lan","指定局域网设备")):null,
+            bridge?Field("本机局域网 IPv4",localIp,"例如 192.168.8.2",v=>localIp=v):null,
+            bridge?Field("唯一允许的来源 IPv4",sourceIp,"例如 192.168.8.3",v=>sourceIp=v):null,
+            net==null&&offer.Preset!="moonlight"?Field("本地端口",localPort,bridge?"1024 至 65535":"留空由系统分配",v=>localPort=v):null,
+            bridge?Warning("仅在可信局域网使用。来源 IP 不能证明设备身份，请继续使用应用自身的认证和加密。"):null,
+            Choices("连接策略",mode,v=>mode=v,("auto","直连优先"),("direct","仅直连"),("relay","仅中继")),
+            net!=null?Note("保存后请在两端分别启动网卡。不会接管默认路由。"):null,
+            Actions(net!=null?"添加网络":"建立映射",()=>ConnectOffer(offer)));
+    }
+    private void ConnectOffer(Offering item)
+    {
+        int? number=null;
+        if(item.Network==null && item.Preset!="moonlight" && !string.IsNullOrWhiteSpace(localPort))
+        {
+            if(!int.TryParse(localPort,out int n)||n is <1024 or >65535){Error("请填写 1024 至 65535 之间的端口");return;}
+            number=n;
+        }
+        if(bridge&&(!IPAddress.TryParse(localIp,out _)||!IPAddress.TryParse(sourceIp,out _)||
+            (number==null&&item.Preset!="moonlight"))){Error(Labels.Event("invalid_bridge"));return;}
+        _=Execute(new("connect"){Code=item.Code,Mode=mode,IfMatch=editingTag,
+            Bind=bridge?localIp.Trim():null,Source=bridge?sourceIp.Trim():null,Port=number},r=>{
+            if(Simple && item.Network!=null && state.AdapterAvailable){
+                PreviewAdapter(r.Read("id"));return;
+            }
+            Open(Sheet.Access,r.Read("id"));
+            Notify(item.Network!=null?"已添加，请启动网卡":"服务已接入");
+        });
+    }
+    private HashSet<string> BundleIds(Access? a,Service? b)
+    {
+        var ids=new HashSet<string>(StringComparer.Ordinal);
+        if(a==null){
+            foreach(var service in state.Services)
+                if(service.Bundle?.Id==b!.Bundle?.Id)ids.Add(service.Id);
+        }
+        else if(IPEndPoint.TryParse(a.Listen,out var chosenEndpoint)){
+            foreach(var x in state.Accesses)
+                if(x.Share.Peer==a.Share.Peer&&x.Share.Bundle?.Id==a.Share.Bundle?.Id&&
+                    x.Source==a.Source&&x.Share.Bundle?.App==a.Share.Bundle?.App&&
+                    (x.Listen==a.Listen||IPEndPoint.TryParse(x.Listen,out var bound)&&bound.Address.Equals(chosenEndpoint.Address)))
+                    ids.Add(x.Id);
+        }
+        return ids;
+    }
+    private const string VpnNotice="使用 Android 系统 VPN，只路由所列授权地址，不接管 DNS。允许连接可能会断开其他 VPN。";
+
+    private static string MoonlightAddress(Access access) =>
+        IPEndPoint.TryParse(access.Bound??access.Listen,out var endpoint)
+            ?new IPEndPoint(endpoint.Address,47989).ToString():"—";
+
+    private Node MoonlightSteps(Access? access,HashSet<string> ids)
+    {
+        if(access==null)return Note("下方端口指向这台电脑上的串流主机。请在获授权的设备点「连接」，再把本机入口中的地址添加到 Moonlight。");
+        var routes=state.Accesses.Where(x=>ids.Contains(x.Id));
+        if(ids.Count!=7||routes.Any(x=>!x.Enabled||x.Bound==null||x.Error!=null))
+            return Warning("串流入口尚未就绪。请检查下方端口是否全部启用，或被其他应用占用。");
+        string address=MoonlightAddress(access);
+        return Box("stack tight",Info("Moonlight 地址",address,()=>_=CopyAsync(address)),
+            T(access.Source==null?"打开本机 Moonlight，点「＋」手动添加上方地址。在串流主机确认 PIN 即可，无需启动虚拟组网。":
+                "请在下方指定来源的设备上打开 Moonlight，点「＋」手动添加此地址。","small muted"),
+            BackgroundAdvice?BackgroundPanel():null);
+    }
+
+    private Node BundleDetails(Access? a,Service? b)
+    {
+        var ids=BundleIds(a,b);
+        var bundle=a?.Share.Bundle??b!.Bundle!;
+        var list=Box("stack connection-stats");
+        if(a!=null)
+        {
+            foreach(var x in state.Accesses.Where(x=>ids.Contains(x.Id)))
+            {
+                var addr=x.Bound??x.Listen;
+                list.Children.Add(Info(x.Share.Protocol.ToUpperInvariant(),x.Error==null?addr:Labels.Event(x.Error),()=>_=CopyAsync(addr)));
+            }
+        }
+        else foreach(var x in state.Services.Where(x=>ids.Contains(x.Id)))
+            list.Children.Add(Info(x.Protocol.ToUpperInvariant(),x.Target));
+        return Box("stack form",Info("服务名称",a?.Share.Name??b!.Name),Info("应用",AppName(bundle.App)),
+            bundle.App=="moonlight"?MoonlightSteps(a,ids):null,
+            a!=null?Info("发布设备",state.NameOf(a.Share.Peer)):Info("授权设备",string.Join("、",b!.Allow.Select(state.NameOf))),
+            a?.Source!=null?Info("仅允许来源",a.Source):null,
+            a!=null?Info("连接策略",Labels.Mode(a.Mode)):Info("有效期",b!.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")),
+            list,Note("启用、停用和删除会同时应用到上面的所有端口。"),
+            OfflineButton(b),
+            b!=null?Button("管理访问权限",()=>Open(Sheet.Permit,b.Id),ShieldCheck):null,
+            b is { Enabled:true, Allow.Length:>0 }?Button("查看共享码",()=>ShowCode(b.Id),Share2,true):null,
+            Management(a?.Id??b!.Id,a?.Enabled??b!.Enabled));
+    }
+    private Node NetworkDetails(string id,string label,NetworkSpec net,Access? a,Service? b)
+    {
+        bool active=state.Adapters.Contains(id);
+        bool canStart=(a?.Enabled??b!.Enabled) && (b==null||b.Allow.Length==1&&(b.Expires==0||b.Expires>state.Now));
+        var local=b!=null?net.Host:net.Client;
+        var remote=b!=null?net.Client:net.Host;
+        var link=state.Sessions.FirstOrDefault(s=>s.Route==id&&!s.Interrupted)??state.Sessions.FirstOrDefault(s=>s.Route==id);
+        var phase=!active?"待启动":link==null?(a==null?"等待对端":"等待连接"):Labels.Path(link);
+        return Box("stack form",Box("row",Box("tile green",Glyph(Link2,19)),T(label,"grow strong ellipsis"),
+                T(phase,link?.Interrupted==true?"small fg-amber":active?"small fg-mint":"small muted")),
+            Box("stack connection-stats",Info("本机虚拟 IP",local,()=>_=CopyAsync(local)),
+                Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)),net.Subnet!=null?Info("授权网段",net.Subnet):null,
+                Info("对端设备",a!=null?state.NameOf(a.Share.Peer):b!.Allow.Length==1?state.NameOf(b.Allow[0]):"未授权")),
+            b!=null?Info("有效期",b.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")):Info("连接策略",Labels.Mode(a!.Mode)),
+            active?Button(net.Mesh?"断开此连接":client.SystemVpn?"断开 VPN":"断开网卡",()=>Apply(new("networkDown"){Id=id},net.Mesh?"此连接已断开":client.SystemVpn?"已停止本机 VPN":"已停止本机网卡"),Unlink,danger:true):
+                Button("检查并启动",()=>PreviewAdapter(id),Link2,true,disabled:!canStart||busy||!state.AdapterAvailable),
+            b!=null?Note("在这里启动后，对端可从「我的设备」找到本机，添加并启动网络。"):Note("双方都启动组网后，请使用对端虚拟 IP 或授权网段内的地址。"),
+            OfflineButton(b),
+            b!=null&&!net.Mesh?Button("管理访问权限",()=>Open(Sheet.Permit,id),ShieldCheck):null,
+            b!=null&&canStart?Button("查看共享码",()=>ShowCode(id),Share2):null,
+            Management(id,a?.Enabled??b!.Enabled));
+    }
+    private void PreviewAdapter(string id)=>_=Execute(new("networkPlan"){Id=id},r=>{
+        if(r.Data.Deserialize(AgentJson.Default.AdapterRequest) is not { } next||!next.Valid()||
+            next.Plan.Device!=state.Id||next.Plan.Id!=id){Error(Labels.Event("invalid_network"));return;}
+        Open(Sheet.Adapter,id);adapter=next;
+        if(r.Read("configTag") is {Length:>0} tag)editingTag=tag;
+    });
+    private Node AdapterPanel()
+    {
+        if(adapter is not { } launch)return Warning("请重新检查网卡设置。");
+        if(launch.Plan.Network.Mesh)return FamilyApproval(launch);
+        var n=launch.Plan.Network;
+        bool gateway=launch.Plan.Publish&&n.Subnet!=null;
+        bool active=state.Adapters.Contains(selected);
+        var peer=state.NameOf(launch.Plan.Peer);
+        return Box("stack form",Info("授权对端",peer),FingerprintBox("对端公钥指纹",launch.Plan.Peer),
+            Info("本机地址",launch.Local+"/32"),
+            Info("对端路由",launch.Remote+"/32"),n.Subnet==null?null:Info(gateway?"转发网段":"新增路由",n.Subnet),
+            Info("MTU",launch.Mtu.ToString()),client.SystemVpn?null:Note("只添加上方地址和路由，不更改系统 DNS。停用或退出后台服务后会移除网卡。"),
+            gateway?Warning("会为指定虚拟地址和网段添加转发及地址转换规则。网关应已开启 IPv4 转发。"):
+                Warning(client.SystemVpn?VpnNotice:"双方可访问虚拟 IP 上的服务。系统可能请求管理员或 VPN 权限。"),
+            active?Button(client.SystemVpn?"VPN 已启动":"网卡已启动",CloseSheet,Check,true):
+            client.Browser?Box("stack tight",Note("浏览器不能申请系统权限。请在本机原生客户端启动，或在网关终端运行辅助命令。"),
+                Button("复制网卡参数",()=>_=CopyAsync(string.Join(" ",launch.Args.Select(Quote))),Copy)):
+                Actions("同意并启动",()=>_=StartAdapter(launch),disabled:editingTag!=state.ConfigTag));
+    }
+    private static string Quote(string part)=>"'"+part.Replace("'","'\\''")+"'";
+    private async Task StartAdapter(AdapterRequest launch)
+    {
+        if(busy||editingTag!=state.ConfigTag||!launch.Valid())return;
+        busy=true;issue=null;
+        int round=++operation;
+        Invalidate();
+        string? failure;
+        try {
+            if(launch.Running.Length>0) {
+                await channel.WaitAsync(lifetime.Token).ConfigureAwait(false);
+                try{
+                    foreach(var id in launch.Running){
+                        var closed=await client.SendAsync(new("networkDown"){Id=id},lifetime.Token).ConfigureAwait(false);
+                        if(!closed.Ok && closed.Error!="adapter_unavailable")throw new InvalidOperationException();
+                    }
+                }finally{channel.Release();}
+                await Task.Delay(350,lifetime.Token).ConfigureAwait(false);
+            }
+            failure=await client.StartAdapterAsync(launch,lifetime.Token).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException){failure="canceled";}
+        catch(Exception){failure="adapter_unavailable";}
+        Ui(()=>{
+            if(operation!=round)return;
+            busy=false;
+            if(failure==null){Open(launch.Plan.Publish?Sheet.Service:Sheet.Access,launch.Plan.Id);_=RefreshAsync();}
+            else Error(Labels.Event(failure));
+        });
+    }
+}

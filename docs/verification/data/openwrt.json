@@ -1,0 +1,274 @@
+{
+  "utc": "2026-12-27",
+  "firmware": "25.12.7",
+  "qemu": "11.1.4",
+  "accel": "tcg",
+  "smp": 1,
+  "revision": "r1 -> r2",
+  "runs": [
+    {
+      "target": "malta/be",
+      "abi": "mips_24kc",
+      "ramMiB": 64,
+      "elfBytes": 2598812,
+      "apkBytes": {
+        "core": 2538588,
+        "web": 5360939,
+        "luci": 11436
+      },
+      "rootFreeKiB": {
+        "before": 33438,
+        "core": 30879,
+        "initialized": 30844,
+        "web": 25559,
+        "upgrade": 25553,
+        "updated": 25550
+      },
+      "peakKiB": 9260,
+      "procdOnlineSeconds": 6.971,
+      "packageUpgradeSeconds": 4.784,
+      "newAddressOnlineSeconds": 0.805,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          379.64,
+          333.06,
+          347.21
+        ],
+        "relay": [
+          483.61,
+          484.38,
+          491.5
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "09d76e0553fb714e8020b1d0f5e6e068a9e8334f08c00c22e6b52c76c42e7667"
+    },
+    {
+      "target": "malta/le",
+      "abi": "mipsel_24kc",
+      "ramMiB": 64,
+      "elfBytes": 2603516,
+      "apkBytes": {
+        "core": 2541545,
+        "web": 5360958,
+        "luci": 11434
+      },
+      "rootFreeKiB": {
+        "before": 33438,
+        "core": 30874,
+        "initialized": 30839,
+        "web": 25553,
+        "upgrade": 25547,
+        "updated": 25546
+      },
+      "peakKiB": 9264,
+      "procdOnlineSeconds": 6.973,
+      "packageUpgradeSeconds": 4.735,
+      "newAddressOnlineSeconds": 0.754,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          327.1,
+          302.33,
+          304.52
+        ],
+        "relay": [
+          429.27,
+          427.17,
+          430.44
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "0c31a012f16425c8d1e8991855499d3c6ded9676fcb0759855c5754a98a216a7"
+    },
+    {
+      "target": "x86/generic",
+      "abi": "i386_pentium4",
+      "ramMiB": 128,
+      "elfBytes": 2363760,
+      "apkBytes": {
+        "core": 2331071,
+        "web": 5360934,
+        "luci": 11432
+      },
+      "rootFreeKiB": {
+        "before": 36004,
+        "core": 33660,
+        "initialized": 33612,
+        "web": 28248,
+        "upgrade": 28236,
+        "updated": 28236
+      },
+      "peakKiB": 8008,
+      "procdOnlineSeconds": 6.655,
+      "packageUpgradeSeconds": 3.802,
+      "newAddressOnlineSeconds": 0.555,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          238.23,
+          276.05,
+          271.5
+        ],
+        "relay": [
+          341.1,
+          334.58,
+          337.67
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "a33ed4312d9235df1c501cdacecbf4927c62bea6df747d17786056ab64a1d82e"
+    },
+    {
+      "target": "x86/64",
+      "abi": "x86_64",
+      "ramMiB": 128,
+      "elfBytes": 2364124,
+      "apkBytes": {
+        "core": 2333040,
+        "web": 5360937,
+        "luci": 11440
+      },
+      "rootFreeKiB": {
+        "before": 30856,
+        "core": 28512,
+        "initialized": 28464,
+        "web": 23100,
+        "upgrade": 23088,
+        "updated": 23088
+      },
+      "peakKiB": 9236,
+      "procdOnlineSeconds": 6.874,
+      "packageUpgradeSeconds": 4.154,
+      "newAddressOnlineSeconds": 0.655,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          105.11,
+          103.19,
+          107.8
+        ],
+        "relay": [
+          59.93,
+          54.99,
+          53.77
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "b00fdf3ba14af4c1608578b700f88c8dd0bccc2e7a7bc7877ec2506c6f6f3b96"
+    },
+    {
+      "target": "armsr/armv7",
+      "abi": "arm_cortex-a15_neon-vfpv4",
+      "ramMiB": 128,
+      "elfBytes": 2237804,
+      "apkBytes": {
+        "core": 2188432,
+        "web": 5360940,
+        "luci": 11438
+      },
+      "rootFreeKiB": {
+        "before": 39280,
+        "core": 37060,
+        "initialized": 37012,
+        "web": 31648,
+        "upgrade": 31636,
+        "updated": 31636
+      },
+      "peakKiB": 7668,
+      "procdOnlineSeconds": 6.545,
+      "packageUpgradeSeconds": 3.347,
+      "newAddressOnlineSeconds": 0.379,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          149.97,
+          142.5,
+          141.41
+        ],
+        "relay": [
+          140.75,
+          139.17,
+          139.69
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "61f8318aacd1fcfe2cfa0406f46e7fadb50d1aab0f60bf02a698e0dc4f046092"
+    },
+    {
+      "target": "armsr/armv8",
+      "abi": "aarch64_generic",
+      "ramMiB": 128,
+      "elfBytes": 2313964,
+      "apkBytes": {
+        "core": 2262166,
+        "web": 5360936,
+        "luci": 11439
+      },
+      "rootFreeKiB": {
+        "before": 16384,
+        "core": 14088,
+        "initialized": 14040,
+        "web": 8676,
+        "upgrade": 8664,
+        "updated": 8664
+      },
+      "peakKiB": 8164,
+      "procdOnlineSeconds": 6.717,
+      "packageUpgradeSeconds": 4.278,
+      "newAddressOnlineSeconds": 0.605,
+      "payloadKiB": 1024,
+      "httpMs": {
+        "direct": [
+          140.6,
+          138.37,
+          132.4
+        ],
+        "relay": [
+          110.05,
+          93.04,
+          88.86
+        ]
+      },
+      "revocation": true,
+      "uid": 32768,
+      "apk": true,
+      "web": true,
+      "luci": true,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "elfSha256": "3ea0569e30523195e984a4f5de6a02380fc98700744d919d6c768e2e06218989"
+    }
+  ]
+}

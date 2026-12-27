@@ -1,0 +1,1411 @@
+{
+  "lab": {
+    "cpu": "Intel Core Ultra 7 270K Plus",
+    "logicalCpus": 24,
+    "physicalMemoryKiB": 48767304,
+    "system": "Linux 7.3.8-1-cachyos x86_64",
+    "programsSha256": {
+      "artifacts/linux-x64/agent/awaconnect": "7ce64d0bd98f723b96cbfdb5aec3dae4866a3cb1518151c4eb5b586c1f64993d",
+      "target/release/awaconnect": "d124bffb74ca30d394bb5a16ba5f293086f788c3e0920b45895f6db6f5f6074c",
+      "artifacts/linux-x64/server/awaconnect-server": "ec6e0abfb2d04302313f49172961dd5aa4d9ccde23a058439cd18f928caee829",
+      "artifacts/linux-x64/server/awaconnect-server.dll": "201acf3be88b51bbfd65b853d24d15edf2997e597f9814105f3da3682ef90e9a"
+    }
+  },
+  "bridge": [
+    {
+      "kernel": "7.3.8-1-cachyos",
+      "machine": "x86_64",
+      "cpus": 24,
+      "mode": "lan",
+      "mbitPerReceiver": 1000,
+      "delayMs": 1,
+      "mtu": 1500,
+      "packetLimit": 512,
+      "parameters": {
+        "mib": 128,
+        "count": 100,
+        "cold": 100,
+        "trials": 5,
+        "check": true
+      }
+    },
+    {
+      "independent": {
+        "attempts": 100,
+        "successes": 100,
+        "selected": {
+          "direct": 100,
+          "relay": 0
+        },
+        "expected": "direct",
+        "discoveryAtRequest": {
+          "observed": {
+            "attempts": 100,
+            "direct": 100,
+            "relay": 0
+          },
+          "pending": {
+            "attempts": 0,
+            "direct": 0,
+            "relay": 0
+          }
+        },
+        "startupP95Ms": 53.076,
+        "startupToResponseP95Ms": 62.465,
+        "responseP50Ms": 8.852,
+        "responseP95Ms": 9.608,
+        "responseP99Ms": 11.16
+      }
+    },
+    {
+      "mode": "plain",
+      "latency": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 4.189,
+        "p50Ms": 4.218,
+        "p95Ms": 4.362,
+        "p99Ms": 4.465,
+        "maxMs": 4.55
+      }
+    },
+    {
+      "mode": "direct",
+      "latency": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 4.746,
+        "p50Ms": 4.905,
+        "p95Ms": 5.36,
+        "p99Ms": 5.474,
+        "maxMs": 5.622
+      }
+    },
+    {
+      "mode": "relay",
+      "latency": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 12.641,
+        "p50Ms": 10.796,
+        "p95Ms": 11.439,
+        "p99Ms": 12.41,
+        "maxMs": 12.641
+      }
+    },
+    {
+      "mode": "plain",
+      "trial": 1,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 897.02,
+        "seconds": 1.197,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.0,
+        "router": 0.0
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 125704,
+          "peakKiB": 125704,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 3.82
+        },
+        "desktop": {
+          "rssKiB": 16408,
+          "peakKiB": 16408,
+          "threads": 8,
+          "fds": 21,
+          "cpuSeconds": 0.19
+        },
+        "router": {
+          "rssKiB": 11536,
+          "peakKiB": 11536,
+          "threads": 6,
+          "fds": 16,
+          "cpuSeconds": 0.19
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141026128,
+          "packets": 102578,
+          "drops": 195,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143308638,
+          "packets": 137021,
+          "drops": 273,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "direct",
+      "trial": 1,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 881.33,
+        "seconds": 1.218,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.73,
+        "router": 1.25
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 125708,
+          "peakKiB": 125708,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 3.83
+        },
+        "desktop": {
+          "rssKiB": 25672,
+          "peakKiB": 35780,
+          "threads": 8,
+          "fds": 21,
+          "cpuSeconds": 0.92
+        },
+        "router": {
+          "rssKiB": 15284,
+          "peakKiB": 15740,
+          "threads": 6,
+          "fds": 16,
+          "cpuSeconds": 1.44
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 143798351,
+          "packets": 120841,
+          "drops": 518,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 120836
+        },
+        {
+          "bytes": 141973294,
+          "packets": 97141,
+          "drops": 799,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 97133
+        }
+      ]
+    },
+    {
+      "mode": "relay",
+      "trial": 1,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 918.48,
+        "seconds": 1.169,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 2.86,
+        "desktop": 0.18,
+        "router": 0.18
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 127320,
+          "peakKiB": 127320,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 6.69
+        },
+        "desktop": {
+          "rssKiB": 25696,
+          "peakKiB": 35780,
+          "threads": 8,
+          "fds": 21,
+          "cpuSeconds": 1.1
+        },
+        "router": {
+          "rssKiB": 15288,
+          "peakKiB": 15740,
+          "threads": 6,
+          "fds": 16,
+          "cpuSeconds": 1.62
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 144082373,
+          "packets": 132896,
+          "drops": 178,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 1
+        },
+        {
+          "bytes": 143389821,
+          "packets": 122593,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "direct",
+      "trial": 2,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 777.11,
+        "seconds": 1.382,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.0,
+        "desktop": 0.7,
+        "router": 0.8
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 127320,
+          "peakKiB": 127320,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 6.69
+        },
+        "desktop": {
+          "rssKiB": 31560,
+          "peakKiB": 37300,
+          "threads": 8,
+          "fds": 21,
+          "cpuSeconds": 1.8
+        },
+        "router": {
+          "rssKiB": 28324,
+          "peakKiB": 34760,
+          "threads": 6,
+          "fds": 16,
+          "cpuSeconds": 2.42
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141623141,
+          "packets": 95757,
+          "drops": 39,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 95751
+        },
+        {
+          "bytes": 142395317,
+          "packets": 105061,
+          "drops": 66,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 105054
+        }
+      ]
+    },
+    {
+      "mode": "relay",
+      "trial": 2,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 924.23,
+        "seconds": 1.162,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 2.79,
+        "desktop": 0.18,
+        "router": 0.19
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 128700,
+          "peakKiB": 128700,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 9.48
+        },
+        "desktop": {
+          "rssKiB": 31564,
+          "peakKiB": 37300,
+          "threads": 8,
+          "fds": 21,
+          "cpuSeconds": 1.98
+        },
+        "router": {
+          "rssKiB": 28328,
+          "peakKiB": 34760,
+          "threads": 6,
+          "fds": 16,
+          "cpuSeconds": 2.61
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 144157863,
+          "packets": 133773,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143408717,
+          "packets": 122876,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "plain",
+      "trial": 2,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 915.52,
+        "seconds": 1.173,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.0,
+        "desktop": 0.0,
+        "router": 0.0
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 128704,
+          "peakKiB": 128704,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 9.48
+        },
+        "desktop": {
+          "rssKiB": 31632,
+          "peakKiB": 37300,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 1.98
+        },
+        "router": {
+          "rssKiB": 28392,
+          "peakKiB": 34760,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 2.61
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141916122,
+          "packets": 115673,
+          "drops": 407,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143338710,
+          "packets": 136865,
+          "drops": 272,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "relay",
+      "trial": 3,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 923.83,
+        "seconds": 1.162,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 2.65,
+        "desktop": 0.18,
+        "router": 0.19
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 131396,
+          "peakKiB": 131396,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 12.13
+        },
+        "desktop": {
+          "rssKiB": 31736,
+          "peakKiB": 37300,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 2.16
+        },
+        "router": {
+          "rssKiB": 28392,
+          "peakKiB": 34760,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 2.8
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 144163488,
+          "packets": 133919,
+          "drops": 494,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143436241,
+          "packets": 123295,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "plain",
+      "trial": 3,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 885.14,
+        "seconds": 1.213,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.0,
+        "router": 0.0
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 131396,
+          "peakKiB": 131396,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 12.14
+        },
+        "desktop": {
+          "rssKiB": 31740,
+          "peakKiB": 37300,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 2.16
+        },
+        "router": {
+          "rssKiB": 28396,
+          "peakKiB": 34760,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 2.8
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 143359038,
+          "packets": 137593,
+          "drops": 234,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143325014,
+          "packets": 136655,
+          "drops": 245,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "direct",
+      "trial": 3,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 811.83,
+        "seconds": 1.323,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.0,
+        "desktop": 0.71,
+        "router": 0.85
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 131396,
+          "peakKiB": 131396,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 12.14
+        },
+        "desktop": {
+          "rssKiB": 27696,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 2.87
+        },
+        "router": {
+          "rssKiB": 38196,
+          "peakKiB": 38196,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 3.65
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141705659,
+          "packets": 95784,
+          "drops": 450,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 95781
+        },
+        {
+          "bytes": 142211741,
+          "packets": 102668,
+          "drops": 746,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 102664
+        }
+      ]
+    },
+    {
+      "mode": "plain",
+      "trial": 4,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 909.67,
+        "seconds": 1.18,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.0,
+        "router": 0.0
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 131396,
+          "peakKiB": 131396,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 12.15
+        },
+        "desktop": {
+          "rssKiB": 27700,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 2.87
+        },
+        "router": {
+          "rssKiB": 38196,
+          "peakKiB": 38196,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 3.65
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 142693011,
+          "packets": 127077,
+          "drops": 544,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 2
+        },
+        {
+          "bytes": 143336247,
+          "packets": 136184,
+          "drops": 265,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 1
+        }
+      ]
+    },
+    {
+      "mode": "direct",
+      "trial": 4,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 831.97,
+        "seconds": 1.291,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.7,
+        "router": 0.79
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 131396,
+          "peakKiB": 131396,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 12.16
+        },
+        "desktop": {
+          "rssKiB": 27812,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 3.57
+        },
+        "router": {
+          "rssKiB": 38200,
+          "peakKiB": 38200,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 4.44
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141620571,
+          "packets": 95379,
+          "drops": 4,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 95376
+        },
+        {
+          "bytes": 142041773,
+          "packets": 100778,
+          "drops": 179,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 100772
+        }
+      ]
+    },
+    {
+      "mode": "relay",
+      "trial": 4,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 921.68,
+        "seconds": 1.165,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 2.77,
+        "desktop": 0.17,
+        "router": 0.18
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 132248,
+          "peakKiB": 132248,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 14.93
+        },
+        "desktop": {
+          "rssKiB": 27812,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 3.74
+        },
+        "router": {
+          "rssKiB": 38200,
+          "peakKiB": 38200,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 4.62
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 144081865,
+          "packets": 132784,
+          "drops": 1213,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 1
+        },
+        {
+          "bytes": 143535704,
+          "packets": 124840,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "direct",
+      "trial": 5,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 840.25,
+        "seconds": 1.278,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.7,
+        "router": 0.86
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 132248,
+          "peakKiB": 132248,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 14.94
+        },
+        "desktop": {
+          "rssKiB": 27088,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 4.44
+        },
+        "router": {
+          "rssKiB": 39532,
+          "peakKiB": 39532,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 5.48
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 141609347,
+          "packets": 95492,
+          "drops": 51,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 95487
+        },
+        {
+          "bytes": 142035498,
+          "packets": 100731,
+          "drops": 84,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 100725
+        }
+      ]
+    },
+    {
+      "mode": "relay",
+      "trial": 5,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 924.7,
+        "seconds": 1.161,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 2.8,
+        "desktop": 0.18,
+        "router": 0.19
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 133192,
+          "peakKiB": 133192,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 17.74
+        },
+        "desktop": {
+          "rssKiB": 27136,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 4.62
+        },
+        "router": {
+          "rssKiB": 39536,
+          "peakKiB": 39536,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 5.67
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 144130338,
+          "packets": 133483,
+          "drops": 32,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 1
+        },
+        {
+          "bytes": 143390576,
+          "packets": 122628,
+          "drops": 0,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "mode": "plain",
+      "trial": 5,
+      "bulk": {
+        "MiB": 128,
+        "goodputMbps": 909.99,
+        "seconds": 1.18,
+        "sha256Verified": true
+      },
+      "cpuSeconds": {
+        "server": 0.01,
+        "desktop": 0.0,
+        "router": 0.0
+      },
+      "processes": {
+        "server": {
+          "rssKiB": 133196,
+          "peakKiB": 133196,
+          "threads": 25,
+          "fds": 218,
+          "cpuSeconds": 17.75
+        },
+        "desktop": {
+          "rssKiB": 27136,
+          "peakKiB": 37600,
+          "threads": 7,
+          "fds": 21,
+          "cpuSeconds": 4.62
+        },
+        "router": {
+          "rssKiB": 39536,
+          "peakKiB": 39536,
+          "threads": 5,
+          "fds": 16,
+          "cpuSeconds": 5.67
+        }
+      },
+      "receiveQueues": [
+        {
+          "bytes": 142770672,
+          "packets": 128268,
+          "drops": 362,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        },
+        {
+          "bytes": 143368574,
+          "packets": 136939,
+          "drops": 316,
+          "RcvbufErrors": 0,
+          "SndbufErrors": 0,
+          "InDatagrams": 0
+        }
+      ]
+    },
+    {
+      "medianMbps": {
+        "plain": 909.67,
+        "direct": 831.97,
+        "relay": 923.83
+      },
+      "minimumMbps": {
+        "plain": 885.14,
+        "direct": 777.11,
+        "relay": 918.48
+      }
+    }
+  ],
+  "latency": [
+    {
+      "network": "dual",
+      "mode": "direct",
+      "newFlowBytes": 128,
+      "centerRttMs": 0,
+      "peerRttMs": 0,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 19.567,
+        "p50Ms": 19.567,
+        "p95Ms": 19.567,
+        "p99Ms": 19.567,
+        "maxMs": 19.567
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 2.583,
+        "p50Ms": 1.499,
+        "p95Ms": 8.869,
+        "p99Ms": 11.476,
+        "maxMs": 12.625
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 0.046,
+        "p95Ms": 0.104
+      },
+      "totals": {
+        "direct": 102,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 0,
+        "sent": 25856
+      },
+      "observedCenterUs": 24257
+    },
+    {
+      "network": "dual",
+      "mode": "relay",
+      "newFlowBytes": 128,
+      "centerRttMs": 0,
+      "peerRttMs": 0,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 7.619,
+        "p50Ms": 7.619,
+        "p95Ms": 7.619,
+        "p99Ms": 7.619,
+        "maxMs": 7.619
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 4.602,
+        "p50Ms": 3.663,
+        "p95Ms": 4.443,
+        "p99Ms": 5.691,
+        "maxMs": 6.921
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 0.089,
+        "p95Ms": 0.304
+      },
+      "totals": {
+        "direct": 0,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 102,
+        "sent": 25856
+      },
+      "observedCenterUs": 15080
+    },
+    {
+      "network": "dual",
+      "mode": "direct",
+      "newFlowBytes": 128,
+      "centerRttMs": 20,
+      "peerRttMs": 40,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 131.373,
+        "p50Ms": 131.373,
+        "p95Ms": 131.373,
+        "p99Ms": 131.373,
+        "maxMs": 131.373
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 82.687,
+        "p50Ms": 81.234,
+        "p95Ms": 81.858,
+        "p99Ms": 82.054,
+        "maxMs": 82.687
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 40.338,
+        "p95Ms": 40.757
+      },
+      "totals": {
+        "direct": 102,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 0,
+        "sent": 25856
+      },
+      "observedCenterUs": 20208
+    },
+    {
+      "network": "dual",
+      "mode": "relay",
+      "newFlowBytes": 128,
+      "centerRttMs": 20,
+      "peerRttMs": 40,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 149.549,
+        "p50Ms": 149.549,
+        "p95Ms": 149.549,
+        "p99Ms": 149.549,
+        "maxMs": 149.549
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 146.617,
+        "p50Ms": 144.865,
+        "p95Ms": 146.281,
+        "p99Ms": 147.376,
+        "maxMs": 147.743
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 40.955,
+        "p95Ms": 42.62
+      },
+      "totals": {
+        "direct": 0,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 102,
+        "sent": 25856
+      },
+      "observedCenterUs": 21508
+    },
+    {
+      "network": "dual",
+      "mode": "direct",
+      "newFlowBytes": 128,
+      "centerRttMs": 70,
+      "peerRttMs": 140,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 437.761,
+        "p50Ms": 437.761,
+        "p95Ms": 437.761,
+        "p99Ms": 437.761,
+        "maxMs": 437.761
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 282.171,
+        "p50Ms": 281.416,
+        "p95Ms": 282.386,
+        "p99Ms": 283.051,
+        "maxMs": 284.311
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 140.424,
+        "p95Ms": 141.045
+      },
+      "totals": {
+        "direct": 102,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 0,
+        "sent": 25856
+      },
+      "observedCenterUs": 70311
+    },
+    {
+      "network": "dual",
+      "mode": "relay",
+      "newFlowBytes": 128,
+      "centerRttMs": 70,
+      "peerRttMs": 140,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 502.605,
+        "p50Ms": 502.605,
+        "p95Ms": 502.605,
+        "p99Ms": 502.605,
+        "maxMs": 502.605
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 499.53,
+        "p50Ms": 494.995,
+        "p95Ms": 498.338,
+        "p99Ms": 500.621,
+        "maxMs": 505.329
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 140.696,
+        "p95Ms": 142.1
+      },
+      "totals": {
+        "direct": 0,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 102,
+        "sent": 25856
+      },
+      "observedCenterUs": 70257
+    },
+    {
+      "network": "blocked",
+      "mode": "auto",
+      "newFlowBytes": 128,
+      "centerRttMs": 20,
+      "peerRttMs": 40,
+      "cold": {
+        "attempts": 1,
+        "successes": 1,
+        "errors": 0,
+        "firstMs": 1535.502,
+        "p50Ms": 1535.502,
+        "p95Ms": 1535.502,
+        "p99Ms": 1535.502,
+        "maxMs": 1535.502
+      },
+      "newFlow": {
+        "attempts": 100,
+        "successes": 100,
+        "errors": 0,
+        "firstMs": 187.127,
+        "p50Ms": 185.97,
+        "p95Ms": 192.052,
+        "p99Ms": 527.516,
+        "maxMs": 527.689
+      },
+      "onStream": {
+        "samples": 100,
+        "p50Ms": 40.461,
+        "p95Ms": 40.984
+      },
+      "totals": {
+        "direct": 0,
+        "dropped": 0,
+        "failed": 0,
+        "received": 25856,
+        "relay": 102,
+        "sent": 25856
+      },
+      "observedCenterUs": 20449
+    }
+  ],
+  "mixed": {
+    "cubic": [
+      {
+        "mbps": 6.43,
+        "requests": 192,
+        "interactiveP95Ms": 75.63,
+        "received": 510,
+        "udpP95Ms": 65.378,
+        "within250Ms": 510,
+        "localDrops": 0
+      },
+      {
+        "mbps": 7.17,
+        "requests": 172,
+        "interactiveP95Ms": 75.186,
+        "received": 504,
+        "udpP95Ms": 122.008,
+        "within250Ms": 504,
+        "localDrops": 0
+      },
+      {
+        "mbps": 6.07,
+        "requests": 203,
+        "interactiveP95Ms": 81.86,
+        "received": 510,
+        "udpP95Ms": 111.668,
+        "within250Ms": 510,
+        "localDrops": 0
+      },
+      {
+        "mbps": 6.01,
+        "requests": 211,
+        "interactiveP95Ms": 74.915,
+        "received": 511,
+        "udpP95Ms": 71.492,
+        "within250Ms": 511,
+        "localDrops": 0
+      },
+      {
+        "mbps": 7.27,
+        "requests": 170,
+        "interactiveP95Ms": 82.007,
+        "received": 510,
+        "udpP95Ms": 99.859,
+        "within250Ms": 510,
+        "localDrops": 0
+      },
+      {
+        "mbps": 7.19,
+        "requests": 177,
+        "interactiveP95Ms": 81.787,
+        "received": 508,
+        "udpP95Ms": 123.535,
+        "within250Ms": 508,
+        "localDrops": 0
+      }
+    ],
+    "bbr": [
+      {
+        "mbps": 15.35,
+        "requests": 53,
+        "interactiveP95Ms": 160.646,
+        "received": 486,
+        "udpP95Ms": 150.106,
+        "within250Ms": 485,
+        "localDrops": 1
+      },
+      {
+        "mbps": 15.01,
+        "requests": 43,
+        "interactiveP95Ms": 560.7,
+        "received": 379,
+        "udpP95Ms": 156.805,
+        "within250Ms": 379,
+        "localDrops": 0
+      },
+      {
+        "mbps": 14.77,
+        "requests": 41,
+        "interactiveP95Ms": 448.232,
+        "received": 436,
+        "udpP95Ms": 179.461,
+        "within250Ms": 436,
+        "localDrops": 0
+      },
+      {
+        "mbps": 14.96,
+        "requests": 41,
+        "interactiveP95Ms": 723.855,
+        "received": 392,
+        "udpP95Ms": 168.3,
+        "within250Ms": 392,
+        "localDrops": 2
+      },
+      {
+        "mbps": 16.09,
+        "requests": 40,
+        "interactiveP95Ms": 257.679,
+        "received": 484,
+        "udpP95Ms": 131.943,
+        "within250Ms": 484,
+        "localDrops": 2
+      },
+      {
+        "mbps": 15.75,
+        "requests": 36,
+        "interactiveP95Ms": 494.738,
+        "received": 447,
+        "udpP95Ms": 179.012,
+        "within250Ms": 447,
+        "localDrops": 0
+      }
+    ],
+    "relay": [
+      {
+        "mbps": 17.69,
+        "requests": 75,
+        "interactiveP95Ms": 77.943,
+        "received": 512,
+        "udpP95Ms": 91.032,
+        "within250Ms": 512,
+        "localDrops": 0
+      },
+      {
+        "mbps": 17.73,
+        "requests": 74,
+        "interactiveP95Ms": 78.109,
+        "received": 512,
+        "udpP95Ms": 82.861,
+        "within250Ms": 512,
+        "localDrops": 0
+      },
+      {
+        "mbps": 17.46,
+        "requests": 76,
+        "interactiveP95Ms": 71.206,
+        "received": 512,
+        "udpP95Ms": 77.873,
+        "within250Ms": 512,
+        "localDrops": 0
+      },
+      {
+        "mbps": 17.53,
+        "requests": 77,
+        "interactiveP95Ms": 73.226,
+        "received": 512,
+        "udpP95Ms": 77.422,
+        "within250Ms": 512,
+        "localDrops": 0
+      },
+      {
+        "mbps": 17.67,
+        "requests": 77,
+        "interactiveP95Ms": 69.345,
+        "received": 512,
+        "udpP95Ms": 69.06,
+        "within250Ms": 512,
+        "localDrops": 0
+      },
+      {
+        "mbps": 17.76,
+        "requests": 73,
+        "interactiveP95Ms": 79.939,
+        "received": 512,
+        "udpP95Ms": 85.239,
+        "within250Ms": 512,
+        "localDrops": 0
+      }
+    ]
+  }
+}

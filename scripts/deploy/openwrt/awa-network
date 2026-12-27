@@ -1,0 +1,105 @@
+#!/bin/sh
+# Optional, root-only tunnel worker. The long-lived Agent stays unprivileged.
+# Never evaluate or pass through a command returned by the Agent.
+set -eu
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+pins=/etc/awaconnect-net.d
+die() { printf '%s\n' "$*" >&2; exit 1; }
+hex() { [ "${#1}" = "$2" ] && case "$1" in *[!a-f0-9]*) return 1;; esac; }
+number() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
+[ "$(id -u)" = 0 ] || die "Run as administrator"
+action=${1:-}
+route=${2:-}
+hex "$route" 32 || die "Usage: awa-network show|up|pin|forget ID [REVIEW_SHA256]"
+case "$action" in
+    forget)
+        [ ! -L "$pins" ] || die "Unsafe directory"
+        rm -f "$pins/$route"
+        /usr/sbin/awactl network-down --id "$route" || die "Pin removed. Check local Agent state."
+        exit 0 ;;
+    show|up|pin|boot) ;;
+    *) die "Unknown action" ;;
+esac
+[ "$action" = show ] || hex "${3:-}" 64 || die "Review with awa-network show ID before approval"
+expected=${3:-}
+tries=1
+[ "$action" != boot ] || tries=30
+until reply=$(/usr/sbin/awactl network-plan --id "$route" 2>/dev/null); do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || die "Network plan is disabled, unavailable or expired"
+    sleep 1
+done
+field() { printf '%s\n' "$reply" | jsonfilter -e "$1"; }
+[ "$(field '@.data.plan.id')" = "$route" ] || die "Invalid route"
+device=$(field '@.data.plan.device')
+peer=$(field '@.data.plan.peer')
+revision=$(field '@.data.plan.revision')
+publish=$(field '@.data.plan.publish')
+host=$(field '@.data.plan.network.host')
+subnet=$(field '@.data.plan.network.subnet' 2>/dev/null || true)
+pid=$(field '@.data.args[4]')
+if ! hex "$device" 64 || ! hex "$peer" 64 || ! number "$pid" || ! number "$revision"; then
+    die "Invalid identity"
+fi
+case "$publish" in true|false) ;; *) die "Invalid direction";; esac
+case "$host" in ''|*[!0-9.]*) die "Invalid address";; esac
+case "$subnet" in *[!0-9./]*) die "Invalid subnet";; esac
+review=$(printf 'id=%s\ndevice=%s\npeer=%s\nrevision=%s\npublish=%s\nhost=%s\nsubnet=%s\n' \
+    "$route" "$device" "$peer" "$revision" "$publish" "$host" "$subnet")
+# Build argv only from typed fields. Never relay a command or socket path
+# supplied by the unprivileged daemon. Bind every edge to the review digest.
+set -- adapter --socket /etc/awaconnect/net.sock --pid "$pid" --id "$route" \
+    --device "$device" --peer "$peer" --revision "$revision" --host "$host"
+[ "$publish" != true ] || set -- "$@" --publish
+[ -z "$subnet" ] || set -- "$@" --subnet "$subnet"
+mesh=$(field '@.data.plan.network.mesh' 2>/dev/null || true)
+case "$mesh" in
+    true)
+        client=$(field '@.data.plan.network.client')
+        case "$client" in ''|*[!0-9.]*) die "Invalid client";; esac
+        review=$(printf '%s\nclient=%s\n' "$review" "$client")
+        set -- "$@" --client "$client"
+        i=0
+        while item=$(field "@.data.links[$i].id" 2>/dev/null) && [ -n "$item" ]; do
+            [ "$i" -lt 63 ] && hex "$item" 32 || die "Invalid link"
+            key="@.data.links[$i]"
+            [ "$(field "$key.device")" = "$device" ] && [ "$(field "$key.network.mesh")" = true ] ||
+                die "Link belongs to a different device or mode"
+            other=$(field "$key.peer")
+            rev=$(field "$key.revision")
+            hex "$other" 64 && number "$rev" || die "Invalid link identity"
+            case "$(field "$key.publish")" in true) role=P;; false) role=C;; *) die "Invalid direction";; esac
+            src=$(field "$key.network.host")
+            dst=$(field "$key.network.client")
+            scope=$(field "$key.network.subnet" 2>/dev/null || true)
+            case "$src" in ''|*[!0-9.]*) die "Invalid host";; esac
+            case "$dst" in ''|*[!0-9.]*) die "Invalid client";; esac
+            case "$scope" in *[!0-9./]*) die "Invalid subnet";; esac
+            review=$(printf '%s\nlink=%s peer=%s revision=%s role=%s host=%s client=%s subnet=%s\n' \
+                "$review" "$item" "$other" "$rev" "$role" "$src" "$dst" "${scope:--}")
+            set -- "$@" --link "$item:$other:$rev:$role:$src:$dst:${scope:--}"
+            i=$((i + 1))
+        done ;;
+    ''|false) ;; # Preserve legacy two-device pin digests exactly.
+    *) die "Invalid mesh mode" ;;
+esac
+hash=$(printf '%s\n' "$review" | sha256sum | awk '{print $1}')
+hex "$hash" 64 || die "SHA-256 unavailable"
+if [ "$action" = show ]; then
+    printf '%s\nreview=%s\n' "$review" "$hash"
+    exit 0
+fi
+[ "$hash" = "$expected" ] || die "Plan changed. Review and approve again."
+if [ "$action" = pin ]; then
+    [ ! -L "$pins" ] || die "Unsafe directory"
+    [ -d "$pins" ] || mkdir -m 700 "$pins"
+    # shellcheck disable=SC2012
+    [ "$(ls -ldn "$pins" | awk '{print $1,$3}')" = "drwx------ 0" ] || die "Unsafe permissions"
+    tmp=$(mktemp "$pins/.pin.XXXXXX")
+    printf '%s\n' "$hash" > "$tmp"
+    mv -f "$tmp" "$pins/$route"
+    exit 0
+fi
+# The Rust worker rechecks the plan before creating a kernel interface.
+exec /usr/bin/awaconnect "$@"

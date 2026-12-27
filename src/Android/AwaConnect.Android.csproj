@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AwaConnect.Mobile</AssemblyName>
+    <RootNamespace>AwaConnect.Mobile</RootNamespace>
+    <ApplicationTitle>AwaConnect</ApplicationTitle>
+    <ApplicationId>org.awaconnect.mobile</ApplicationId>
+    <ApplicationId Condition="'$(AwaAndroidRelease)'=='true'">org.awaconnect.client</ApplicationId>
+    <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
+    <ApplicationVersion>101</ApplicationVersion>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)'==''">android-arm64</RuntimeIdentifier>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <AndroidLinkMode>Full</AndroidLinkMode>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <TargetLatestRuntimePatch>true</TargetLatestRuntimePatch>
+    <AndroidAbi Condition="'$(RuntimeIdentifier)'=='android-arm64'">arm64-v8a</AndroidAbi>
+    <AndroidAbi Condition="'$(RuntimeIdentifier)'=='android-x64'">x86_64</AndroidAbi>
+    <AndroidTransport>$(MSBuildProjectDirectory)/../../artifacts/android/libs/$(AndroidAbi)/libawaconnect_core.so</AndroidTransport>
+    <WebBundle>$(MSBuildProjectDirectory)/../../artifacts/web/wwwroot.zip</WebBundle>
+    <DefineConstants Condition="'$(BundleWebConsole)'=='true'">$(DefineConstants);WEB_CONSOLE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AwaAndroidRelease)'=='true'">
+    <AndroidResource Remove="Resources/xml/shortcuts.xml" />
+    <AndroidResource Include="Release/shortcuts.xml" Link="Resources/xml/shortcuts.xml" LogicalName="xml/shortcuts.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
+    <PackageReference Include="AwAUI.Android.App" Version="0.3.22" />
+    <Compile Include="../Native/LocalClient.cs" Link="LocalClient.cs" />
+    <Compile Include="../Agent/AgentRuntime.cs" Link="AgentRuntime.cs" />
+    <AndroidNativeLibrary Include="$(AndroidTransport)" Abi="$(AndroidAbi)" Link="lib/$(AndroidAbi)/libawaconnect_core.so" />
+    <AndroidAsset Include="$(WebBundle)" Link="wwwroot.zip" Condition="'$(BundleWebConsole)'=='true'" />
+  </ItemGroup>
+  <!-- A resumed NativeAOT publish can reuse the type map without restoring
+       its in-memory AdditionalProviderSources. The :agent manifest entry
+       still exists. Let the SDK generate the missing second bootstrap before
+       it enumerates Java sources, including on a partially completed build. -->
+  <Target Name="EnsureAgentRuntimeProvider" BeforeTargets="_FindJavaStubFiles"
+          Condition="'$(_AndroidRuntime)' == 'NativeAOT' And !Exists('$(_AndroidIntermediateJavaSourceDirectory)net/dot/jni/nativeaot/NativeAotRuntimeProvider_1.java')">
+    <GenerateNativeAotBootstrapSources OutputDirectory="$(IntermediateOutputPath)android"
+        TargetName="$(TargetName)" Environments="@(_EnvironmentFiles)"
+        AdditionalProviderSources="NativeAotRuntimeProvider_1"
+        EnableSGenConcurrent="$(AndroidEnableSGenConcurrent)" />
+  </Target>
+  <Target Name="RequireAndroidTransport" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(BundleWebConsole)'=='true' And !Exists('$(WebBundle)')" Text="Run scripts/build-web.sh to prepare the Android Web console." />
+    <Error Condition="'$(AndroidAbi)'=='' Or !Exists('$(AndroidTransport)')" Text="Run scripts/build-android-core.sh $(RuntimeIdentifier) before publishing the app." />
+  </Target>
+</Project>

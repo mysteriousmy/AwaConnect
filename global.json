@@ -1,0 +1,9 @@
+{
+  "sdk": {
+    "version": "11.0.101",
+    "rollForward": "disable",
+    "paths": [".dotnet", "$host$"],
+    "errorMessage": "Install .NET SDK 11.0.101, or run scripts/setup-dotnet.sh on a Linux x64 build host.",
+    "allowPrerelease": false
+  }
+}

@@ -1,0 +1,60 @@
+<Project>
+  <!-- Match both final ELF executables to the glibc ABI used by the C
+       dependencies. This is independent of the glibc on the build machine. -->
+  <Target Name="AwaLinuxGlibc" AfterTargets="OverwriteTargetTriple"
+          Condition="'$(UseAotAnywhere)' == 'true' and $(RuntimeIdentifier.StartsWith('linux-'))">
+    <ItemGroup>
+      <LinkerArg Remove="--target=$(TargetTriple)" />
+      <LinkerArg Include="--target=$(TargetTriple).2.27" />
+    </ItemGroup>
+  </Target>
+
+  <!-- SetPathToZig computes its tool path dynamically. Apply the platform
+       link wrapper only after that path has been resolved. -->
+  <Target Name="AwaCrossLinker" AfterTargets="SetPathToZig" Condition="'$(AwaZigLinker)' != ''">
+    <PropertyGroup>
+      <_AotAnywhereZigExe>$(AwaZigLinker)</_AotAnywhereZigExe>
+    </PropertyGroup>
+  </Target>
+
+  <!-- Keep the SDK and AotAnywhere inputs but use the pinned LLVM Mach-O
+       linker. The bundled Zig 0.17 linker produced out-of-range indirect
+       symbols in the lazy pointer section of both macOS targets. -->
+  <Target Name="AwaLinkAppleNative" BeforeTargets="LinkNative"
+          Condition="'$(AwaAppleLinker)' != '' and $(RuntimeIdentifier.StartsWith('osx-'))"
+          DependsOnTargets="SetupOSSpecificProps;OverwriteTargetTriple;SetPathToZig"
+          Inputs="$(MSBuildThisFileDirectory)AwaConnect.Build/Apple.cs;$(NativeObject);@(NativeLibrary);$(MSBuildThisFileFullPath)"
+          Outputs="$(NativeBinary)">
+    <PropertyGroup>
+      <_AppleArch Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">arm64</_AppleArch>
+      <_AppleArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">x86_64</_AppleArch>
+      <_AwaObject>$(NativeObject)</_AwaObject>
+      <_AwaObject Condition="'$(_AppleArch)' == 'x86_64'">$([System.IO.Path]::ChangeExtension($(NativeObject), '.lld.o'))</_AwaObject>
+      <_AppleArgs>$(NativeObject).lld.rsp</_AppleArgs>
+    </PropertyGroup>
+    <Error Condition="'$(_AppleArch)' == '' or '$(_AotAnywhereMacDirectLinkActive)' != 'false' or !Exists('$(AwaAppleLinker)')"
+           Text="Missing Apple linker or unexpected AotAnywhere configuration." />
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(NativeBinary)))" />
+    <Exec Condition="'$(_AppleArch)' == 'x86_64'"
+          Command="&quot;$(MSBuildThisFileDirectory)awa&quot; apple &quot;$(NativeObject)&quot;" />
+    <ItemGroup>
+      <!-- Use only the vendored link stubs. libSystem includes libdl and libm. -->
+      <_AppleLib Include="@(NativeSystemLibrary)" Exclude="dl;m" />
+      <_AppleSwift Include="CoreFoundation;Darwin;Dispatch;IOKit;ObjectiveC;XPC;_Builtin_float;_errno;_math;_signal;_stdio;_time;sys_time;unistd" />
+      <_AppleFlag Include="-arch $(_AppleArch) -platform_version macos 15.0 15.0 -pie -adhoc_codesign" />
+      <_AppleFlag Include="-Z -dead_strip -dead_strip_dylibs -x -S" />
+      <_AppleFlag Include="-L&quot;$(ZigPath)/lib/libc/darwin&quot;" />
+      <_AppleFlag Include="-L&quot;$(SysRoot)/usr/lib&quot; -L&quot;$(SysRoot)/usr/lib/swift&quot; -F&quot;$(SysRoot)/System/Library/Frameworks&quot;" />
+      <_AppleFlag Include="-exported_symbols_list &quot;$(ExportsFile)&quot;" />
+      <_AppleFlag Include="-o &quot;$(NativeBinary)&quot; &quot;$(_AwaObject)&quot;" />
+      <_AppleFlag Include="@(NativeLibrary->'&quot;%(Identity)&quot;')" />
+      <_AppleFlag Include="@(_AppleLib->'-l%(Identity)')" />
+      <_AppleFlag Include="@(NativeFramework->'-framework %(Identity)')" />
+      <_AppleFlag Include="@(_AppleSwift->'-lswift%(Identity)')" />
+      <_AppleFlag Include="-lSystem" />
+    </ItemGroup>
+    <Message Importance="high" Text="AwaConnect: linking $(NativeBinary) with LLVM ld64.lld" />
+    <WriteLinesToFile File="$(_AppleArgs)" Lines="@(_AppleFlag)" Overwrite="true" />
+    <Exec Command="&quot;$(AwaAppleLinker)&quot; -flavor darwin @&quot;$(_AppleArgs)&quot;" />
+  </Target>
+</Project>

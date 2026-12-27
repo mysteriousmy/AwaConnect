@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- A RID passed as a global property is also forwarded to this shared
+         project. Preserve the default lock across cross-platform publishes. -->
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)'!=''">$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Protocol/WireFormat.cs" Link="WireFormat.cs" />
+    <PackageReference Include="AwAUI" Version="0.3.22" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.22" />
+    <PackageReference Include="AwAUI.Localization.Json" Version="0.3.22" />
+    <PackageReference Include="AwAUI.Arc.Primitives" Version="0.3.9" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <InternalsVisibleTo Include="AwaConnect.Tests" />
+    <InternalsVisibleTo Include="AwaConnect.Mobile" />
+  </ItemGroup>
+  <!-- Use the assemblies selected by NuGet. This also works after trimming
+       and does not require assembly reflection in the NativeAOT entry point. -->
+  <Target Name="GenerateUiVersions" BeforeTargets="BeforeCompile;CoreCompile"
+          DependsOnTargets="ResolveReferences">
+    <PropertyGroup>
+      <_UiVersionSource>$(IntermediateOutputPath)UiVersions.g.cs</_UiVersionSource>
+      <_AwAVersion>@(ReferencePath->WithMetadataValue('NuGetPackageId','AwAUI.UI')->'%(NuGetPackageVersion)')</_AwAVersion>
+      <_ArcVersion>@(ReferencePath->WithMetadataValue('NuGetPackageId','AwAUI.Arc.Primitives')->'%(NuGetPackageVersion)')</_ArcVersion>
+    </PropertyGroup>
+    <Error Condition="'$(_AwAVersion)' == '' or '$(_ArcVersion)' == ''"
+           Text="Missing resolved AwAUI.UI or AwAUI.Arc.Primitives package version." />
+    <WriteLinesToFile File="$(_UiVersionSource)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="namespace AwaConnect.UI%3B
+                             internal static class UiVersions {
+                               internal const string Client = &quot;$(Version)&quot;%3B
+                               internal const string AwAUI = &quot;$(_AwAVersion)&quot;%3B
+                               internal const string Arc = &quot;$(_ArcVersion)&quot;%3B
+                             }" />
+    <ItemGroup>
+      <Compile Include="$(_UiVersionSource)" />
+      <FileWrites Include="$(_UiVersionSource)" />
+    </ItemGroup>
+  </Target>
+</Project>

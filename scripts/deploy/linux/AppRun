@@ -1,0 +1,23 @@
+#!/bin/sh
+# FUSE can unmount as soon as the last GUI process exits. Keep the agent
+# and its optionally served pages on disk for the whole lifetime of the agent.
+set -eu
+umask 077
+dir=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+src=$dir/opt/awaconnect/client
+case "${1:-}" in --version|--help|-h) exec "$src/desktop/AwaConnect" "$@";; esac
+# Keep a stable, private install path for a service even when caches are purged.
+cache=${XDG_DATA_HOME:-"$HOME/.local/share"}/awaconnect/appimage
+target="$cache/@IDENTITY@"
+if [ ! -x "$target/agent/awaconnect" ]; then
+    mkdir -p -- "$cache"
+    staging=$(mktemp -d "$cache/tmp.XXXXXXXX")
+    trap 'rm -rf -- "$staging"' EXIT
+    cp -R "$src/agent" "$src/web" "$src/desktop" "$staging/"
+    mv -T -- "$staging" "$target" 2>/dev/null || test -x "$target/agent/awaconnect"
+fi
+if [ "${1:-}" = cli ]; then
+    shift
+    exec "$target/agent/awaconnect" "$@"
+fi
+exec "$target/desktop/AwaConnect" "$@"

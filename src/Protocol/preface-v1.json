@@ -1,0 +1,30 @@
+[
+  {
+    "sid": "000102030405060708090a0b0c0d0e0f",
+    "mapping": "101112131415161718191a1b1c1d1e1f",
+    "revision": 16909060,
+    "protocol": "tcp",
+    "hex": "41574131000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0102030401"
+  },
+  {
+    "sid": "ffeeddccbbaa99887766554433221100",
+    "mapping": "0123456789abcdef0123456789abcdef",
+    "revision": 2147483647,
+    "protocol": "udp",
+    "hex": "41574131ffeeddccbbaa998877665544332211000123456789abcdef0123456789abcdef7fffffff02"
+  },
+  {
+    "sid": "1234567890abcdef1234567890abcdef",
+    "mapping": "0123456789abcdef0123456789abcdef",
+    "revision": 2,
+    "protocol": "ip",
+    "hex": "415741311234567890abcdef1234567890abcdef0123456789abcdef0123456789abcdef0000000203"
+  },
+  {
+    "sid": "1234567890abcdef1234567890abcdef",
+    "mapping": "00000000000000000000000000000000",
+    "revision": 1,
+    "protocol": "catalog",
+    "hex": "415741311234567890abcdef1234567890abcdef000000000000000000000000000000000000000104"
+  }
+]

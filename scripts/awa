@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# One framework-dependent build helper for every target, including cross builds.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+project="$root/scripts/AwaConnect.Build"
+dll="$project/bin/Release/net11.0/AwaConnect.Build.dll"
+if [[ -x $root/.dotnet/dotnet ]]; then
+    export DOTNET_ROOT="$root/.dotnet"
+    export PATH="$DOTNET_ROOT:$PATH"
+fi
+export DOTNET_GENERATE_ASPNET_CERTIFICATE=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
+if [[ ! -f $dll || $root/Directory.Build.props -nt $dll || $root/global.json -nt $dll ]] ||
+   [[ -n $(find "$project" -type d \( -name bin -o -name obj \) -prune -o -type f -newer "$dll" -print -quit) ]]; then
+    (
+        cd "$root"
+        mkdir -p "$project/obj"
+        # Parallel Linux jobs may share one checkout. macOS and Windows
+        # runners use separate checkouts and ship without util-linux.
+        if command -v flock >/dev/null; then
+            exec 9>"$project/obj/compile.lock"
+            flock 9
+        fi
+        dotnet build "$project" -c Release -p:RestoreLockedMode=true --nologo -v:q >&2
+    )
+fi
+export AWA_SOURCE_ROOT="$root"
+exec dotnet "$dll" "$@"

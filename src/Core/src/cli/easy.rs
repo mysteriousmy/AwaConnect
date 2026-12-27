@@ -1,0 +1,1250 @@
+//! Human shortcuts use exactly the same authenticated local IPC and
+//! optimistic config tags as the desktop. Legacy commands stay JSON-first.
+#[cfg(target_os = "linux")]
+pub(super) mod luci;
+use super::{Action, Mode, PathBuf, SocketAddr, local, qr};
+use crate::{
+    catalog::Preset,
+    model::{self, Protocol},
+};
+use anyhow::{Context, Result, bail, ensure};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD as B64};
+use clap::{Subcommand, ValueEnum};
+use serde_json::{Value, json};
+use std::{
+    io::{IsTerminal, Read},
+    net::{IpAddr, Ipv4Addr},
+    path::Path,
+    time::Duration,
+};
+use tokio::time::{sleep, timeout};
+
+pub(super) const GUIDE: &str = "AwaConnect   /   快速开始
+
+  awaconnect start --name Desk             Start the agent   启动后台
+  awaconnect ls                            Show my devices   设备与入口
+  awaconnect pair                          Show pairing QR   显示配对二维码
+  awaconnect accept <code>                 Compare first     核对两端的配对码
+  awaconnect auth login.png                Center login      个人账号登录
+  awaconnect approve Phone                 Verify new device 核对新设备
+  awaconnect share moonlight --to Phone    Share an app      共享应用
+  awaconnect ls Desk                       List offers       查看对方共享
+  awaconnect use Desk Moonlight            Open locally      打开本机入口
+  awaconnect close Moonlight               Close locally     删除本机入口
+  awaconnect unshare Moonlight             Stop sharing      取消共享
+  awaconnect stop                          Stop agent        停止后台
+
+  awaconnect <command> --help    Command options / 命令选项
+  awaconnect --help              All commands / 全部高级选项
+  awaconnect ls --json           Script output / JSON 输出";
+
+#[derive(Subcommand)]
+pub(super) enum Shortcut {
+    /// Start or reuse the local background service. No desktop is required.
+    #[cfg(not(target_os = "android"))]
+    #[command(visible_alias = "up")]
+    Start {
+        /// Only used for first initialization.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Show devices, local entries, pending approvals and connection state.
+    #[command(visible_alias = "devices")]
+    Ls {
+        /// A unique name or at least 8 characters of a device ID. Fetch its shared services.
+        device: Option<String>,
+    },
+    /// Create a ten-minute QR invitation. Scan with another device then compare the code.
+    Pair {
+        /// Lifetime of the resulting pairing, in days (1, 7 or 30). The invitation lasts 10 minutes.
+        #[arg(long,default_value_t=7,value_parser=days)]
+        days: u8,
+        /// Write a private PNG instead of printing terminal blocks.
+        #[arg(long)]
+        png: Option<PathBuf>,
+        /// Also keep the original signed .awapair for manual exchange.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Replace a still valid invitation.
+        #[arg(long)]
+        replace: bool,
+        /// Export a signed address update for this existing peer.
+        #[arg(long)]
+        peer: Option<String>,
+        /// Optional fixed UDP endpoints, e.g. 203.0.113.5:51820.
+        #[arg(long, value_delimiter = ',')]
+        fixed: Vec<SocketAddr>,
+    },
+    /// Check a PNG or text file (or - for stdin). No mutation unless explicitly requested.
+    Scan {
+        file: PathBuf,
+        /// After verifying the invitation fingerprint, send an automatic pairing request.
+        #[arg(long, group = "scan_operation")]
+        send: bool,
+        /// Full fingerprint from the other device, not a prefix.
+        #[arg(long, requires = "send")]
+        fingerprint: Option<String>,
+        /// Explicitly accept a verified share, trust, account approval or transfer QR.
+        #[arg(long, group = "scan_operation")]
+        apply: bool,
+        /// Save the decoded text privately without applying it.
+        #[arg(long, group = "scan_operation")]
+        out: Option<PathBuf>,
+    },
+    /// Confirm an incoming automatic pairing only after comparing the code on both devices.
+    Accept {
+        /// Matching 8 hex characters, or the complete reply fingerprint.
+        code: String,
+    },
+    /// Reject an incoming pairing or end a pending invitation or request.
+    CancelPair {},
+    /// Approve a personal account request after reading its 8-digit code on stdin.
+    Approve { device: String },
+    /// Deny a pending personal account request on a managing device.
+    Deny { device: String },
+    /// Withdraw an outgoing share and all its ports by exact name or unique ID prefix.
+    Unshare { service: String },
+    /// Remove a local entry and all its ports. Leaves the remote share intact.
+    Close { service: String },
+    /// Share one app with named, already trusted devices. No implicit "all".
+    Share {
+        /// moonlight, ssh, rdp, http, https, vnc, smb, minecraft or tcp://127.0.0.1:8080
+        app: String,
+        /// Comma-separated trusted device names or unique ID prefixes.
+        #[arg(long, required = true, value_delimiter = ',')]
+        to: Vec<String>,
+        #[arg(long)]
+        name: Option<String>,
+        /// IP on the sharing device or its LAN. Defaults to loopback for presets.
+        #[arg(long)]
+        host: Option<IpAddr>,
+        /// Absolute expiration (Unix seconds). Zero means no scheduled expiration.
+        #[arg(long, default_value_t = 0)]
+        expires: u64,
+        /// Stop sharing after a duration such as 30m, 2h or 7d.
+        #[arg(long="for",value_parser=duration_seconds,conflicts_with="expires",value_name="DURATION")]
+        duration: Option<u64>,
+        /// Opt in to center-offline access (1, 7 or 30 days). Omit for independent pairing.
+        #[arg(long="offline-days",visible_alias="days",value_parser=days)]
+        days: Option<u8>,
+    },
+    /// Fetch a trusted device's directory and connect one app locally.
+    #[command(visible_alias = "open")]
+    Use {
+        device: String,
+        /// Exact name or mapping ID. May be omitted for a single offer.
+        service: Option<String>,
+        /// Optional loopback port for a single service or RDP. Multi-port presets retain their ports.
+        #[arg(long)]
+        port: Option<u16>,
+        #[arg(long,value_enum,default_value_t=Mode::Auto)]
+        mode: Mode,
+    },
+    /// Display a terminal QR or write a PNG for a typed item.
+    Qr {
+        #[arg(value_enum)]
+        kind: Kind,
+        /// Service name or ID for share. File for invite or pair.
+        item: Option<String>,
+        #[arg(long)]
+        png: Option<PathBuf>,
+    },
+    /// Personal login with a hidden password. Use a trusted center URL or login QR file.
+    Auth {
+        center: String,
+        account: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+        /// Verify a pinned instance (required for unattended use unless supplied by the login card).
+        #[arg(long)]
+        fingerprint: Option<String>,
+        #[arg(long)]
+        password_stdin: bool,
+    },
+    /// Forward one bounded local action as JSON on stdin. Does not require the Web console.
+    Request {},
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub(super) enum Kind {
+    Pair,
+    Share,
+    Me,
+    Login,
+    Approval,
+    Helper,
+    Invite,
+}
+
+fn days(s: &str) -> std::result::Result<u8, String> {
+    match s {
+        "1" => Ok(1),
+        "7" => Ok(7),
+        "30" => Ok(30),
+        _ => Err("choose 1, 7 or 30".to_owned()),
+    }
+}
+
+fn duration_seconds(input: &str) -> std::result::Result<u64, String> {
+    let error = || "use a positive duration such as 30m, 2h or 7d".to_owned();
+    let (number, unit) = input
+        .split_at_checked(input.len().saturating_sub(1))
+        .ok_or_else(error)?;
+    let multiplier = match unit {
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86400,
+        _ => return Err(error()),
+    };
+    number
+        .parse::<u32>()
+        .ok()
+        .filter(|n| *n > 0)
+        .map(|n| u64::from(n) * multiplier)
+        .ok_or_else(error)
+}
+
+fn field<'a>(data: &'a Value, name: &str) -> Result<&'a str> {
+    data[name]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .context("invalid_response")
+}
+fn rows(data: &Value) -> &[Value] {
+    data.as_array().map_or(&[], Vec::as_slice)
+}
+fn safe(s: &str) -> String {
+    s.chars()
+        .filter(|c| !c.is_control() && !matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+        .take(256)
+        .collect()
+}
+fn short(input: &str) -> &str {
+    input.get(..12).unwrap_or(input)
+}
+fn name(v: &Value) -> String {
+    safe(v["name"].as_str().unwrap_or("?"))
+}
+fn choose<'a>(items: &'a Value, key: &str, query: Option<&str>) -> Result<&'a Value> {
+    choose_route(items, key, query, false)
+}
+fn choose_route<'a>(
+    items: &'a Value,
+    key: &str,
+    query: Option<&str>,
+    local: bool,
+) -> Result<&'a Value> {
+    let mut matching = rows(items).iter().filter(|item| {
+        let detail = if local { &item["share"] } else { *item };
+        if detail["bundle"]["slot"].as_u64().unwrap_or(0) != 0 {
+            return false;
+        }
+        let Some(q) = query else { return true };
+        let id = item[key].as_str().unwrap_or("");
+        detail["name"]
+            .as_str()
+            .is_some_and(|v| v.eq_ignore_ascii_case(q))
+            || (q.len() >= 8 && id.starts_with(&q.to_ascii_lowercase()))
+    });
+    let first = matching.next().context("no_match")?;
+    ensure!(matching.next().is_none(), "ambiguous_name");
+    Ok(first)
+}
+fn peer(st: &Value, query: &str) -> Result<String> {
+    let selected = choose(&st["devices"], "id", Some(query))?;
+    ensure!(selected["trusted"] == true, "not_trusted");
+    Ok(field(selected, "id")?.to_owned())
+}
+fn ok(data: Value) -> Value {
+    json!({"ok":true,"data":data})
+}
+async fn request(root: &Path, action: &Action) -> Result<Value> {
+    timeout(Duration::from_secs(16), local::request(root, action))
+        .await
+        .context("agent_unavailable")?
+}
+pub(super) async fn call(root: &Path, action: &Action) -> Result<Value> {
+    let mut result = request(root, action).await?;
+    if result["ok"] != true {
+        bail!("{}", result["error"].as_str().unwrap_or("invalid_response"))
+    }
+    Ok(result["data"].take())
+}
+pub(super) async fn status(root: &Path) -> Result<Value> {
+    if !root.exists() {
+        bail!("agent_unavailable")
+    }
+    call(root, &Action::Status {}).await
+}
+fn tag(st: &Value) -> Result<Option<String>> {
+    Ok(Some(field(st, "configTag")?.to_owned()))
+}
+
+#[cfg(not(target_os = "android"))]
+pub(super) async fn start(root: &Path, name: Option<String>) -> Result<Value> {
+    if let Ok(data) = status(root).await {
+        return Ok(data);
+    }
+    #[cfg(not(feature = "router"))]
+    if super::host::registered(root).unwrap_or(false) {
+        anyhow::bail!("service_stopped");
+    }
+    let name = name.unwrap_or_else(|| std::env::consts::OS.to_string());
+    ensure!(model::name_ok(&name), "invalid_name");
+    use std::process::{Command, Stdio};
+    let mut command = Command::new(std::env::current_exe()?);
+    command
+        .arg("--data")
+        .arg(root)
+        .args(["run", "--init-name", &name])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // No inherited controlling terminal. Only an async-signal-safe
+        // session creation call is made in the child before exec.
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let mut child = command.spawn().context("agent_unavailable")?;
+    for _ in 0..120 {
+        if let Ok(data) = status(root).await {
+            return Ok(data);
+        }
+        if child.try_wait()?.is_some() {
+            break;
+        }
+        sleep(Duration::from_millis(75)).await;
+    }
+    bail!("start_failed")
+}
+
+// Keep this in sync with DescribePeer in the desktop. A pool entry can
+// outlive a transport change, and the last contact may be on another path.
+fn peer_summary<'a>(data: &'a Value, peer: &Value) -> (&'static str, &'a str) {
+    if data["phase"] == "pair_expired" {
+        return ("expired / 配对已过期", "");
+    }
+    if peer["trusted"] != true {
+        return ("verify / 待核验", "");
+    }
+    let contact = &peer["contact"];
+    let use_pool = !matches!(
+        data["personal"]["transport"].as_str(),
+        Some("tcp" | "relay")
+    );
+    let mut opening = false;
+    let mut interrupted = use_pool && contact["interrupted"] == true;
+    let mut carrier = None;
+    for s in rows(&data["sessions"])
+        .iter()
+        .filter(|s| s["peer"] == peer["id"])
+    {
+        if s["interrupted"] == true {
+            interrupted = true;
+            continue;
+        }
+        match s["path"].as_str() {
+            Some("opening") => opening = true,
+            Some("direct" | "relay") => {
+                let current = s["carrier"].as_str().unwrap_or("");
+                carrier = Some(match carrier {
+                    Some(previous) if previous != current => "mixed",
+                    _ => current,
+                });
+            }
+            _ => {}
+        }
+    }
+    if let Some(active) = carrier {
+        return ("connected / 已连接", active);
+    }
+    if use_pool && contact["quicOpen"] == true && contact["at"].as_u64().unwrap_or(0) > 0 {
+        return ("connected / 已连接", "quic");
+    }
+    let state = if opening {
+        "connecting / 正在连接"
+    } else if interrupted || (use_pool && contact["failure"] == "connection_lost") {
+        "interrupted / 连接中断"
+    } else if contact["failure"].is_string() && contact["failure"] != "connection_lost" {
+        "failed / 连接失败"
+    } else if peer["online"] == true {
+        "online / 在线"
+    } else if contact["at"].as_u64().unwrap_or(0) > 0 {
+        "disconnected / 未连接"
+    } else if data["networkKind"] == "independent" {
+        "paired / 已配对 · 待连接"
+    } else if peer["offline"] == true {
+        "direct available / 可尝试直连"
+    } else {
+        "offline / 离线"
+    };
+    (state, "")
+}
+
+fn summary(data: &Value) -> Result<()> {
+    println!(
+        "{}  ·  {}  ·  {}  ·  v{}",
+        name(data),
+        short(field(data, "id")?),
+        field(data, "phase")?,
+        field(data, "version")?
+    );
+    let exchange = &data["pairExchange"];
+    if let Some(phase) = exchange["phase"].as_str() {
+        println!("Pair / 配对   {}  {}", safe(phase), name(exchange));
+        if let Some(hash) = exchange["fingerprint"]
+            .as_str()
+            .filter(|h| model::is_hex(h, 64))
+        {
+            println!(
+                "Compare on both devices / 两端核对   {}  {}",
+                hash[..4].to_uppercase(),
+                hash[4..8].to_uppercase()
+            );
+            if phase == "incoming" {
+                println!("  awaconnect accept <matching-code>   ·   awaconnect cancel-pair");
+            }
+        }
+    }
+    if let Some(code) = data["account"]["code"].as_str() {
+        println!(
+            "Approval / 审批   {}   ·   awaconnect qr approval",
+            safe(code)
+        );
+    }
+    for request in rows(&data["account"]["requests"]) {
+        println!(
+            "Pending / 待审批   {}   {}   ·   awaconnect approve {}",
+            name(request),
+            field(request, "id")?,
+            short(field(request, "id")?)
+        );
+    }
+    if rows(&data["devices"]).is_empty() {
+        println!("  awaconnect pair   ·   awaconnect auth <center> <account>");
+    }
+    for d in rows(&data["devices"]) {
+        let (state, carrier) = peer_summary(data, d);
+        println!(
+            "  {}   {:<16}  {}   {}",
+            short(field(d, "id")?),
+            name(d),
+            state,
+            carrier
+        );
+    }
+    for s in rows(&data["services"]) {
+        if s["bundle"]["slot"].as_u64().unwrap_or(0) > 0 {
+            continue;
+        }
+        println!(
+            "Share / 共享   {}   {}   {}",
+            short(field(s, "id")?),
+            name(s),
+            if s["enabled"] != true {
+                "paused"
+            } else if rows(&s["allow"]).is_empty() {
+                "private"
+            } else {
+                "enabled"
+            }
+        );
+    }
+    for a in rows(&data["accesses"]) {
+        if a["withdrawn"] == true {
+            continue;
+        }
+        println!(
+            "Local / 入口   {}   {}  {}   {}",
+            short(field(a, "id")?),
+            name(&a["share"]),
+            a["share"]["protocol"].as_str().unwrap_or(""),
+            a["bound"].as_str().unwrap_or(if a["enabled"] != true {
+                "paused"
+            } else if a["share"]["network"].is_object() {
+                "network-plan"
+            } else {
+                "not bound"
+            })
+        );
+    }
+    println!(
+        "↓ {} B   ↑ {} B",
+        data["totals"]["received"], data["totals"]["sent"]
+    );
+    Ok(())
+}
+
+fn present(
+    data: Value,
+    json: bool,
+    display: impl FnOnce(&Value) -> Result<()>,
+) -> Result<Option<Value>> {
+    if json {
+        return Ok(Some(ok(data)));
+    }
+    display(&data)?;
+    Ok(None)
+}
+fn emit(mut data: Value, raw: &str, png: Option<&Path>, json: bool) -> Result<Option<Value>> {
+    let text = qr::pack(raw)?;
+    if !json || png.is_some() {
+        qr::emit(&text, png)?;
+    }
+    if json && png.is_none() {
+        data["qr"] = json!(text);
+    }
+    data["png"] = json!(png.is_some());
+    present(data, json, |v| {
+        if png.is_some() {
+            println!("PNG saved / 二维码已保存");
+        }
+        if let Some(hash) = v["fingerprint"].as_str() {
+            println!("Fingerprint / 指纹   {hash}");
+        }
+        if v["kind"] == "offer" {
+            println!(
+                "Scan, then compare the code / 扫码后运行 awaconnect ls 核对配对码，再用 awaconnect accept <code> 确认"
+            );
+        }
+        Ok(())
+    })
+}
+
+async fn list(root: &Path, id: String, mode: Mode, json: bool) -> Result<Value> {
+    let action = Action::Discover { id, mode };
+    let mut round = 0;
+    timeout(Duration::from_secs(30), async {
+        loop {
+            round += 1;
+            if !json {
+                eprintln!("Connecting / 正在尝试连接  {round} · 30 s");
+            }
+            match call(root, &action).await {
+                Err(e)
+                    if matches!(
+                        crate::engine::reason(&e),
+                        "peer_unreachable"
+                            | "direct_unreachable"
+                            | "discovery_failed"
+                            | "path_timeout"
+                            | "tcp_unavailable"
+                            | "offline"
+                            | "not_ready"
+                            | "relay_unreachable"
+                    ) =>
+                {
+                    if round >= 3 && crate::engine::reason(&e) == "tcp_unavailable" {
+                        return Err(e);
+                    }
+                    sleep(Duration::from_millis((350 * round).min(1300))).await;
+                }
+                result => return result,
+            }
+        }
+    })
+    .await
+    .context("path_timeout")?
+}
+
+fn show_offers(v: &Value) -> Result<()> {
+    if rows(&v["items"]).is_empty() {
+        println!("No shares / 暂无可用服务");
+    }
+    for offer in rows(&v["items"]) {
+        println!(
+            "{}   {}   {}   v{}",
+            short(field(offer, "mapping")?),
+            name(offer),
+            offer["preset"]
+                .as_str()
+                .unwrap_or(field(offer, "protocol")?),
+            offer["revision"]
+        );
+    }
+    Ok(())
+}
+
+fn connected(v: &Value) -> Result<()> {
+    if v["adapter"] == true {
+        println!(
+            "Review network / 核对网卡配置   awaconnect network-plan --id {}",
+            field(v, "id")?
+        );
+    } else {
+        println!("Ready / 本机入口已就绪");
+        for addr in rows(&v["addresses"]) {
+            if let Some(addr) = addr.as_str() {
+                println!("  {}", safe(addr));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn login_info(text: &str) -> Result<(String, Option<String>)> {
+    if let Some(login) = text.strip_prefix("awalogin1.") {
+        let (account, card) = login.split_once('.').context("invalid_qr")?;
+        let name =
+            String::from_utf8(B64.decode(account).context("invalid_qr")?).context("invalid_qr")?;
+        ensure!(
+            (3..=48).contains(&name.len())
+                && name.as_bytes()[0].is_ascii_alphanumeric()
+                && name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.' | b'_')),
+            "invalid_qr"
+        );
+        return Ok((format!("awacenter1.{card}"), Some(name)));
+    }
+    Ok((text.to_owned(), None))
+}
+
+pub(super) fn invitation(text: &str) -> Result<model::Invitation> {
+    if let Some(body) = text.strip_prefix("awainvite1.") {
+        serde_json::from_slice(&B64.decode(body).context("invalid_invite")?)
+            .context("invalid_invite")
+    } else {
+        serde_json::from_str(text).context("invalid_invite")
+    }
+}
+
+async fn scan(
+    root: &Path,
+    file: PathBuf,
+    send: bool,
+    fingerprint: Option<String>,
+    apply: bool,
+    out: Option<PathBuf>,
+    json: bool,
+) -> Result<Option<Value>> {
+    let raw = qr::read(&file)?;
+    if let Some(path) = out {
+        // Explicit conversion to a private file, not an IPC operation.
+        let body = if let Some(code) = raw.strip_prefix("awainvite1.") {
+            invitation(&raw)?.fingerprint()?;
+            B64.decode(code).context("invalid_invite")?
+        } else {
+            qr::pack(&raw)?;
+            raw.into_bytes()
+        };
+        qr::write_once(&path, &body)?;
+        return present(json!({"saved":true}), json, |_| {
+            println!("Saved / 已保存");
+            Ok(())
+        });
+    }
+    let data = if raw.starts_with("awapair1.") {
+        ensure!(!apply, "invalid_request");
+        let view = crate::pairing::inspect(&raw)?;
+        if send {
+            let hash = fingerprint.context("fingerprint_required")?;
+            ensure!(
+                view["kind"] == "offer" && view["fingerprint"] == hash,
+                "pair_mismatch"
+            );
+            let answer = call(
+                root,
+                &Action::PairSend {
+                    document: raw,
+                    fingerprint: hash,
+                    fixed: vec![],
+                },
+            )
+            .await?;
+            return present(answer, json, |reply| {
+                let hash = field(reply, "fingerprint")?;
+                ensure!(model::is_hex(hash, 64), "invalid_response");
+                println!(
+                    "Compare on both devices / 两端核对   {}  {}",
+                    hash[..4].to_uppercase(),
+                    hash[4..8].to_uppercase()
+                );
+                Ok(())
+            });
+        }
+        view
+    } else if raw.starts_with("awa1.") || raw.starts_with("awa2.") {
+        ensure!(!send, "invalid_request");
+        let preview = call(root, &Action::Preview { code: raw.clone() }).await?;
+        if apply {
+            let st = status(root).await?;
+            let data = call(
+                root,
+                &Action::Connect {
+                    code: raw,
+                    mode: Mode::Auto,
+                    bind: None,
+                    port: None,
+                    source: None,
+                    if_match: tag(&st)?,
+                },
+            )
+            .await?;
+            return present(data, json, connected);
+        }
+        preview
+    } else if raw.starts_with("awacenter1.") || raw.starts_with("awalogin1.") {
+        ensure!(!send && !apply, "invalid_request");
+        let (card, account) = login_info(&raw)?;
+        let mut result = crate::personal::inspect(&card).await?;
+        result["account"] = json!(account);
+        result
+    } else if raw.starts_with("awainvite1.") || raw.starts_with('{') {
+        ensure!(!send && !apply, "invalid_request");
+        let inv = invitation(&raw)?;
+        let fp = inv.fingerprint()?;
+        crate::identity::https(&inv.endpoint)?;
+        json!({"kind":"invitation","endpoint":inv.endpoint,"instance":fp,"expires":inv.expires})
+    } else if raw.starts_with("awahelp1.") {
+        ensure!(!send && !apply, "invalid_request");
+        call(root, &Action::HelperPreview { card: raw }).await?
+    } else {
+        ensure!(!send, "invalid_request");
+        let st = status(root).await?;
+        let parts = raw.split('.').collect::<Vec<_>>();
+        ensure!(
+            matches!(parts.len(), 3 | 4)
+                && model::is_hex(parts[1], 64)
+                && model::is_hex(parts[2], 64),
+            "invalid_qr"
+        );
+        ensure!(st["center"]["instance"] == parts[1], "instance_mismatch");
+        let device = parts[2];
+        let action = match parts[..] {
+            ["awaverify1", _, _] => Action::Trust {
+                if_match: tag(&st)?,
+                id: device.to_owned(),
+            },
+            [kind, _, _, code] if code.len() == 8 && code.bytes().all(|b| b.is_ascii_digit()) => {
+                match kind {
+                    "awaapprove1" => {
+                        ensure!(
+                            rows(&st["account"]["requests"])
+                                .iter()
+                                .any(|r| r["id"] == device),
+                            "no_match"
+                        );
+                        Action::Review {
+                            id: device.to_owned(),
+                            code: code.to_owned(),
+                            approve: true,
+                        }
+                    }
+                    "awatransfer1" if st["id"] == device => Action::Transfer {
+                        code: code.to_owned(),
+                        if_match: tag(&st)?,
+                    },
+                    _ => bail!("invalid_qr"),
+                }
+            }
+            _ => bail!("invalid_qr"),
+        };
+        if apply {
+            call(root, &action).await?;
+        }
+        json!({"kind":parts[0],"device":device,"instance":parts[1],"applied":apply})
+    };
+    present(data, json, |v| {
+        for key in [
+            "kind",
+            "name",
+            "fingerprint",
+            "instance",
+            "account",
+            "title",
+            "endpoint",
+            "address",
+            "peer",
+            "device",
+            "protocol",
+            "expires",
+            "applied",
+        ] {
+            if let Some(item) = v.get(key).filter(|x| !x.is_null()) {
+                println!("{key:<14} {}", safe(&item.to_string()));
+            }
+        }
+        if v["kind"] == "offer" {
+            println!(
+                "Verify first / 核对后执行   awaconnect scan <file> --send --fingerprint <fingerprint>"
+            );
+        }
+        Ok(())
+    })
+}
+
+async fn auth(
+    root: &Path,
+    center: String,
+    account: Option<String>,
+    name: Option<String>,
+    fingerprint: Option<String>,
+    password_stdin: bool,
+    json: bool,
+) -> Result<Option<Value>> {
+    let from_file = Path::new(&center).is_file();
+    let text = if from_file {
+        qr::read(Path::new(&center))?
+    } else {
+        center
+    };
+    let (location, suggested) = login_info(&text)?;
+    let account = account.or(suggested).context("invalid_account")?;
+    ensure!(
+        !from_file || location.starts_with("awacenter1.") || location.starts_with('{'),
+        "invalid_qr"
+    );
+    let view = crate::personal::inspect(&location).await?;
+    let actual = field(&view, "instance")?;
+    if let Some(expected) = fingerprint {
+        ensure!(actual == expected, "instance_mismatch");
+    } else if !password_stdin && std::io::stdin().is_terminal() {
+        eprintln!(
+            "{}   {}\n{}\nTrust this center? / 请核对中心指纹，确认后输入 yes",
+            safe(field(&view, "endpoint")?),
+            safe(&account),
+            actual
+        );
+        let mut answer = String::new();
+        std::io::stdin().read_line(&mut answer)?;
+        ensure!(answer.trim() == "yes", "forbidden");
+    } else {
+        ensure!(location.starts_with("awacenter1."), "fingerprint_required");
+    }
+    let password = if password_stdin {
+        let mut bytes = zeroize::Zeroizing::new(String::new());
+        std::io::stdin().take(514).read_to_string(&mut bytes)?;
+        ensure!(bytes.len() < 514, "invalid_request");
+        bytes.trim_end_matches(['\r', '\n']).to_owned()
+    } else {
+        ensure!(std::io::stdin().is_terminal(), "password_stdin_required");
+        rpassword::prompt_password("Password / 密码  ").context("invalid_request")?
+    };
+    let reply = call(
+        root,
+        &Action::Login {
+            center: field(&view, "center")?.to_owned(),
+            account,
+            name,
+            password,
+        },
+    )
+    .await?;
+    present(reply, json, |v| {
+        println!("Login requested / 已提交登录申请   awaconnect ls");
+        if let Some(code) = v["code"].as_str() {
+            println!("Approval / 审批   {}", safe(code));
+        }
+        Ok(())
+    })
+}
+
+pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option<Value>> {
+    match cmd {
+        #[cfg(not(target_os = "android"))]
+        Shortcut::Start { name } => return present(start(root, name).await?, json, summary),
+        Shortcut::Request {} => {
+            let mut raw = zeroize::Zeroizing::new(Vec::new());
+            std::io::stdin().take(65537).read_to_end(&mut raw)?;
+            ensure!(raw.len() <= 65536, "invalid_request");
+            let action = serde_json::from_slice(&raw).context("invalid_request")?;
+            return Ok(Some(request(root, &action).await?));
+        }
+        Shortcut::Auth {
+            center,
+            account,
+            name,
+            fingerprint,
+            password_stdin,
+        } => {
+            return auth(
+                root,
+                center,
+                account,
+                name,
+                fingerprint,
+                password_stdin,
+                json,
+            )
+            .await;
+        }
+        Shortcut::Scan {
+            file,
+            send,
+            fingerprint,
+            apply,
+            out,
+        } => return scan(root, file, send, fingerprint, apply, out, json).await,
+        Shortcut::Qr { kind, item, png } => {
+            let raw = match kind {
+                Kind::Pair => {
+                    let doc = qr::read(Path::new(&item.context("invalid_request")?))?;
+                    crate::pairing::inspect(&doc)?;
+                    doc
+                }
+                Kind::Invite => {
+                    let doc = qr::read(Path::new(&item.context("invalid_request")?))?;
+                    invitation(&doc)?.fingerprint()?;
+                    if doc.starts_with("awainvite1.") {
+                        doc
+                    } else {
+                        format!("awainvite1.{}", B64.encode(doc))
+                    }
+                }
+                Kind::Share => {
+                    let st = status(root).await?;
+                    let s = choose(&st["services"], "id", item.as_deref())?;
+                    let result = call(
+                        root,
+                        &Action::Export {
+                            id: field(s, "id")?.to_owned(),
+                        },
+                    )
+                    .await?;
+                    field(&result, "code")?.to_owned()
+                }
+                Kind::Me | Kind::Approval => {
+                    let st = status(root).await?;
+                    let net = field(&st["center"], "instance").context("not_ready")?;
+                    let id = field(&st, "id")?;
+                    if matches!(kind, Kind::Me) {
+                        format!("awaverify1.{net}.{id}")
+                    } else {
+                        let code = field(&st["account"], "code").context("not_ready")?;
+                        format!("awaapprove1.{net}.{id}.{code}")
+                    }
+                }
+                Kind::Login | Kind::Helper => {
+                    let action = if matches!(kind, Kind::Login) {
+                        Action::LoginCard {}
+                    } else {
+                        Action::HelperCard {}
+                    };
+                    field(&call(root, &action).await?, "card")?.to_owned()
+                }
+            };
+            return emit(json!({}), &raw, png.as_deref(), json);
+        }
+        _ => {}
+    }
+    let st = status(root).await?;
+    let action = match cmd {
+        Shortcut::Approve { ref device } | Shortcut::Deny { ref device } => {
+            let approve = matches!(cmd, Shortcut::Approve { .. });
+            let pending = choose(&st["account"]["requests"], "id", Some(device))?;
+            let id = field(pending, "id")?.to_owned();
+            let code = if approve {
+                let input = if std::io::stdin().is_terminal() {
+                    eprintln!("{}   {}", name(pending), id);
+                    rpassword::prompt_password("8 digits on new device / 新设备上的 8 位审批码  ")
+                        .context("invalid_request")?
+                } else {
+                    let mut input = String::new();
+                    std::io::stdin().take(20).read_to_string(&mut input)?;
+                    ensure!(input.len() < 20, "invalid_code");
+                    input
+                };
+                let code = input.trim().replace(' ', "");
+                ensure!(
+                    code.len() == 8 && code.bytes().all(|b| b.is_ascii_digit()),
+                    "invalid_code"
+                );
+                code
+            } else {
+                String::new()
+            };
+            Action::Review { id, code, approve }
+        }
+        Shortcut::Unshare { ref service } | Shortcut::Close { ref service } => {
+            let local = matches!(cmd, Shortcut::Close { .. });
+            let routes = &st[if local { "accesses" } else { "services" }];
+            let selected = choose_route(routes, "id", Some(service), local)?;
+            Action::Remove {
+                id: field(selected, "id")?.to_owned(),
+            }
+        }
+        Shortcut::Ls { device: None } => return present(st, json, summary),
+        Shortcut::Ls { device: Some(q) } => {
+            return present(
+                list(root, peer(&st, &q)?, Mode::Auto, json).await?,
+                json,
+                show_offers,
+            );
+        }
+        Shortcut::Share {
+            app,
+            to,
+            name,
+            host,
+            expires,
+            duration,
+            days,
+        } => {
+            let expires = duration.map_or(expires, |seconds| model::now() + seconds);
+            let allow = to
+                .iter()
+                .map(|q| peer(&st, q))
+                .collect::<Result<Vec<_>>>()?;
+            let if_match = tag(&st)?;
+            if let Some((proto, target)) = app.split_once("://") {
+                ensure!(host.is_none(), "invalid_request");
+                let protocol = match proto {
+                    "tcp" => Protocol::Tcp,
+                    "udp" => Protocol::Udp,
+                    _ => bail!("invalid_target"),
+                };
+                let target: SocketAddr = target.parse().context("invalid_target")?;
+                let name = name
+                    .unwrap_or_else(|| format!("{} {}", proto.to_ascii_uppercase(), target.port()));
+                Action::Publish {
+                    protocol,
+                    target,
+                    name,
+                    days,
+                    expires,
+                    allow,
+                    if_match,
+                }
+            } else {
+                let preset =
+                    Preset::from_str(&app, true).map_err(|_| anyhow::anyhow!("invalid_preset"))?;
+                Action::Preset {
+                    preset,
+                    name: name.unwrap_or(app),
+                    days,
+                    expires,
+                    allow,
+                    if_match,
+                    host: host.unwrap_or_else(|| Ipv4Addr::LOCALHOST.into()),
+                }
+            }
+        }
+        Shortcut::Use {
+            device,
+            service,
+            mode,
+            port,
+        } => {
+            let id = peer(&st, &device)?;
+            let catalog = list(root, id, mode, json).await?;
+            let selected = choose(&catalog["items"], "mapping", service.as_deref());
+            if selected.is_err() && !json {
+                show_offers(&catalog)?;
+            }
+            let code = field(selected?, "code")?.to_owned();
+            let reply = call(
+                root,
+                &Action::Connect {
+                    code,
+                    mode,
+                    bind: None,
+                    source: None,
+                    port,
+                    if_match: tag(&st)?,
+                },
+            )
+            .await?;
+            return present(reply, json, connected);
+        }
+        Shortcut::Pair {
+            days,
+            png,
+            out,
+            replace,
+            peer: query,
+            fixed,
+        } => {
+            ensure!(png.is_none() || png != out, "invalid_request");
+            for path in [&png, &out].into_iter().flatten() {
+                ensure!(!path.try_exists()?, "file_exists");
+            }
+            let target = query.map(|q| peer(&st, &q)).transpose()?;
+            ensure!(
+                replace || target.is_some() || st["personal"]["inviting"] != true,
+                "active_invite"
+            );
+            let mut data = call(
+                root,
+                &Action::PairExport {
+                    auto_reply: target.is_none(),
+                    days: target.is_none().then_some(days),
+                    peer: target,
+                    fixed,
+                },
+            )
+            .await?;
+            let raw = field(&data, "document")?.to_owned();
+            if let Some(path) = out {
+                qr::write_once(&path, raw.as_bytes())?;
+            }
+            data.as_object_mut()
+                .context("invalid_response")?
+                .remove("document");
+            return emit(data, &raw, png.as_deref(), json);
+        }
+        Shortcut::Accept { code } => {
+            let exchange = &st["pairExchange"];
+            ensure!(exchange["phase"] == "incoming", "not_ready");
+            let hash = field(exchange, "fingerprint")?;
+            let code = code.replace(' ', "").to_ascii_lowercase();
+            ensure!(
+                matches!(code.len(), 8 | 64) && model::is_hex(hash, 64) && hash.starts_with(&code),
+                "pair_mismatch"
+            );
+            Action::PairFinish {
+                ticket: field(exchange, "ticket")?.to_owned(),
+                fingerprint: hash.to_owned(),
+                manual: false,
+            }
+        }
+        Shortcut::CancelPair {} => {
+            let exchange = &st["pairExchange"];
+            Action::PairCancel {
+                ticket: field(exchange, "ticket").context("not_ready")?.to_owned(),
+                reject: matches!(exchange["phase"].as_str(), Some("incoming" | "listening")),
+            }
+        }
+        _ => unreachable!(),
+    };
+    let result = call(root, &action).await?;
+    present(result, json, |reply| {
+        match action {
+            Action::PairFinish { .. } => println!("Paired / 配对成功   awaconnect ls"),
+            Action::PairCancel { .. } => println!("Cancelled / 已取消配对请求"),
+            Action::Review { approve: true, .. } => println!("Approved / 已批准设备"),
+            Action::Review { approve: false, .. } => println!("Denied / 已拒绝设备"),
+            Action::Remove { .. } => println!("Removed / 已移除   awaconnect ls"),
+            _ => println!(
+                "Shared / 已共享   {}   {} port(s)",
+                field(reply, "id")?,
+                reply["count"].as_u64().unwrap_or(1)
+            ),
+        }
+        Ok(())
+    })
+}
+
+pub(super) fn hint(code: &str) -> &'static str {
+    match code {
+        "service_stopped" => {
+            "Start the installed service / 请用 awaconnect service start 启动已安装的服务"
+        }
+        "service_unavailable" => "Check the boot service / 请用 awaconnect service status 检查服务",
+        "service_installed" => {
+            "A boot service is installed / 已设置系统服务，可用 --desktop 在登录后打开界面"
+        }
+        "service_conflict" | "firewall_conflict" => {
+            "Existing registration differs / 请核对已有设置，未覆盖其他规则"
+        }
+        "login_conflict" => "Check awaconnect autostart status / 请先核对并关闭已有登录启动项",
+        "login_unavailable" => {
+            "Check login directory or user service manager / 请检查登录目录和用户服务管理器"
+        }
+        "desktop_missing" => "Install the desktop package first / 需要包含桌面界面的完整安装包",
+        "service_credentials" | "service_logon_failed" => {
+            "Use the Windows account password / 请使用当前 Windows 账户密码并确认允许作为服务登录"
+        }
+        "service_start_failed" | "service_install_failed" | "service_stop_failed" => {
+            "Check the system service log / 请检查系统服务日志"
+        }
+        "firewall_changed" => "Review the new ports first / 端口或防火墙已变更，请重新核对",
+        "firewall_inactive" => "Firewall not active / 防火墙未启用",
+        "firewall_failed" | "firewall_unsupported" => {
+            "Review system rules manually / 请在系统防火墙中核对规则"
+        }
+        "no_listeners" => "No inbound listeners / 当前没有需放行的监听",
+        "permission_denied" => "Administrator approval required / 请在本机授权管理员操作",
+        "confirmation_required" => "Run in an interactive terminal / 请在交互式终端中确认",
+        "cancelled" => "Cancelled / 已取消",
+        "agent_unavailable" | "not_initialized" => {
+            "Start the local service / 先运行 awaconnect start"
+        }
+        "start_failed" => "Inspect the foreground service / 请运行 awaconnect run 查看启动原因",
+        "no_match" => "No matching item / 请运行 awaconnect ls 核对设备或服务名称",
+        "ambiguous_name" => "More than one match / 请指定唯一名称或至少 8 位 ID 前缀",
+        "active_invite" => "An invitation is active / 旧邀请仍有效，使用 pair --replace 可替换",
+        "invalid_qr" | "qr_too_large" => {
+            "Use one clear PNG or the original file / 请使用清晰的单二维码 PNG 或原文件"
+        }
+        "invalid_target" | "invalid_preset" => "Try / 示例   awaconnect share moonlight --to Phone",
+        "not_trusted" => "Verify the full device fingerprint first / 请先核对完整设备指纹并授信",
+        "tcp_unavailable" => "Enable TCP at both ends / 请检查两端 TCP 直连及地址交换",
+        "fingerprint_required" => {
+            "Compare the entire fingerprint / 请先核对完整指纹，再提供 --fingerprint"
+        }
+        "pair_mismatch" => "Check the code on both devices / 请核对两端当前配对码",
+        "config_changed" => "State changed / 设置已更改，请重新核对后操作",
+        "password_stdin_required" => "Use --password-stdin / 请通过标准输入提供密码",
+        _ => "awaconnect --help",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cached_quic_does_not_invent_a_tcp_or_relay_session() {
+        let peer =
+            json!({"id":"p","trusted":true,"contact":{"at":10,"carrier":"tcp","quicOpen":true}});
+        for pin in ["tcp", "relay"] {
+            let data = json!({"personal":{"transport":pin}});
+            assert_eq!(peer_summary(&data, &peer), ("disconnected / 未连接", ""));
+        }
+        assert_eq!(
+            peer_summary(&json!({}), &peer),
+            ("connected / 已连接", "quic")
+        );
+    }
+
+    #[test]
+    fn opening_is_not_connected_and_live_sessions_win_over_old_failures() {
+        let peer = json!({"id":"p","trusted":true,"contact":{"failure":"connection_lost"}});
+        let mut data = json!({"sessions":[{"peer":"p","path":"opening"},
+            {"peer":"other","path":"direct","carrier":"quic"}]});
+        assert_eq!(peer_summary(&data, &peer), ("connecting / 正在连接", ""));
+        data["sessions"][0] = json!({"peer":"p","path":"direct","carrier":"tcp"});
+        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "tcp"));
+        data["sessions"][1]["peer"] = json!("p");
+        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "mixed"));
+        data["sessions"][0]["interrupted"] = json!(true);
+        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "quic"));
+        data["sessions"][1]["interrupted"] = json!(true);
+        assert_eq!(peer_summary(&data, &peer), ("interrupted / 连接中断", ""));
+    }
+
+    #[test]
+    fn short_expiration_never_silently_becomes_permanent() {
+        assert_eq!(duration_seconds("30m"), Ok(1800));
+        assert_eq!(duration_seconds("2h"), Ok(7200));
+        assert_eq!(duration_seconds("7d"), Ok(604800));
+        for invalid in ["", "0", "2", "9x", "0d", "-1h", "9999999999999d", "3天"] {
+            assert!(duration_seconds(invalid).is_err());
+        }
+    }
+    #[test]
+    fn reject_ambiguous_names_and_prefixes() {
+        let v = json!([{"name":"one","id":"abcdef0011"},{"name":"one","id":"abcdef0022"}]);
+        assert!(choose(&v, "id", None).is_err());
+        assert!(choose(&v, "id", Some("One")).is_err());
+        assert!(choose(&v, "id", Some("abcdef00")).is_err());
+        assert_eq!(
+            choose(&v, "id", Some("abcdef001")).unwrap()["id"],
+            "abcdef0011"
+        );
+    }
+}

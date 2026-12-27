@@ -1,0 +1,122 @@
+.p-digits { display: block; text-align: center; font: 600 28px/1.8 ui-monospace, monospace; letter-spacing: .1em; color: var(--teal); }
+.personal { min-height:100dvh; background:radial-gradient(ellipse at 84% 2%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 38%),var(--background) }
+.p-width { width:min(1120px,100% - 72px); margin-inline:auto; min-width:0 }
+.p-bar { border-bottom:1px solid var(--line); background:color-mix(in srgb,var(--surface) 75%,transparent) }
+.p-bar .p-width,.p-head,.p-line,.p-spread,.p-sectionhead,.p-tools,.p-cta,.switch-view,.p-meta,.p-meta span,.p-foot,.p-ident,.p-old,.p-label,.p-until,.p-sectionhead button,.mini-controls,.mini-controls a,.p-advice,.red-link,.copyline { display:flex; align-items:center; gap:10px }
+.p-bar .p-width,.p-head,.p-line,.p-spread,.p-sectionhead,.copyline { justify-content:space-between }
+.p-bar .p-width { min-height:70px }
+.p-bar .brand { min-width:0 }
+.p-bar .brand strong,.p-cta button,.p-ident b,.p-card h2,.p-scope>span { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.p-bar .brand img { flex-shrink:0 }
+.p-tools { gap:4px }
+.switch-view,.p-old,.p-sectionhead button,.mini-controls button,.mini-controls a,.red-link {
+  color:var(--text-secondary); min-height:32px; padding:4px 9px; border-radius:8px; font-size:13px; text-decoration:none; gap:6px;
+  transition:color .16s,background .16s
+}
+.switch-view { flex-shrink:0; padding-inline:12px; border:1px solid var(--line); margin-right:8px; color:var(--foreground) }
+.switch-view:hover,.p-sectionhead button:hover,.p-old:hover,.mini-controls button:hover,.mini-controls a:hover { color:var(--sky); background:var(--surface-muted) }
+.p-body { padding-block:42px 36px; display:grid; gap:25px; grid-template-columns:minmax(0,1fr) }
+.p-head h1 { font-size:30px; margin:9px 0 6px; letter-spacing:-.04em }
+.p-label { gap:12px; color:var(--muted); font-size:12px }
+.p-label>span:last-child { padding-left:12px; border-left:1px solid var(--line); line-height:13px }
+.p-head p { font-size:14px }
+.p-cta { flex-shrink:0 }
+.p-cta button { max-width:190px }
+.p-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+.p-card,.p-wait,.p-list,.p-onboard { border-radius:17px; background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow-card) }
+.p-card { padding:21px 22px 18px; text-align:left; transition:transform .2s,border-color .2s,background .2s }
+.p-card:hover { transform:translateY(-2px); background:var(--surface-raised); border-color:var(--sky) }
+.p-device,.p-ident>svg,.p-empty>svg { background:color-mix(in srgb,var(--accent) 12%,var(--surface)); color:var(--sky); border-radius:12px; flex:none }
+.p-device { display:grid; place-items:center; width:43px; height:43px }
+.p-card h2 { font-size:17px; margin:19px 0 6px; font-weight:600 }
+.p-meta { font-size:12px; color:var(--muted); flex-wrap:wrap; gap:7px }
+.p-meta>svg { margin-left:auto }
+.p-meta span { gap:4px }
+.p-meta span:has(svg) { color:var(--sky) }
+.p-wait { border-color:color-mix(in srgb,var(--amber) 34%,var(--line)); background:color-mix(in srgb,var(--amber) 4%,var(--surface)); padding:20px 24px 4px }
+.p-wait h2 span { color:var(--amber); font-size:13px; margin-left:5px }
+.p-line { padding-block:16px }
+.p-line+.p-line,.p-share+.p-share { border-top:1px solid var(--line) }
+.p-ident { min-width:0; gap:13px }
+.p-ident>svg,.p-empty>svg { box-sizing:content-box; padding:10px; width:19px; height:19px }
+.p-ident>div,.p-scope { min-width:0; display:grid; gap:4px; overflow-wrap:anywhere }
+.p-ident b { font-size:14px }
+.p-sectionhead { margin:2px 0 12px; gap:8px }
+.p-section h2 { font-size:18px }
+.p-sectionhead button { color:var(--sky) }
+.p-list { padding-inline:22px }
+.p-share { display:grid; align-items:center; gap:22px; padding-block:20px; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.85fr) auto }
+.p-scope { font-size:13px }
+.p-until { gap:5px; color:var(--sky) }
+.p-until svg { flex:none }
+.p-ok { color:var(--teal) }
+.p-slow,.p-advice { color:var(--amber) }
+.p-advice { overflow-wrap:anywhere; font-size:13px; padding:12px 16px; border-radius:12px; background:color-mix(in srgb,var(--amber) 8%,transparent) }
+.p-advice svg { flex:none }
+.p-advice button { text-decoration:underline; flex:none }
+.p-empty { display:flex; align-items:center; padding:32px 4px; gap:18px }
+.p-empty p { margin-top:5px }
+.p-empty>svg { width:23px; height:23px; color:var(--muted); background:var(--surface-muted) }
+.p-foot { justify-content:center; align-items:baseline; font-size:12px; text-wrap:pretty; gap:7px }
+.p-foot svg { position:relative; top:3px; flex:none }
+.p-old { justify-self:start; color:var(--sky); text-align:left }
+.p-onboard { position:relative; display:flex; align-items:center; justify-content:space-between; min-height:236px; overflow:hidden; padding:32px 42px; gap:20px; background:linear-gradient(112deg,var(--surface) 23%,color-mix(in srgb,var(--sky) 6%,var(--surface))) }
+.p-onboard h2 { font-size:22px; letter-spacing:-.42px }
+.p-onboard p { max-width:410px; margin-block:8px 22px; color:var(--text-secondary); font-size:14px }
+.p-art { width:min(400px,45%); flex-shrink:0 }
+@media (prefers-reduced-motion:no-preference) {
+  .dashes { animation:orbit 14s linear infinite }
+  @keyframes orbit { to { stroke-dashoffset:-96 } }
+}
+.personal details,.personal summary { cursor:pointer; color:var(--text-secondary); font-size:13px }
+.personal details[open] { display:grid; gap:9px }
+.personal details[open] summary { margin-bottom:10px }
+.personal details p,.pem { overflow-wrap:anywhere }
+.pem { font-size:12px; display:block; padding:10px; border:1px solid var(--line); background:var(--field); border-radius:9px }
+.personal .digits { font-family:var(--mono); font-size:24px; letter-spacing:.26em; padding:16px; height:56px; text-align:center }
+.red-link { color:var(--rose); padding-left:0 }
+.steps { margin:0; padding:0; list-style:none; counter-reset:n; display:grid; gap:18px }
+.steps li { padding-left:37px; position:relative; counter-increment:n; min-width:0 }
+.steps li:before { position:absolute; left:0; top:0; content:counter(n); display:grid; place-items:center; background:var(--surface-muted); color:var(--sky); font-size:12px; border-radius:50%; width:24px; height:24px }
+.steps li p { margin-top:4px }
+.steps li .copyline { margin-top:8px; background:var(--field); border:1px solid var(--line); padding:6px 10px; border-radius:10px }
+.copyline code { min-width:0; overflow-wrap:anywhere; font-size:13px }
+.mini-controls { flex-wrap:wrap; gap:3px; margin-top:7px }
+.qr { display:grid; justify-items:center; gap:8px; margin:10px 0 }
+.qr svg { width:min(100%,344px); height:auto; border-radius:8px; shape-rendering:crispEdges }
+.scan-code .mini-controls { justify-content:center }
+.scan-code { min-width:0 }
+.scan-code small { text-align:center; line-height:1.55 }
+@media(max-width:930px) {
+  .p-width { width:calc(100% - 44px) }
+  .p-cards { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .p-onboard { padding:30px }
+  .p-share { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px }
+  .p-share>button { justify-self:end }
+  .p-head { align-items:flex-start; flex-direction:column; gap:18px }
+}
+@media(max-width:600px) {
+  .p-bar .p-width { min-height:62px }
+  .switch-view { padding-inline:8px; margin:0 }
+  .switch-view span { display:none }
+  .p-bar .brand { font-size:16px; gap:6px; overflow:hidden }
+  .p-bar .brand img { width:26px; height:26px }
+  .p-bar .p-tools { gap:1px }
+  .p-width { width:calc(100% - 32px) }
+  .p-body { padding-block:25px; gap:18px }
+  .p-head h1 { font-size:26px }
+  .p-cards { grid-template-columns:minmax(0,1fr); gap:10px }
+  .p-card { display:grid; grid-template-columns:1fr; padding:16px 18px; border-radius:14px }
+  .p-card h2 { margin:13px 0 4px }
+  .p-wait,.p-list { padding-inline:16px }
+  .p-head .p-cta { width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  .p-line { flex-wrap:wrap }
+  .p-share { grid-template-columns:minmax(0,1fr) auto; column-gap:7px }
+  .p-share>div:first-child,.p-scope:nth-child(2) { grid-column:1/-1 }
+  .p-empty { align-items:flex-start; gap:11px; padding:20px 0 }
+  .p-onboard { padding:25px 22px; display:block; min-height:0 }
+  .p-onboard h2 { font-size:19px }
+  .p-art { display:none }
+  .p-advice { flex-wrap:wrap }
+  .personal .toast { white-space:normal; width:max-content; max-width:calc(100% - 24px) }
+}

@@ -1,0 +1,1770 @@
+{
+  "lab": {
+    "cpu": "Intel Core Ultra 7 270K Plus",
+    "logicalCpus": 24,
+    "physicalMemoryKiB": 48767304,
+    "system": "Linux 7.3.8-1-cachyos x86_64",
+    "programsSha256": {
+      "artifacts/linux-x64/agent/awaconnect": "7ce64d0bd98f723b96cbfdb5aec3dae4866a3cb1518151c4eb5b586c1f64993d",
+      "target/release/awaconnect": "d124bffb74ca30d394bb5a16ba5f293086f788c3e0920b45895f6db6f5f6074c",
+      "artifacts/linux-x64/server/awaconnect-server": "ec6e0abfb2d04302313f49172961dd5aa4d9ccde23a058439cd18f928caee829",
+      "artifacts/linux-x64/server/awaconnect-server.dll": "201acf3be88b51bbfd65b853d24d15edf2997e597f9814105f3da3682ef90e9a"
+    }
+  },
+  "active": [
+    {
+      "path": "direct",
+      "delayMs": 20,
+      "loss": 0.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 40.636,
+        "p50MedianMs": 40.273,
+        "maxMs": 43.121,
+        "localDrops": 0,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 0,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2583.407,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.273,
+          "p95Ms": 40.525,
+          "p99Ms": 40.68,
+          "maxMs": 40.906,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2586.519,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.242,
+          "p95Ms": 40.6,
+          "p99Ms": 40.933,
+          "maxMs": 41.1,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2584.444,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.252,
+          "p95Ms": 40.636,
+          "p99Ms": 40.748,
+          "maxMs": 40.98,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2618.432,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.351,
+          "p95Ms": 41.538,
+          "p99Ms": 42.63,
+          "maxMs": 43.121,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2587.115,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.281,
+          "p95Ms": 40.731,
+          "p99Ms": 40.891,
+          "maxMs": 41.077,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "direct",
+      "delayMs": 50,
+      "loss": 0.5,
+      "reorder": 25.0,
+      "duplicate": 3.0,
+      "summary": {
+        "sent": 2560,
+        "received": 1807,
+        "within250Ms": 1498,
+        "within500Ms": 1807,
+        "missing": 753,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 606,
+        "p95MedianMs": 301.09,
+        "p50MedianMs": 190.413,
+        "maxMs": 445.943,
+        "localDrops": 727,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 727,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 350,
+          "perSource": [
+            181,
+            169
+          ],
+          "within250Ms": 264,
+          "within500Ms": 350,
+          "sendDurationMs": 2588.857,
+          "missing": 162,
+          "reordered": 96,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 197.777,
+          "p95Ms": 322.054,
+          "p99Ms": 363.796,
+          "maxMs": 412.187,
+          "localDrops": [
+            89,
+            68
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 367,
+          "perSource": [
+            185,
+            182
+          ],
+          "within250Ms": 300,
+          "within500Ms": 367,
+          "sendDurationMs": 2629.505,
+          "missing": 145,
+          "reordered": 121,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 190.413,
+          "p95Ms": 321.544,
+          "p99Ms": 425.676,
+          "maxMs": 445.943,
+          "localDrops": [
+            130,
+            9
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 380,
+          "perSource": [
+            192,
+            188
+          ],
+          "within250Ms": 332,
+          "within500Ms": 380,
+          "sendDurationMs": 2588.253,
+          "missing": 132,
+          "reordered": 126,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 174.006,
+          "p95Ms": 301.09,
+          "p99Ms": 358.738,
+          "maxMs": 399.163,
+          "localDrops": [
+            94,
+            32
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 338,
+          "perSource": [
+            178,
+            160
+          ],
+          "within250Ms": 278,
+          "within500Ms": 338,
+          "sendDurationMs": 2592.619,
+          "missing": 174,
+          "reordered": 114,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 194.359,
+          "p95Ms": 299.158,
+          "p99Ms": 385.534,
+          "maxMs": 425.559,
+          "localDrops": [
+            124,
+            42
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 372,
+          "perSource": [
+            187,
+            185
+          ],
+          "within250Ms": 324,
+          "within500Ms": 372,
+          "sendDurationMs": 2596.718,
+          "missing": 140,
+          "reordered": 149,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 189.677,
+          "p95Ms": 283.178,
+          "p99Ms": 358.459,
+          "maxMs": 378.707,
+          "localDrops": [
+            83,
+            56
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "direct",
+      "delayMs": 50,
+      "loss": 10.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 1234,
+        "within250Ms": 773,
+        "within500Ms": 1229,
+        "missing": 1326,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 338.399,
+        "p50MedianMs": 223.081,
+        "maxMs": 601.857,
+        "localDrops": 1050,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 1050,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 234,
+          "perSource": [
+            112,
+            122
+          ],
+          "within250Ms": 137,
+          "within500Ms": 234,
+          "sendDurationMs": 2655.356,
+          "missing": 278,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 230.403,
+          "p95Ms": 333.761,
+          "p99Ms": 378.72,
+          "maxMs": 410.284,
+          "localDrops": [
+            151,
+            74
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 286,
+          "perSource": [
+            137,
+            149
+          ],
+          "within250Ms": 204,
+          "within500Ms": 283,
+          "sendDurationMs": 2680.811,
+          "missing": 226,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 202.423,
+          "p95Ms": 330.695,
+          "p99Ms": 507.395,
+          "maxMs": 527.675,
+          "localDrops": [
+            121,
+            46
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 261,
+          "perSource": [
+            134,
+            127
+          ],
+          "within250Ms": 170,
+          "within500Ms": 261,
+          "sendDurationMs": 2691.112,
+          "missing": 251,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 209.84,
+          "p95Ms": 338.399,
+          "p99Ms": 389.077,
+          "maxMs": 399.933,
+          "localDrops": [
+            161,
+            25
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 236,
+          "perSource": [
+            128,
+            108
+          ],
+          "within250Ms": 132,
+          "within500Ms": 236,
+          "sendDurationMs": 2591.75,
+          "missing": 276,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 239.095,
+          "p95Ms": 382.153,
+          "p99Ms": 421.651,
+          "maxMs": 467.165,
+          "localDrops": [
+            175,
+            42
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 217,
+          "perSource": [
+            120,
+            97
+          ],
+          "within250Ms": 130,
+          "within500Ms": 215,
+          "sendDurationMs": 2593.278,
+          "missing": 295,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 223.081,
+          "p95Ms": 407.802,
+          "p99Ms": 477.569,
+          "maxMs": 601.857,
+          "localDrops": [
+            199,
+            56
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 20,
+      "loss": 0.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 41.988,
+        "p50MedianMs": 40.651,
+        "maxMs": 63.555,
+        "localDrops": 0,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 0,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2614.925,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.695,
+          "p95Ms": 42.177,
+          "p99Ms": 43.112,
+          "maxMs": 45.531,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2605.809,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.651,
+          "p95Ms": 41.988,
+          "p99Ms": 43.07,
+          "maxMs": 43.586,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2723.391,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 41.286,
+          "p95Ms": 45.928,
+          "p99Ms": 50.315,
+          "maxMs": 63.555,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2592.63,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.598,
+          "p95Ms": 41.133,
+          "p99Ms": 41.326,
+          "maxMs": 41.434,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2596.947,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.544,
+          "p95Ms": 41.288,
+          "p99Ms": 42.328,
+          "maxMs": 43.304,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 50,
+      "loss": 0.5,
+      "reorder": 25.0,
+      "duplicate": 3.0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 112.132,
+        "p50MedianMs": 90.681,
+        "maxMs": 161.853,
+        "localDrops": 0,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 0,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2587.182,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.572,
+          "p95Ms": 110.719,
+          "p99Ms": 120.976,
+          "maxMs": 131.077,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2585.723,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.774,
+          "p95Ms": 120.805,
+          "p99Ms": 142.447,
+          "maxMs": 161.853,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2661.498,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.951,
+          "p95Ms": 112.132,
+          "p99Ms": 131.288,
+          "maxMs": 146.488,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.428,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.537,
+          "p95Ms": 120.355,
+          "p99Ms": 140.581,
+          "maxMs": 160.778,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.1,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.681,
+          "p95Ms": 111.313,
+          "p99Ms": 131.211,
+          "maxMs": 141.994,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 50,
+      "loss": 10.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2456,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 237.1,
+        "p50MedianMs": 145.831,
+        "maxMs": 449.429,
+        "localDrops": 0,
+        "byCause": {
+          "capacity": 0,
+          "closed": 0,
+          "expired": 0,
+          "oversized": 0
+        }
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 491,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.328,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 138.188,
+          "p95Ms": 237.1,
+          "p99Ms": 311.308,
+          "maxMs": 341.615,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 500,
+          "within500Ms": 512,
+          "sendDurationMs": 2643.408,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 145.274,
+          "p95Ms": 226.55,
+          "p99Ms": 270.601,
+          "maxMs": 300.955,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 495,
+          "within500Ms": 512,
+          "sendDurationMs": 2628.003,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 151.846,
+          "p95Ms": 228.17,
+          "p99Ms": 328.488,
+          "maxMs": 445.891,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 487,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.098,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 150.549,
+          "p95Ms": 248.742,
+          "p99Ms": 288.736,
+          "maxMs": 321.526,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 483,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.797,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 145.831,
+          "p95Ms": 253.94,
+          "p99Ms": 321.183,
+          "maxMs": 449.429,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "path": "direct",
+      "delayMs": 20,
+      "loss": 0.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 40.723,
+        "p50MedianMs": 40.292,
+        "maxMs": 41.896,
+        "localDrops": 0
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2586.737,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.292,
+          "p95Ms": 40.786,
+          "p99Ms": 40.975,
+          "maxMs": 41.223,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2584.864,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.25,
+          "p95Ms": 40.519,
+          "p99Ms": 40.676,
+          "maxMs": 40.845,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.154,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.346,
+          "p95Ms": 40.723,
+          "p99Ms": 40.861,
+          "maxMs": 41.209,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2585.869,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.234,
+          "p95Ms": 40.595,
+          "p99Ms": 40.995,
+          "maxMs": 41.737,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2590.456,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.305,
+          "p95Ms": 40.863,
+          "p99Ms": 41.347,
+          "maxMs": 41.896,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "direct",
+      "delayMs": 50,
+      "loss": 0.5,
+      "reorder": 25.0,
+      "duplicate": 3.0,
+      "summary": {
+        "sent": 2560,
+        "received": 1809,
+        "within250Ms": 762,
+        "within500Ms": 1802,
+        "missing": 751,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 644,
+        "p95MedianMs": 395.808,
+        "p50MedianMs": 270.855,
+        "maxMs": 536.686,
+        "localDrops": 733
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 406,
+          "perSource": [
+            217,
+            189
+          ],
+          "within250Ms": 205,
+          "within500Ms": 406,
+          "sendDurationMs": 2591.527,
+          "missing": 106,
+          "reordered": 155,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 248.927,
+          "p95Ms": 382.638,
+          "p99Ms": 424.475,
+          "maxMs": 453.456,
+          "localDrops": [
+            48,
+            53
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 334,
+          "perSource": [
+            161,
+            173
+          ],
+          "within250Ms": 108,
+          "within500Ms": 334,
+          "sendDurationMs": 2590.734,
+          "missing": 178,
+          "reordered": 114,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 287.217,
+          "p95Ms": 395.808,
+          "p99Ms": 419.972,
+          "maxMs": 456.509,
+          "localDrops": [
+            68,
+            108
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 324,
+          "perSource": [
+            156,
+            168
+          ],
+          "within250Ms": 116,
+          "within500Ms": 320,
+          "sendDurationMs": 2596.182,
+          "missing": 188,
+          "reordered": 92,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 270.855,
+          "p95Ms": 461.919,
+          "p99Ms": 509.296,
+          "maxMs": 535.232,
+          "localDrops": [
+            176,
+            10
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 358,
+          "perSource": [
+            175,
+            183
+          ],
+          "within250Ms": 143,
+          "within500Ms": 358,
+          "sendDurationMs": 2599.494,
+          "missing": 154,
+          "reordered": 124,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 274.912,
+          "p95Ms": 415.555,
+          "p99Ms": 480.722,
+          "maxMs": 499.847,
+          "localDrops": [
+            43,
+            103
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 387,
+          "perSource": [
+            203,
+            184
+          ],
+          "within250Ms": 190,
+          "within500Ms": 384,
+          "sendDurationMs": 2594.538,
+          "missing": 125,
+          "reordered": 159,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 252.709,
+          "p95Ms": 381.7,
+          "p99Ms": 472.586,
+          "maxMs": 536.686,
+          "localDrops": [
+            92,
+            32
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "direct",
+      "delayMs": 50,
+      "loss": 10.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 1340,
+        "within250Ms": 407,
+        "within500Ms": 1271,
+        "missing": 1220,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 497.81,
+        "p50MedianMs": 322.154,
+        "maxMs": 690.199,
+        "localDrops": 928
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 285,
+          "perSource": [
+            149,
+            136
+          ],
+          "within250Ms": 99,
+          "within500Ms": 269,
+          "sendDurationMs": 2591.27,
+          "missing": 227,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 322.154,
+          "p95Ms": 517.421,
+          "p99Ms": 599.457,
+          "maxMs": 629.777,
+          "localDrops": [
+            133,
+            24
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 292,
+          "perSource": [
+            146,
+            146
+          ],
+          "within250Ms": 61,
+          "within500Ms": 292,
+          "sendDurationMs": 2591.696,
+          "missing": 220,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 317.977,
+          "p95Ms": 416.499,
+          "p99Ms": 436.563,
+          "maxMs": 441.644,
+          "localDrops": [
+            159,
+            1
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 262,
+          "perSource": [
+            127,
+            135
+          ],
+          "within250Ms": 85,
+          "within500Ms": 249,
+          "sendDurationMs": 2588.64,
+          "missing": 250,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 323.093,
+          "p95Ms": 497.81,
+          "p99Ms": 640.515,
+          "maxMs": 679.892,
+          "localDrops": [
+            187,
+            13
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 240,
+          "perSource": [
+            113,
+            127
+          ],
+          "within250Ms": 104,
+          "within500Ms": 232,
+          "sendDurationMs": 2602.932,
+          "missing": 272,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 281.189,
+          "p95Ms": 427.994,
+          "p99Ms": 583.387,
+          "maxMs": 690.199,
+          "localDrops": [
+            201,
+            12
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 261,
+          "perSource": [
+            128,
+            133
+          ],
+          "within250Ms": 58,
+          "within500Ms": 229,
+          "sendDurationMs": 2590.641,
+          "missing": 251,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 379.388,
+          "p95Ms": 537.456,
+          "p99Ms": 635.037,
+          "maxMs": 655.241,
+          "localDrops": [
+            165,
+            33
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 20,
+      "loss": 0.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 40.985,
+        "p50MedianMs": 40.518,
+        "maxMs": 42.043,
+        "localDrops": 0
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.268,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.549,
+          "p95Ms": 40.985,
+          "p99Ms": 41.196,
+          "maxMs": 41.913,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.293,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.482,
+          "p95Ms": 41.016,
+          "p99Ms": 41.258,
+          "maxMs": 41.339,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2590.138,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.518,
+          "p95Ms": 40.901,
+          "p99Ms": 41.043,
+          "maxMs": 41.558,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2594.949,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.528,
+          "p95Ms": 41.165,
+          "p99Ms": 41.407,
+          "maxMs": 42.043,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2587.665,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 40.486,
+          "p95Ms": 40.773,
+          "p99Ms": 40.91,
+          "maxMs": 41.114,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 50,
+      "loss": 0.5,
+      "reorder": 25.0,
+      "duplicate": 3.0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2560,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 111.793,
+        "p50MedianMs": 90.556,
+        "maxMs": 161.629,
+        "localDrops": 0
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.071,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.866,
+          "p95Ms": 120.601,
+          "p99Ms": 141.271,
+          "maxMs": 161.629,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.923,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.478,
+          "p95Ms": 111.793,
+          "p99Ms": 130.952,
+          "maxMs": 143.093,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.432,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.556,
+          "p95Ms": 110.728,
+          "p99Ms": 130.911,
+          "maxMs": 151.646,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2599.492,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 90.41,
+          "p95Ms": 110.83,
+          "p99Ms": 130.715,
+          "maxMs": 150.813,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2612.64,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 91.093,
+          "p95Ms": 121.112,
+          "p99Ms": 141.36,
+          "maxMs": 152.297,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    },
+    {
+      "path": "relay",
+      "delayMs": 50,
+      "loss": 10.0,
+      "reorder": 0,
+      "duplicate": 0,
+      "summary": {
+        "sent": 2560,
+        "received": 2560,
+        "within250Ms": 2507,
+        "within500Ms": 2560,
+        "missing": 0,
+        "corrupt": 0,
+        "unexpectedDuplicates": 0,
+        "reordered": 0,
+        "p95MedianMs": 223.13,
+        "p50MedianMs": 146.798,
+        "maxMs": 361.339,
+        "localDrops": 0
+      },
+      "runs": [
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 509,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.291,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 138.931,
+          "p95Ms": 216.188,
+          "p99Ms": 237.238,
+          "maxMs": 277.691,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 101
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 491,
+          "within500Ms": 512,
+          "sendDurationMs": 2589.028,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 148.505,
+          "p95Ms": 239.548,
+          "p99Ms": 296.101,
+          "maxMs": 317.237,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 307
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 512,
+          "within500Ms": 512,
+          "sendDurationMs": 2590.865,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 145.651,
+          "p95Ms": 211.619,
+          "p99Ms": 224.286,
+          "maxMs": 234.342,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 503
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 507,
+          "within500Ms": 512,
+          "sendDurationMs": 2594.252,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 146.798,
+          "p95Ms": 223.13,
+          "p99Ms": 246.387,
+          "maxMs": 284.628,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 709
+        },
+        {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 488,
+          "within500Ms": 512,
+          "sendDurationMs": 2603.566,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 148.505,
+          "p95Ms": 243.452,
+          "p99Ms": 310.711,
+          "maxMs": 361.339,
+          "localDrops": [
+            0,
+            0
+          ],
+          "seed": 907
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# AwaConnect handbook
+
+[简体中文](Home-zh-CN.md) · [Handbook](Home.md) · [Download](https://github.com/mysteriousmy/AwaConnect/releases/latest)
+
+**Start with one app on two devices.** In this guide the home computer is `Desk` and the second device is `Phone` or `Laptop`. Test on your own Wi-Fi first. Turn off Wi-Fi on the phone and repeat the test over mobile data before relying on it away from home.
+
+![Personal mode on an enrolled home computer](images/home-hero.png)
+
+## Which mode should I use?
+
+| Situation | First guide | What you need |
+| --- | --- | --- |
+| Just a computer and a phone | [Independent pairing](First-connection.md) | A reachable path and access to both screens, at least during approval |
+| Several personal devices | [Install a center](Self-hosting.md), then [Personal mode](Personal-mode.md) | A Linux host, an administrator and a separate device account |
+| A friend's device, separate trust policies or custom ports | [Advanced mode](Advanced-mode.md) | Device approval, verified identities and explicit grants |
+| A computer without a desktop | [CLI](Command-line.md) | A CLI archive for that OS and processor |
+| A home router | [OpenWrt](OpenWrt.md) | An exact ABI match and a way to recover the router |
+
+## By task
+
+- [Install Linux packages, run before login and manage permanent firewall rules](System-service.md)
+
+- [Use Moonlight, Remote Desktop, SSH or a NAS](Remote-access.md)
+- [Understand direct, relay, ready and connected states](Troubleshooting.md)
+- [Manage a virtual network or reach one host behind a gateway](Advanced-mode.md)
+- [Choose a theme, update, verify packages or restore access](Updates.md)
+
+Gold numbers point to the controls discussed below each image. The screenshots come from separate demonstration profiles. Device names, invitations, fingerprints, ports and dates on them are examples. The labels are in Simplified Chinese. A narrow screen places navigation along the bottom.
+
+## How to tell the steps apart
+
+A **paired** device has a known identity. A **shared** service grants access to that application. A **ready** entry is listening on this device. **Connected** means a channel is available between the agents. Test the actual application to verify the complete path.
+
+---
+
+[Handbook](Home.md) · [Next](First-connection.md)

@@ -1,0 +1,191 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using AwaConnect.UI;
+
+namespace AwaConnect.Desktop;
+
+internal sealed class DesktopClient(string directory, string? binary) : LocalClient(directory)
+{
+    public override bool CanStart => binary != null && File.Exists(binary);
+
+    public static string? DefaultDirectory()
+    {
+        // Match store::default_path in the Agent. Never use the launch
+        // directory as an implicit profile, even for an empty variable.
+        static string? Absolute(string name) =>
+            Environment.GetEnvironmentVariable(name) is { } path && Path.IsPathFullyQualified(path)
+                ? path : null;
+
+        if (OperatingSystem.IsWindows())
+            return Absolute("LOCALAPPDATA") is { } local ? Path.Combine(local, "AwaConnect") : null;
+        if (OperatingSystem.IsLinux() && Absolute("XDG_STATE_HOME") is { } state)
+            return Path.Combine(state, "awaconnect");
+        if (Absolute("HOME") is not { } user) return null;
+        return OperatingSystem.IsMacOS()
+            ? Path.Combine(user, "Library", "Application Support", "AwaConnect")
+            : Path.Combine(user, ".local", "state", "awaconnect");
+    }
+
+    public static string? FindAgent()
+    {
+        var name = OperatingSystem.IsWindows() ? "awaconnect.exe" : "awaconnect";
+        var directory = AppContext.BaseDirectory;
+        if (OperatingSystem.IsMacOS() && InAppBundle)
+            return Path.GetFullPath(Path.Combine(directory, "..", "Helpers", name));
+        return new[] { Path.Combine(directory, "agent", name), Path.GetFullPath(Path.Combine(directory, "..", "agent", name)) }
+            .FirstOrDefault(File.Exists);
+    }
+
+    private static bool InAppBundle =>
+        Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory).EndsWith(".app/Contents/MacOS", StringComparison.Ordinal);
+
+    public static string FontDirectory => OperatingSystem.IsMacOS() && InAppBundle
+        ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "fonts"))
+        : Path.Combine(AppContext.BaseDirectory, "fonts");
+
+    public override async Task<string?> StartAdapterAsync(AdapterRequest launch,CancellationToken cancel)
+    {
+        // Never elevate the configurable --agent path or execute a command
+        // supplied by a service. Only our adjacent helper and reviewed flags.
+        var helper=FindAgent();
+        if(!ValidAdapter(launch)||helper==null||binary!=helper)return "adapter_denied";
+        ProcessStartInfo start;
+        if(OperatingSystem.IsWindows())
+        {
+            if(!File.Exists(Path.Combine(Path.GetDirectoryName(helper)!,"wintun.dll")))return "driver_missing";
+            start=new(helper){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden};
+        }
+        else if(OperatingSystem.IsMacOS())
+        {
+            // Arguments pass through argv. AppleScript quotes each value
+            // separately for its do-shell-script boundary.
+            start=new("/usr/bin/osascript"){InheritedHandles=[],StartDetached=true};
+            start.ArgumentList.Add("-e");
+            start.ArgumentList.Add("""
+                on run argv
+                    set cmd to ""
+                    repeat with part in argv
+                        set cmd to cmd & " " & quoted form of (contents of part)
+                    end repeat
+                    do shell script cmd & " </dev/null >/dev/null 2>&1 &" with administrator privileges
+                end run
+                """);
+            start.ArgumentList.Add("--");
+            start.ArgumentList.Add(helper);
+        }
+        else if(OperatingSystem.IsLinux())
+        {
+            start=new("/usr/bin/pkexec"){InheritedHandles=[],StartDetached=true};
+            start.ArgumentList.Add(helper);
+        }
+        else return "adapter_unavailable";
+        foreach(var arg in launch.Args)start.ArgumentList.Add(arg);
+        try
+        {
+            using var proc=await Task.Run(()=>Process.Start(start),cancel).ConfigureAwait(false);
+            if(proc==null)return "adapter_denied";
+            return await WaitForAdapterAsync(launch,cancel,()=>
+                proc.HasExited&&(!OperatingSystem.IsMacOS()||proc.ExitCode!=0)).ConfigureAwait(false);
+        }
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or IOException
+            or InvalidOperationException or UnauthorizedAccessException){return "adapter_denied";}
+    }
+
+    public override bool CanManageHost { get; } = binary != null && binary == FindAgent();
+
+    public override async Task<HostReply> HostAsync(HostAction action, string? approval, CancellationToken cancel)
+    {
+        // Never elevate a configurable --agent executable. Only a fixed local
+        // command and (for a rule change) an exact digest go to the CLI.
+        if (!CanManageHost || binary == null || binary != FindAgent()) return new(false, Error:"not_supported");
+        bool change = action is not (HostAction.Inspect or HostAction.ShowPublic or HostAction.ShowPrivate);
+        if (action is HostAction.AllowPrivate or HostAction.AllowPublic or HostAction.RemoveRules
+            && (approval?.Length != 24 || !approval.All(char.IsAsciiHexDigit)))
+            return new(false, Error:"firewall_changed");
+        string[] arguments = action switch
+        {
+            HostAction.Inspect => ["system"],
+            HostAction.Install => ["service", "install", "--yes"],
+            HostAction.InstallNow => ["service", "install", "--now", "--yes"],
+            HostAction.Start => ["service", "start", "--yes"],
+            HostAction.Stop => ["service", "stop", "--yes"],
+            HostAction.Uninstall => ["service", "uninstall", "--yes"],
+            HostAction.LoginOff => ["autostart", "disable"],
+            HostAction.LoginAgent => ["autostart", "enable"],
+            HostAction.LoginDesktop => ["autostart", "enable", "--desktop"],
+            HostAction.ShowPrivate => ["firewall", "status"],
+            HostAction.ShowPublic => ["firewall", "status", "--public"],
+            HostAction.AllowPrivate => ["firewall", "allow", "--approve", approval!],
+            HostAction.AllowPublic => ["firewall", "allow", "--public", "--approve", approval!],
+            HostAction.RemoveRules => ["firewall", "remove", "--approve", approval!],
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+        var launch = new ProcessStartInfo(binary)
+        {
+            InheritedHandles = [], StartDetached = true, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        launch.ArgumentList.Add("--data");
+        launch.ArgumentList.Add(DirectoryPath);
+        launch.ArgumentList.Add("--json");
+        foreach (var arg in arguments) launch.ArgumentList.Add(arg);
+        try
+        {
+            cancel.ThrowIfCancellationRequested();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromSeconds(14));
+            // Inspection can be interrupted. Do not kill an approved UAC or
+            // Polkit transaction midway if the window closes.
+            var output = await Task.Run(() => Process.RunAndCaptureTextAsync(launch,
+                change ? CancellationToken.None : timeout.Token), cancel).ConfigureAwait(false);
+            var raw = output.ExitStatus.ExitCode == 0 ? output.StandardOutput : output.StandardError;
+            if (!output.ExitStatus.Canceled && raw.Length is > 0 and <= 65536)
+                return JsonSerializer.Deserialize(raw, HostJson.Default.HostReply) ?? new(false, Error:"invalid_response");
+        }
+        catch (OperationCanceledException) { return new(false, Error:"host_timeout"); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException
+            or JsonException or UnauthorizedAccessException or NotSupportedException) { }
+        return new(false, Error:"system_command_failed");
+    }
+
+    public override async Task<bool> StartAsync(CancellationToken cancel)
+    {
+        if (!CanStart) return false;
+        var command = new ProcessStartInfo(binary!) { InheritedHandles = [], StartDetached = true, CreateNoWindow = true };
+        var name = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Mac" : "Linux";
+        if (CanManageHost)
+        {
+            // The CLI checks for an installed boot service before starting.
+            // Both entry points therefore honor a deliberately stopped service.
+            foreach (var part in new[] { "--data", DirectoryPath, "--json", "start", "--name", name })
+                command.ArgumentList.Add(part);
+            try
+            {
+                var exit = await Process.RunAsync(command, cancel).ConfigureAwait(false);
+                return !exit.Canceled && exit.ExitCode == 0;
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+            { return false; }
+        }
+        foreach (var part in new[] {"run", "--data", DirectoryPath, "--init-name", name})
+            command.ArgumentList.Add(part);
+        try
+        {
+            using var process = Process.Start(command)!;
+            for (var i = 0; i < 24 && !process.HasExited; i++)
+            {
+                await Task.Delay(100, cancel);
+                if (File.Exists(IpcPath) && (await GetStatusAsync(cancel)).Ok) return true;
+            }
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { }
+        return false;
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, MaxDepth = 12, AllowDuplicateProperties = false)]
+[JsonSerializable(typeof(HostReply))]
+internal sealed partial class HostJson : JsonSerializerContext;

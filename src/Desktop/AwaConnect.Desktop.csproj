@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>AwaConnect</AssemblyName>
+    <ApplicationIcon>../../assets/awaconnect.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)'!=''">$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(UseAotAnywhere)'=='true'">$(MSBuildProjectDirectory)/packages.cross.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StripSymbols>true</StripSymbols>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <Import Project="../../scripts/NativeCompression.targets" />
+  <Import Project="../../scripts/WindowsCompatibility.targets" />
+  <ItemGroup>
+    <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
+    <Compile Include="../Native/LocalClient.cs" Link="LocalClient.cs" />
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.22" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <Content Include="../Browser/wwwroot/fonts/*.otf;../Browser/wwwroot/fonts/OFL.txt"
+             Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
+  <Import Project="../../scripts/NativeLink.targets" Condition="'$(UseAotAnywhere)' == 'true'" />
+</Project>

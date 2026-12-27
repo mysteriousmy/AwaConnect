@@ -1,0 +1,190 @@
+#!/bin/sh
+# shellcheck shell=busybox
+# Permanent, opt-in fw4 input rules. No port forwarding and
+# no changes to default policies. Verify each wildcard socket independently
+# against the service UID before asking nft to accept anything.
+set -uf
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
+[ "$(id -u)" = 0 ] || fail permission_denied
+case "$1" in
+    inspect|status|allow|remove|rpc-allow|rpc-remove) ;;
+    *) fail invalid_request ;;
+esac
+
+# $1 is one of our constant protocol identifiers, $2 is a decimal port.
+owned() {
+    local table=udp code=07
+    case "$1" in tcp*) table=tcp; code=0A ;; esac
+    case "$1" in *6) table=$table"6" ;; esac
+    [ -r "/proc/net/$table" ] || return 1
+    awk -v uid="$uid" -v port="$2" -v code="$code" '
+        $4 == code && $8 == uid && $2 ~ /^0+:/ && $2 ~ (":" sprintf("%04X", port) "$") { found=1 }
+        END { exit !found }
+    ' "/proc/net/$table"
+}
+
+listeners() {
+    local uid data token kind port result=
+    uid=$(id -u awaconnect) || return 1
+    [ "$uid" -gt 0 ] || return 1
+    if [ "$1" = inspect ]; then
+        data=$(cat)
+    else
+        data=$(echo '{}' | /usr/sbin/awactl luci status 2>/dev/null) || return 1
+    fi
+    # Do not use eval for data supplied by the unprivileged agent.
+    for kind in udp4 udp6 tcp4 tcp6 discovery4; do
+        case "$kind" in
+            udp4) token='@.data.udpPorts[0]' ;;
+            udp6) token='@.data.udpPorts[1]' ;;
+            tcp4) token='@.data.tcpPorts[0]' ;;
+            tcp6) token='@.data.tcpPorts[1]' ;;
+            discovery4) token='@.data.discoveryPort' ;;
+        esac
+        port=$(printf '%s' "$data" | jsonfilter -e "$token" 2>/dev/null) || continue
+        case "$port" in ''|0*|*[!0-9]*|??????*) continue ;; esac
+        [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || continue
+        [ "$kind" != discovery4 ] || [ "$port" = 44937 ] || continue
+        owned "$kind" "$port" || continue
+        result="$result $kind:$port"
+    done
+    printf '%s' "${result# }"
+}
+
+# Parse only the ports and names of our managed sections. Use no shell eval.
+config=/etc/config/firewall
+describe() {
+    local current chain state=review
+    current=$(printf '%s\n' "$snapshot" | awk -v zone="$1" -F '[.=]' '
+        $1 == "firewall" && $2 ~ /^awaconnect_(lan|wan)_(udp4|udp6|tcp4|tcp6|discovery4)$/ {
+            split($2,parts,"_"); if(parts[2]!=zone)next
+            sub(/^\047/,"",$4);sub(/\047$/,"",$4)
+            if($3=="name" && $4=="AwaConnect-" zone "-" parts[3]) name[parts[3]]=1
+            if($3=="dest_port" && $4 ~ /^[0-9]+$/) port[parts[3]]=$4
+        }
+        END { split("udp4 udp6 tcp4 tcp6 discovery4",ord," ")
+            for(i=1;i<=5;i++) if(name[ord[i]] && port[ord[i]]) {
+                printf "%s%s:%s", sep,ord[i],port[ord[i]];sep=" "
+            }
+        }')
+    if [ "$active" = false ] || ! chain=$(nft -n list chain inet fw4 "input_$1" 2>/dev/null); then
+        state=unavailable
+    elif printf '%s\n' "$chain" | grep -Eq "^[[:space:]]*(jump accept_from_$1|accept)([[:space:]]|$)"; then
+        state=accept
+    fi
+    printf '{"state":"%s","owned":%s,"allowed":"%s"}' "$state" \
+        "$(if [ -n "$current" ]; then echo true; else echo false; fi)" "$current"
+}
+active=false
+if [ -x /sbin/fw4 ] && [ -s /var/run/fw4.state ] && nft list chain inet fw4 input >/dev/null 2>&1; then active=true; fi
+case "$1" in
+    inspect|status)
+        snapshot=$(uci -q show firewall 2>/dev/null) || snapshot=
+        ports=
+        if [ "$active" = true ]; then ports=$(listeners "$1") || ports=; fi
+        printf '{"active":%s,"ports":"%s","lan":%s,"wan":%s}\n' "$active" "$ports" "$(describe lan)" "$(describe wan)"
+        exit 0
+        ;;
+esac
+case "$1" in
+    rpc-*)
+        request=$(head -c 1025)
+        [ "${#request}" -le 1024 ] || fail invalid_request
+        zone=$(printf '%s' "$request" | jsonfilter -e '@.zone') || fail invalid_request
+        selection=$(printf '%s' "$request" | jsonfilter -e '@.ports' 2>/dev/null) || selection=
+        ;;
+    *)
+        zone=${2:-lan}
+        selection=
+        ;;
+esac
+case "$zone" in lan|wan) ;; *) fail invalid_request ;; esac
+plan() {
+    local result= token all
+    all=$(listeners status) || return 1
+    for token in $all; do
+        case "$zone:$token" in wan:discovery*) continue ;; esac
+        result="$result $token"
+    done
+    [ -n "$result" ] || return 1
+    printf '%s' "${result# }"
+}
+case "$1" in
+    allow|remove)
+        [ -t 0 ] || fail consent_required
+        if [ "$1" = allow ]; then
+            selection=$(plan) || fail ports_changed
+            printf 'Permanently allow inbound from %s / 永久允许 %s 入站\n%s\n' "$zone" "$zone" "$selection" >&2
+        else
+            printf 'Remove AwaConnect rules from %s / 移除 %s 中的本应用规则\n' "$zone" "$zone" >&2
+        fi
+        printf 'Confirm / 确认 (yes/N) ' >&2
+        read -r answer && [ "$answer" = yes ] || fail cancelled
+        ;;
+esac
+# Build the next configuration in isolation. Never commit another user's
+# pending UCI changes. A failed fw4 check or reload restores the original.
+[ -f "$config" ] && [ ! -L "$config" ] || fail firewall_failed
+exec 9>/var/lock/awaconnect-fw.lock
+flock -n 9 || fail firewall_busy
+check_pending() {
+    local changes
+    changes=$(uci -q changes firewall) || fail firewall_failed
+    [ -z "$changes" ] && [ ! -s /var/run/uci/firewall ] || fail firewall_busy
+    for delta in /var/run/rpcd/uci-*/firewall; do
+        [ ! -s "$delta" ] || fail firewall_busy
+    done
+}
+set +f
+check_pending
+set -f
+tmp=$(mktemp -d /etc/config/.awaconnect-fw.XXXXXX) || fail firewall_failed
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/delta" && cp -p "$config" "$tmp/original" && cp -p "$config" "$tmp/firewall" || fail firewall_failed
+change() { uci -c "$tmp" -t "$tmp/delta" -q "$@" || fail firewall_failed; }
+
+for kind in udp4 udp6 tcp4 tcp6 discovery4; do
+    key=firewall.awaconnect_${zone}_$kind
+    if uci -q get "$key" >/dev/null; then
+        [ "$(uci -q get "$key")" = rule ] &&
+        [ "$(uci -q get "$key.name")" = "AwaConnect-$zone-$kind" ] &&
+        [ "$(uci -q get "$key.src")" = "$zone" ] || fail firewall_conflict
+        change delete "$key"
+    fi
+done
+case "$1" in
+    *allow)
+        [ "$active" = true ] && nft list chain inet fw4 "input_$zone" >/dev/null 2>&1 || fail firewall_inactive
+        ports=$(plan) || fail ports_changed
+        [ "$selection" = "$ports" ] || fail ports_changed
+        for entry in $ports; do
+            kind=${entry%:*}
+            key=firewall.awaconnect_${zone}_$kind
+            case "$kind" in tcp*) proto=tcp ;; *) proto=udp ;; esac
+            case "$kind" in *6) family=ipv6 ;; *) family=ipv4 ;; esac
+            change set "$key=rule"
+            change set "$key.name=AwaConnect-$zone-$kind"
+            change set "$key.src=$zone"
+            change set "$key.family=$family"
+            change set "$key.proto=$proto"
+            change set "$key.dest_port=${entry#*:}"
+            if [ "$kind" = discovery4 ]; then change set "$key.dest_ip=239.255.43.15"; fi
+            change set "$key.target=ACCEPT"
+        done
+        ;;
+esac
+change commit firewall
+set +f
+check_pending
+cmp -s "$config" "$tmp/original" || fail firewall_busy
+mv "$tmp/firewall" "$config" || fail firewall_failed
+if [ "$active" = true ]; then
+    if ! fw4 check >/dev/null 2>&1 || ! fw4 reload >/dev/null 2>&1; then
+        mv "$tmp/original" "$config" && fw4 reload >/dev/null 2>&1
+        fail firewall_failed
+    fi
+fi
+echo '{"ok":true}'

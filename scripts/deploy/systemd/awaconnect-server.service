@@ -1,0 +1,43 @@
+[Unit]
+Description=AwaConnect private coordination and relay
+After=network.target
+StartLimitIntervalSec=90
+StartLimitBurst=4
+
+[Service]
+Type=exec
+User=awaconnect
+Group=awaconnect
+WorkingDirectory=/opt/awaconnect/server
+ExecStart=/opt/awaconnect/server/awaconnect-server serve --data /var/lib/awaconnect
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+LimitCORE=0
+LimitNOFILE=8192
+Environment=DOTNET_EnableDiagnostics=0
+Environment=DOTNET_gcServer=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/awaconnect
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

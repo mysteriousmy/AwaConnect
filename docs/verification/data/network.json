@@ -1,0 +1,778 @@
+{
+  "lab": {
+    "cpu": "Intel Core Ultra 7 270K Plus",
+    "logicalCpus": 24,
+    "physicalMemoryKiB": 48767304,
+    "system": "Linux 7.3.8-1-cachyos x86_64",
+    "programsSha256": {
+      "artifacts/linux-x64/agent/awaconnect": "7ce64d0bd98f723b96cbfdb5aec3dae4866a3cb1518151c4eb5b586c1f64993d",
+      "target/release/awaconnect": "d124bffb74ca30d394bb5a16ba5f293086f788c3e0920b45895f6db6f5f6074c",
+      "artifacts/linux-x64/server/awaconnect-server": "ec6e0abfb2d04302313f49172961dd5aa4d9ccde23a058439cd18f928caee829",
+      "artifacts/linux-x64/server/awaconnect-server.dll": "201acf3be88b51bbfd65b853d24d15edf2997e597f9814105f3da3682ef90e9a"
+    }
+  },
+  "cases": [
+    {
+      "args": "topology public --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 3.457,
+          "responseP95Ms": 4.27,
+          "responseP99Ms": 5.615,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 54.672,
+          "startupToResponseP95Ms": 58.861,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 7.561,
+          "maxMs": 7.561,
+          "p50Ms": 0.53,
+          "p95Ms": 0.62,
+          "p99Ms": 1.786,
+          "successes": 100
+        },
+        "topology": "public",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology single --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 7.593,
+          "responseP95Ms": 9.69,
+          "responseP99Ms": 10.728,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 56.292,
+          "startupToResponseP95Ms": 64.84,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 11.537,
+          "maxMs": 11.537,
+          "p50Ms": 0.89,
+          "p95Ms": 2.692,
+          "p99Ms": 7.413,
+          "successes": 100
+        },
+        "topology": "single",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology dual --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 6.516,
+          "responseP95Ms": 8.063,
+          "responseP99Ms": 9.174,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 53.522,
+          "startupToResponseP95Ms": 61.408,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 11.675,
+          "maxMs": 11.675,
+          "p50Ms": 0.972,
+          "p95Ms": 7.082,
+          "p99Ms": 8.918,
+          "successes": 100
+        },
+        "topology": "dual",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology stacked --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 6.445,
+          "responseP95Ms": 7.628,
+          "responseP99Ms": 8.196,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 53.19,
+          "startupToResponseP95Ms": 60.283,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 10.441,
+          "maxMs": 10.441,
+          "p50Ms": 0.492,
+          "p95Ms": 0.649,
+          "p99Ms": 1.575,
+          "successes": 100
+        },
+        "topology": "stacked",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology rewrite --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 6.651,
+          "responseP95Ms": 8.033,
+          "responseP99Ms": 8.272,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 53.495,
+          "startupToResponseP95Ms": 61.362,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 9.038,
+          "maxMs": 9.038,
+          "p50Ms": 0.569,
+          "p95Ms": 1.28,
+          "p99Ms": 1.567,
+          "successes": 100
+        },
+        "topology": "rewrite",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology restart --count 100 --cold 100",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 7.725,
+          "responseP95Ms": 9.715,
+          "responseP99Ms": 10.896,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 56.334,
+          "startupToResponseP95Ms": 66.185,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 12.001,
+          "maxMs": 12.001,
+          "p50Ms": 0.894,
+          "p95Ms": 3.327,
+          "p99Ms": 8.401,
+          "successes": 100
+        },
+        "topology": "restart",
+        "totals": {
+          "direct": 100,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 0,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology dependent --count 100 --cold 100 --max-cold-p95-ms 900",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 0,
+              "relay": 100
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "relay",
+          "responseP50Ms": 731.031,
+          "responseP95Ms": 740.38,
+          "responseP99Ms": 743.252,
+          "selected": {
+            "direct": 0,
+            "relay": 100
+          },
+          "startupP95Ms": 61.86,
+          "startupToResponseP95Ms": 801.803,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 737.543,
+          "maxMs": 737.543,
+          "p50Ms": 4.64,
+          "p95Ms": 8.548,
+          "p99Ms": 10.86,
+          "successes": 100
+        },
+        "topology": "dependent",
+        "totals": {
+          "direct": 0,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 100,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology stacked-dependent --count 100 --cold 100 --max-cold-p95-ms 900",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 0,
+              "relay": 100
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "relay",
+          "responseP50Ms": 732.293,
+          "responseP95Ms": 737.539,
+          "responseP99Ms": 738.936,
+          "selected": {
+            "direct": 0,
+            "relay": 100
+          },
+          "startupP95Ms": 82.048,
+          "startupToResponseP95Ms": 814.484,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 748.397,
+          "maxMs": 748.397,
+          "p50Ms": 7.443,
+          "p95Ms": 12.222,
+          "p99Ms": 19.351,
+          "successes": 100
+        },
+        "topology": "stacked-dependent",
+        "totals": {
+          "direct": 0,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 100,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "topology blocked --count 100 --cold 100 --max-cold-p95-ms 900",
+      "result": {
+        "delayMs": 0,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 100,
+              "direct": 0,
+              "relay": 100
+            }
+          },
+          "expected": "relay",
+          "responseP50Ms": 730.824,
+          "responseP95Ms": 732.537,
+          "responseP99Ms": 734.829,
+          "selected": {
+            "direct": 0,
+            "relay": 100
+          },
+          "startupP95Ms": 53.629,
+          "startupToResponseP95Ms": 785.619,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "response": {
+          "attempts": 100,
+          "errors": 0,
+          "firstMs": 737.626,
+          "maxMs": 737.626,
+          "p50Ms": 4.395,
+          "p95Ms": 5.96,
+          "p99Ms": 7.333,
+          "successes": 100
+        },
+        "topology": "blocked",
+        "totals": {
+          "direct": 0,
+          "dropped": 0,
+          "failed": 0,
+          "received": 12800,
+          "relay": 100,
+          "sent": 12800
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "handshake --count 100 --drop 3 --max-channel-ms 800",
+      "result": {
+        "droppedPerTrial": 3,
+        "egressDelayMs": 0,
+        "direct": 100,
+        "p95ChannelMs": 544.829,
+        "p95ReplyMs": 546.709
+      }
+    },
+    {
+      "args": "topology disabled",
+      "result": {
+        "delayMs": 0,
+        "denied": true,
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "topology": "disabled"
+      }
+    },
+    {
+      "args": "topology cut --count 100",
+      "result": {
+        "delayMs": 0,
+        "failover": {
+          "attempts": 100,
+          "firstP95Seconds": 0.666,
+          "oldStreamResumed": 100,
+          "parallel": 8,
+          "slowestSeconds": 0.675
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 0,
+        "topology": "cut"
+      }
+    },
+    {
+      "args": "topology dual --cold 100 --count 3 --delay 8 --peer-delay 40 --max-cold-p95-ms 300",
+      "result": {
+        "delayMs": 8,
+        "independent": {
+          "attempts": 100,
+          "discoveryAtRequest": {
+            "observed": {
+              "attempts": 100,
+              "direct": 100,
+              "relay": 0
+            },
+            "pending": {
+              "attempts": 0,
+              "direct": 0,
+              "relay": 0
+            }
+          },
+          "expected": "direct",
+          "responseP50Ms": 184.24,
+          "responseP95Ms": 191.538,
+          "responseP99Ms": 538.335,
+          "selected": {
+            "direct": 100,
+            "relay": 0
+          },
+          "startupP95Ms": 197.33,
+          "startupToResponseP95Ms": 390.222,
+          "successes": 100
+        },
+        "lossPercent": 0,
+        "peerDelayMs": 40,
+        "response": {
+          "attempts": 3,
+          "errors": 0,
+          "firstMs": 538.04,
+          "maxMs": 538.04,
+          "p50Ms": 99.234,
+          "p95Ms": 538.04,
+          "p99Ms": 538.04,
+          "successes": 3
+        },
+        "topology": "dual",
+        "totals": {
+          "direct": 3,
+          "dropped": 0,
+          "failed": 0,
+          "received": 384,
+          "relay": 0,
+          "sent": 384
+        },
+        "udp": true
+      }
+    },
+    {
+      "args": "overlap --count 100",
+      "result": {
+        "topology": "overlapping LAN and UDP port",
+        "edgeMs": 5,
+        "rounds": 100,
+        "direct": 200,
+        "p95Ms": 41.802
+      }
+    },
+    {
+      "args": "dualstack --attempts 100",
+      "result": {
+        "dualStack": [
+          {
+            "control": 4,
+            "direct": 6,
+            "attempts": 100,
+            "successes": 100,
+            "readyP95Ms": 273.068,
+            "firstP95Ms": 14.892
+          },
+          {
+            "control": 6,
+            "direct": 4,
+            "attempts": 100,
+            "successes": 100,
+            "readyP95Ms": 53.576,
+            "firstP95Ms": 14.544
+          },
+          {
+            "control": 4,
+            "direct": 4,
+            "attempts": 100,
+            "successes": 100,
+            "readyP95Ms": 272.741,
+            "firstP95Ms": 3.353
+          },
+          {
+            "control": 6,
+            "direct": 6,
+            "attempts": 100,
+            "successes": 100,
+            "readyP95Ms": 53.653,
+            "firstP95Ms": 3.252
+          }
+        ],
+        "hits": 400
+      }
+    },
+    {
+      "args": "retry",
+      "result": {
+        "successfulRoundTrips": 8,
+        "latencyMs": {
+          "first": 737.41,
+          "fast": 4.77,
+          "retry": 268.43,
+          "backoff": 5.36,
+          "forced": 6.76,
+          "restored": 1.17,
+          "again": 731.82,
+          "newGeneration": 6.58
+        }
+      }
+    },
+    {
+      "args": "udp_quality --loss 10 --count 256 --idle",
+      "result": {
+        "egress": {
+          "delay": 50,
+          "loss": 10.0,
+          "duplicate": 0,
+          "reorder": 0,
+          "count": 256,
+          "size": null,
+          "path": "both",
+          "congestion": null,
+          "warm_delay": false,
+          "gateway": false,
+          "seed": null,
+          "kbit": 0,
+          "limit": 100,
+          "interval": 5,
+          "deadline": 6,
+          "idle": true
+        },
+        "direct": {
+          "sent": 512,
+          "received": 275,
+          "perSource": [
+            140,
+            135
+          ],
+          "within250Ms": 164,
+          "within500Ms": 275,
+          "sendDurationMs": 2592.645,
+          "missing": 237,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 231.27,
+          "p95Ms": 321.729,
+          "p99Ms": 360.453,
+          "maxMs": 377.381
+        },
+        "relay": {
+          "sent": 512,
+          "received": 512,
+          "perSource": [
+            256,
+            256
+          ],
+          "within250Ms": 503,
+          "within500Ms": 512,
+          "sendDurationMs": 2588.973,
+          "missing": 0,
+          "reordered": 0,
+          "unexpectedDuplicates": 0,
+          "corrupt": 0,
+          "p50Ms": 140.396,
+          "p95Ms": 220.724,
+          "p99Ms": 262.259,
+          "maxMs": 443.739
+        },
+        "links": [
+          {
+            "packets": 743,
+            "drops": 86,
+            "duplicated": 0,
+            "reordered": 0
+          },
+          {
+            "packets": 719,
+            "drops": 62,
+            "duplicated": 0,
+            "reordered": 0
+          }
+        ],
+        "localDrops": [
+          156,
+          21
+        ],
+        "byCause": [
+          {
+            "capacity": 0,
+            "closed": 0,
+            "expired": 156,
+            "oversized": 0
+          },
+          {
+            "capacity": 0,
+            "closed": 0,
+            "expired": 21,
+            "oversized": 0
+          }
+        ],
+        "expiry": {
+          "idleSeconds": 44.26,
+          "released": 4,
+          "reusedSources": 4
+        }
+      }
+    },
+    {
+      "args": "outage blackout --count 100 --spread",
+      "result": {
+        "mode": "blackout",
+        "outageSeconds": 10,
+        "source": "native",
+        "attempts": 100,
+        "spread": true,
+        "samples": 100,
+        "notice": 100,
+        "newDirect": 100,
+        "oldDirect": 100,
+        "oldRelay": 100,
+        "firstTry": 100,
+        "observedSubscriptions": 0,
+        "p50Ms": 403.184,
+        "p95Ms": 1029.271,
+        "maxMs": 1197.977
+      },
+      "maxDetectionMs": 7992.444,
+      "maxRequestsToFirstResponse": 1
+    }
+  ]
+}

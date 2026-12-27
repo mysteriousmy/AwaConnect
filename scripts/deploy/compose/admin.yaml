@@ -1,0 +1,5 @@
+# Optional. SSH can forward a local 127.0.0.1:7450 to this private Unix socket.
+# The UI is not bound to a Docker bridge or published on the host network.
+services:
+  center:
+    command: ["serve", "--data", "/state", "--admin-port", "7450", "--admin-unix"]

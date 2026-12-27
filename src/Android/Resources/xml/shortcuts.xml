@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="software_display"
+              android:icon="@drawable/awa"
+              android:shortcutShortLabel="@string/display_short"
+              android:shortcutLongLabel="@string/display_long">
+        <intent android:action="org.awaconnect.mobile.SOFTWARE"
+                android:targetPackage="org.awaconnect.mobile"
+                android:targetClass="org.awaconnect.mobile.MainActivity" />
+    </shortcut>
+</shortcuts>

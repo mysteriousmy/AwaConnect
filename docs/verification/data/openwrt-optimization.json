@@ -1,0 +1,465 @@
+{
+  "utc": "2026-12-23",
+  "payloadKiB": 1024,
+  "runs": [
+    {
+      "target": "malta/be",
+      "block": 1,
+      "build": "s-thin-4",
+      "elfBytes": 6995648,
+      "peakKiB": 8828,
+      "httpMs": {
+        "direct": [
+          370.96,
+          349.79
+        ],
+        "relay": [
+          464.01,
+          466.98
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 1,
+      "build": "s-fat-1",
+      "elfBytes": 4595896,
+      "peakKiB": 6732,
+      "httpMs": {
+        "direct": [
+          372.16,
+          303.89
+        ],
+        "relay": [
+          423.39,
+          441.48
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 1,
+      "build": "z-fat-1",
+      "elfBytes": 4399336,
+      "peakKiB": 6720,
+      "httpMs": {
+        "direct": [
+          377.29,
+          378.71
+        ],
+        "relay": [
+          470.61,
+          462.66
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 2,
+      "build": "s-fat-1",
+      "elfBytes": 4595896,
+      "peakKiB": 6852,
+      "httpMs": {
+        "direct": [
+          341.9,
+          303.88
+        ],
+        "relay": [
+          435.22,
+          429.78
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 2,
+      "build": "z-fat-1",
+      "elfBytes": 4399336,
+      "peakKiB": 6712,
+      "httpMs": {
+        "direct": [
+          348.72,
+          349.69
+        ],
+        "relay": [
+          442.82,
+          449.18
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 2,
+      "build": "s-thin-4",
+      "elfBytes": 6995648,
+      "peakKiB": 9052,
+      "httpMs": {
+        "direct": [
+          378.0,
+          360.89
+        ],
+        "relay": [
+          470.1,
+          472.48
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 3,
+      "build": "z-fat-1",
+      "elfBytes": 4399336,
+      "peakKiB": 6628,
+      "httpMs": {
+        "direct": [
+          369.06,
+          338.74
+        ],
+        "relay": [
+          452.21,
+          442.58
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 3,
+      "build": "s-thin-4",
+      "elfBytes": 6995648,
+      "peakKiB": 8848,
+      "httpMs": {
+        "direct": [
+          368.3,
+          377.42
+        ],
+        "relay": [
+          474.62,
+          479.23
+        ]
+      }
+    },
+    {
+      "target": "malta/be",
+      "block": 3,
+      "build": "s-fat-1",
+      "elfBytes": 4595896,
+      "peakKiB": 6728,
+      "httpMs": {
+        "direct": [
+          347.27,
+          306.58
+        ],
+        "relay": [
+          455.99,
+          434.4
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 1,
+      "build": "s-thin-4",
+      "elfBytes": 3847432,
+      "peakKiB": 6124,
+      "httpMs": {
+        "direct": [
+          158.95,
+          105.85
+        ],
+        "relay": [
+          139.54,
+          126.96
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 1,
+      "build": "s-fat-1",
+      "elfBytes": 3284284,
+      "peakKiB": 5512,
+      "httpMs": {
+        "direct": [
+          150.03,
+          106.87
+        ],
+        "relay": [
+          132.72,
+          122.68
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 1,
+      "build": "z-fat-1",
+      "elfBytes": 2960704,
+      "peakKiB": 5244,
+      "httpMs": {
+        "direct": [
+          151.28,
+          111.12
+        ],
+        "relay": [
+          135.49,
+          128.12
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 2,
+      "build": "s-fat-1",
+      "elfBytes": 3284284,
+      "peakKiB": 5540,
+      "httpMs": {
+        "direct": [
+          151.74,
+          112.35
+        ],
+        "relay": [
+          130.6,
+          133.99
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 2,
+      "build": "z-fat-1",
+      "elfBytes": 2960704,
+      "peakKiB": 5124,
+      "httpMs": {
+        "direct": [
+          166.56,
+          118.18
+        ],
+        "relay": [
+          131.45,
+          135.76
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 2,
+      "build": "s-thin-4",
+      "elfBytes": 3847432,
+      "peakKiB": 6016,
+      "httpMs": {
+        "direct": [
+          159.3,
+          100.52
+        ],
+        "relay": [
+          132.83,
+          126.66
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 3,
+      "build": "z-fat-1",
+      "elfBytes": 2960704,
+      "peakKiB": 5296,
+      "httpMs": {
+        "direct": [
+          152.44,
+          113.47
+        ],
+        "relay": [
+          130.61,
+          135.14
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 3,
+      "build": "s-thin-4",
+      "elfBytes": 3847432,
+      "peakKiB": 6052,
+      "httpMs": {
+        "direct": [
+          161.05,
+          106.16
+        ],
+        "relay": [
+          136.65,
+          128.46
+        ]
+      }
+    },
+    {
+      "target": "armsr/armv7",
+      "block": 3,
+      "build": "s-fat-1",
+      "elfBytes": 3284284,
+      "peakKiB": 5524,
+      "httpMs": {
+        "direct": [
+          153.76,
+          105.78
+        ],
+        "relay": [
+          132.25,
+          138.73
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 1,
+      "build": "s-thin-4",
+      "elfBytes": 5280680,
+      "peakKiB": 7852,
+      "httpMs": {
+        "direct": [
+          112.69,
+          49.98
+        ],
+        "relay": [
+          63.54,
+          44.51
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 1,
+      "build": "s-fat-1",
+      "elfBytes": 4273176,
+      "peakKiB": 6800,
+      "httpMs": {
+        "direct": [
+          132.61,
+          52.84
+        ],
+        "relay": [
+          63.71,
+          59.07
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 1,
+      "build": "z-fat-1",
+      "elfBytes": 4109336,
+      "peakKiB": 6928,
+      "httpMs": {
+        "direct": [
+          96.6,
+          55.15
+        ],
+        "relay": [
+          48.42,
+          48.54
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 2,
+      "build": "s-fat-1",
+      "elfBytes": 4273176,
+      "peakKiB": 6928,
+      "httpMs": {
+        "direct": [
+          88.23,
+          46.89
+        ],
+        "relay": [
+          46.92,
+          44.09
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 2,
+      "build": "z-fat-1",
+      "elfBytes": 4109336,
+      "peakKiB": 6752,
+      "httpMs": {
+        "direct": [
+          98.44,
+          53.93
+        ],
+        "relay": [
+          49.81,
+          43.99
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 2,
+      "build": "s-thin-4",
+      "elfBytes": 5280680,
+      "peakKiB": 7824,
+      "httpMs": {
+        "direct": [
+          97.41,
+          50.36
+        ],
+        "relay": [
+          50.71,
+          45.52
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 3,
+      "build": "z-fat-1",
+      "elfBytes": 4109336,
+      "peakKiB": 6884,
+      "httpMs": {
+        "direct": [
+          98.78,
+          57.99
+        ],
+        "relay": [
+          48.06,
+          45.52
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 3,
+      "build": "s-thin-4",
+      "elfBytes": 5280680,
+      "peakKiB": 8084,
+      "httpMs": {
+        "direct": [
+          96.14,
+          54.59
+        ],
+        "relay": [
+          49.04,
+          50.01
+        ]
+      }
+    },
+    {
+      "target": "x86/64",
+      "block": 3,
+      "build": "s-fat-1",
+      "elfBytes": 4273176,
+      "peakKiB": 7248,
+      "httpMs": {
+        "direct": [
+          97.24,
+          52.5
+        ],
+        "relay": [
+          51.9,
+          43.04
+        ]
+      }
+    }
+  ]
+}

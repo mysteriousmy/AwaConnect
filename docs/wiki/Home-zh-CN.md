@@ -1,0 +1,36 @@
+# AwaConnect 图文使用手册
+
+[English](Home.md) · [使用手册](Home-zh-CN.md) · [下载](https://github.com/mysteriousmy/AwaConnect/releases/latest)
+
+**建议先用两台设备、一个应用试通。** 教程中 `Desk` 是家中电脑，`Phone` 或 `Laptop` 是发起访问的设备。先在自己的 Wi-Fi 下验证一遍，出门前再把手机切到移动数据试一次。
+
+![已经加入个人网络的家中电脑](images/home-hero.png)
+
+## 从哪一章开始
+
+| 你的情况 | 先读 | 准备条件 |
+| --- | --- | --- |
+| 只有电脑和手机 | [独立配对](First-connection-zh-CN.md) | 两端能核对屏幕上的配对码，网络有可达路径 |
+| 长期使用多台自己的设备 | [部署中心](Self-hosting-zh-CN.md) → [个人模式](Personal-mode-zh-CN.md) | 一台 Linux 主机，管理员和设备账号各一个 |
+| 临时让朋友接入、指定端口或精细授权 | [高级模式](Advanced-mode-zh-CN.md) | 逐台批准、互认身份并明确授权 |
+| 电脑没有桌面 | [纯 CLI 和混合使用](Command-line-zh-CN.md) | 对应系统与处理器的 CLI 包 |
+| 家里的路由器 | [OpenWrt](OpenWrt-zh-CN.md) | 准确的软件包架构和恢复路由器的方法 |
+
+## 按用途查找
+
+- [安装 Linux 包、开机运行、登录自启与永久防火墙规则](System-service-zh-CN.md)
+
+- [Moonlight 串流、远程桌面、SSH 和 NAS](Remote-access-zh-CN.md)
+- [分清直连、中继、入口就绪和已连接](Troubleshooting-zh-CN.md)
+- [虚拟组网和访问网关后的一台主机](Advanced-mode-zh-CN.md)
+- [设置主题、升级、验签和恢复访问](Updates-zh-CN.md)
+
+截图中的黄色编号对应图下的操作说明。截图使用隔离的演示环境，设备名称、指纹、配对码、端口和日期都仅供示意。窄屏设备的导航在底部。
+
+## 判断有没有成功
+
+**已配对**表示双方已确认设备身份。**已共享**表示发布端已授权某项服务。**入口就绪**表示访问端在本机监听。**已连接**表示后台之间有可用通道。最后一步始终是从实际应用访问一次。
+
+---
+
+[返回目录](Home-zh-CN.md) · [下一篇](First-connection-zh-CN.md)

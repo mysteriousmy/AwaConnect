@@ -1,0 +1,21 @@
+<Project>
+  <!-- MSVC and lld-link consume these COFF objects and CRT import libraries.
+       The MinGW development build stays independent from this SDK. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(UseAwaWin7)' == 'true'">
+    <PackageReference Include="YY-Thunks" Version="1.2.3" PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="VC-LTL" Version="5.3.1" PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+    <LinkerArg Include="$(PkgYY-Thunks)/build/native/objs/x64/YY_Thunks_for_Win7.obj" />
+    <AdditionalNativeLibraryDirectories Include="$(PkgVC-LTL)/build/native/TargetPlatform/6.0.6000.0/lib/x64" />
+    <LinkerArg Include="/CETCOMPAT;/Brepro" />
+  </ItemGroup>
+  <!-- Older releases of lld-link on Windows parse /NOEXP as an input
+       filename. lld-link does not write a separate .exp for this executable. -->
+  <Target Name="AwaWin7LldArguments" AfterTargets="SetupOSSpecificProps"
+          Condition="'$(UseAwaWin7)' == 'true' and '$(CppLinker)' == 'lld-link' and '$(NativeLib)' == ''">
+    <ItemGroup>
+      <_AwaLldEntry Include="@(LinkerArg)" Condition="'%(LinkerArg.Identity)' == '/ENTRY:$(EntryPointSymbol) /NOEXP /NOIMPLIB /STACK:$(IlcDefaultStackSize)'" />
+      <LinkerArg Remove="@(_AwaLldEntry)" />
+      <LinkerArg Include="/ENTRY:$(EntryPointSymbol) /NOIMPLIB /STACK:$(IlcDefaultStackSize)" Condition="'@(_AwaLldEntry)' != ''" />
+    </ItemGroup>
+  </Target>
+</Project>

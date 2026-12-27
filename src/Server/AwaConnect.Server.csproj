@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>awaconnect-server</AssemblyName>
+    <RootNamespace>AwaConnect.Server</RootNamespace>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)'!=''">$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <RuntimeFrameworkVersion Condition="'$(SelfContained)'=='true'">11.0.1</RuntimeFrameworkVersion>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
+    <PublishAot>true</PublishAot>
+    <StaticExecutable>true</StaticExecutable>
+    <StaticOpenSslLinking>true</StaticOpenSslLinking>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <LinkerFlavor>lld</LinkerFlavor>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ObjCopyName>llvm-objcopy</ObjCopyName>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>true</StackTraceSupport>
+    <NativeDebugSymbols>false</NativeDebugSymbols>
+    <CrossCompileRid>$(RuntimeIdentifier)</CrossCompileRid>
+  </PropertyGroup>
+  <Import Project="../../scripts/NativeCompression.targets" />
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
+    <DirectPInvoke Include="libc;e_sqlite3;awaconnect_quic_relay" />
+    <NativeLibrary Include="$(AwaQuicArchive)" />
+
+    <NativeLibrary Include="$(SysRoot)/usr/lib/libsqlite3.a" />
+    <!-- Use only target CRT objects, including when host and target CPUs match. -->
+    <LinkerArg Include="-nostdlib" />
+    <NativeLibrary Include="$(SysRoot)/usr/lib/rcrt1.o;$(SysRoot)/usr/lib/crti.o;$(SysRoot)/usr/lib/crtbegin.o" />
+    <NativeLibrary Include="$(SysRoot)/usr/lib/libunwind.a;$(SysRoot)/usr/lib/libbuiltins.a;$(SysRoot)/usr/lib/libc.a" />
+    <NativeLibrary Include="$(SysRoot)/usr/lib/crtend.o;$(SysRoot)/usr/lib/crtn.o" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="packages*.lock.json" />
+    <EmbeddedResource Include="../../scripts/deploy/linux/firewall.sh" LogicalName="Linux.Firewall" />
+    <EmbeddedResource Include="../Admin/dist/embed/*.br" LogicalName="Admin.%(Filename)%(Extension)" />
+    <Compile Include="../Protocol/WireFormat.cs" Link="WireFormat.cs" />
+    <InternalsVisibleTo Include="AwaConnect.Tests" />
+    <PackageReference Include="FreeSql.Provider.SqliteCore" Version="3.5.312" />
+    <PackageReference Include="FreeSql.Provider.MySqlConnector" Version="3.5.312" />
+    <PackageReference Include="FreeSql.Provider.Custom" Version="3.5.312" />
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+  </ItemGroup>
+  <Target Name="ValidateStaticServer" BeforeTargets="PrepareForBuild" Condition="$(RuntimeIdentifier.StartsWith('linux-musl-'))">
+    <Error Condition="!Exists('$(AwaQuicArchive)') or !Exists('$(SysRoot)/usr/lib/libsqlite3.a') or !Exists('../Admin/dist/embed/index.html.br')"
+           Text="Run scripts/build-server.sh to prepare the musl sysroot and embed the admin UI." />
+  </Target>
+</Project>

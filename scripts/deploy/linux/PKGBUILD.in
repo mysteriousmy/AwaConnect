@@ -1,0 +1,35 @@
+pkgname=awaconnect-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Share services and private networks between trusted devices'
+arch=('x86_64' 'aarch64')
+url='https://github.com/mysteriousmy/AwaConnect'
+license=('LicenseRef-MITNC-1.0' 'OFL-1.1')
+depends=('glibc' 'libgcc' 'libstdc++' 'openssl' 'zlib' 'libx11' 'libxcb' 'fontconfig'
+         'xcb-util-cursor' 'libxkbcommon-x11' 'wayland')
+optdepends=('vulkan-icd-loader: Hardware rendering' 'libglvnd: OpenGL ES rendering')
+provides=("awaconnect=$pkgver")
+conflicts=('awaconnect')
+options=('!debug' '!strip')
+_base="$url/releases/download/v$pkgver/AwaConnect-$pkgver-linux"
+source_x86_64=("$_base-x64.tar.gz")
+source_aarch64=("$_base-arm64.tar.gz")
+sha256sums_x86_64=('@X64@')
+sha256sums_aarch64=('@ARM64@')
+
+package() {
+    local rid target="$pkgdir/opt/awaconnect/client"
+    case "$CARCH" in
+        x86_64) rid=x64 ;;
+        aarch64) rid=arm64 ;;
+        *) return 2 ;;
+    esac
+    local dir="$srcdir/AwaConnect-$pkgver-linux-$rid"
+    install -d "$target" "$pkgdir/usr/bin"
+    cp -R "$dir/." "$target"
+    ln -s /opt/awaconnect/client/agent/awaconnect "$pkgdir/usr/bin/awaconnect"
+    ln -s /opt/awaconnect/client/desktop/AwaConnect "$pkgdir/usr/bin/awaconnect-ui"
+    install -Dm644 "$dir/org.awaconnect.Desktop.desktop" -t "$pkgdir/usr/share/applications/"
+    install -Dm644 "$dir/awaconnect-agent.service" -t "$pkgdir/usr/lib/systemd/user/"
+    install -Dm644 "$dir/LICENSE" "$dir/THIRD-PARTY-NOTICES.txt" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

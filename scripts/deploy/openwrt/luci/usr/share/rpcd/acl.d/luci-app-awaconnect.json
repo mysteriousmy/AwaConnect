@@ -1,0 +1,10 @@
+{
+    "luci-app-awaconnect": {
+        "description": "View AwaConnect status and manage this router's pairings, shares and local web console",
+        "read": { "ubus": { "awaconnect": [ "status" ] } },
+        "write": { "ubus": { "awaconnect": [
+            "start", "stop", "enable", "disable", "invite", "cancel", "accept",
+            "share", "unshare", "web_enable", "web_code", "web_disable", "firewall_allow", "firewall_remove"
+        ] } }
+    }
+}

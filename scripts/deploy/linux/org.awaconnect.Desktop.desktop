@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=AwaConnect
+GenericName=Private service forwarding
+GenericName[zh_CN]=个人内网服务转发
+Comment=Pair devices and manage secure connections
+Comment[zh_CN]=配对设备与管理加密连接
+Categories=Network;
+Exec=/opt/awaconnect/client/desktop/AwaConnect
+TryExec=/opt/awaconnect/client/desktop/AwaConnect
+Icon=/opt/awaconnect/client/awaconnect.svg
+Terminal=false
+StartupNotify=false

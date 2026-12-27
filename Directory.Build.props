@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Deterministic>true</Deterministic>
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=/_/src/</PathMap>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Version>0.1.1</Version>
+    <Authors>AwaConnect contributors</Authors>
+  </PropertyGroup>
+  <!-- The two Android packages have different launcher resources. Keep their
+       compiled resources, NativeAOT objects and generated Java sources separate. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AwaConnect.Android'">
+    <_AndroidVariant>mobile</_AndroidVariant>
+    <_AndroidVariant Condition="'$(AwaAndroidRelease)' == 'true'">client</_AndroidVariant>
+    <_AndroidVariant Condition="'$(BundleWebConsole)' == 'true'">$(_AndroidVariant)-web</_AndroidVariant>
+    <BaseIntermediateOutputPath>obj/$(_AndroidVariant)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(_AndroidVariant)/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

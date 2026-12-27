@@ -1,0 +1,31 @@
+# AwaConnect 平台与验证范围
+
+**0.1.1** · [发行说明](releases/v0.1.1.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.1.1.md) · [复现方法](verification/README.md)
+
+## 个人模式与高级模式
+
+两台设备可扫码或交换文件独立配对。多台设备可用自建中心管理账号与授权、申请离线直连许可、建立多节点虚拟网络。纯命令行可以与桌面和 Android 混用。[个人模式](wiki/Personal-mode-zh-CN.md) · [高级模式](wiki/Advanced-mode-zh-CN.md) · [命令行](cli.md)
+
+连接优先尝试 QUIC，也能指定 TCP 或启用中继。没有中心时需要有可达的地址。缓存的候选地址可能失效，不能保证跨网络打洞成功。中心中断后，已有的离线许可在到期前仍可使用，撤销传播可能延迟。中继依赖对应服务可用。参阅[网络说明](network.md)与[安全边界](SECURITY.md)。
+
+## 开机启动与防火墙
+
+[桌面和命令行](wiki/System-service-zh-CN.md)区分开机运行的系统服务与登录启动项。关闭界面可保留后台连接。防火墙放行需用户批准，重启后保留。Linux 中心只对实际设备监听生成放行方案。OpenWrt 使用 LuCI 或 `awactl` 管理持久规则。Android 由系统管理网络权限和后台运行。
+
+## 中心管理与静态部署
+
+直接运行 `awaconnect-server`，默认使用工作目录内的 `./data` 并在 `http://127.0.0.1:7450/` 提供管理后台。请在受保护的环境完成首次安装，再允许其他管理员访问。管理界面内置于静态 Linux 服务程序。默认 SQLite，也可选择 MySQL、MariaDB 或 PostgreSQL。
+
+[初始化与管理](center-admin.md) · [systemd 和 Compose 部署](deployment.md) · [备份恢复](recovery.md)
+
+## 平台边界
+
+| 平台 | 已检查 | 仍需按设备确认 |
+| --- | --- | --- |
+| Linux | x64 与 ARM64 客户端按 glibc 2.27 构建。x64 有原生、X11 和 Wayland 测试，Debian 13 虚拟机验证开机服务和防火墙。 | 各发行版的桌面、驱动、启动时可用的用户目录。ARM64 的部分测试使用 QEMU。 |
+| Windows | 在 Windows 7 SP1 x64 虚拟机验证安装、配对、共享、Wintun、服务开机运行和防火墙。Windows 包使用 UPX，关闭 CFG。 | ARM64 真机、不同显卡驱动和域策略。Windows 包未附 Authenticode 签名。 |
+| macOS | Intel 和 Apple 芯片分别构建，提供通用应用和 DMG。 | 未完成原生交互、LaunchDaemon 与应用防火墙实机验收。使用 ad hoc 签名，未经 Apple 公证。 |
+| Android | x64 模拟器覆盖 4 KiB 与 16 KiB 页，后台恢复、通知和权限。 | ARM64 手机厂商的冻结与回收策略不同。请按[手机图解](wiki/Android-zh-CN.md)实测。 |
+| OpenWrt | [六种 ABI](verification/openwrt.md)完成安装、换址、升级、双向收发和撤销。x64 另有[真实 LuCI 与控制台交互](wiki/OpenWrt-zh-CN.md)。 | 各型号的剩余闪存、内核、浮点 ABI、硬件吞吐与长期稳定性。 |
+
+已发布的兼容构建不能替代操作系统安全更新。项目尚未经过独立安全审计。涉及生产网络或重要资源时，请先在自己的测试环境核对权限、故障恢复和备份。

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+if [ "${1:-}" = firewall ]; then
+    case "${2:-status}" in
+        status|allow|remove) exec /usr/libexec/awa-firewall "${2:-status}" "${3:-lan}" ;;
+        *) echo 'Usage: awactl firewall [status|allow|remove] [lan|wan]' >&2; exit 2 ;;
+    esac
+fi
+if [ "$(id -u)" = 0 ]; then
+    exec /sbin/start-stop-daemon -S -c awaconnect:awaconnect -x /usr/libexec/awaconnect-cli -- "$@"
+fi
+exec /usr/libexec/awaconnect-cli "$@"

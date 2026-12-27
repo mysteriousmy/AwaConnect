@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>awaconnect</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)'!=''">$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(UseAotAnywhere)'=='true'">$(MSBuildProjectDirectory)/packages.cross.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
+    <CargoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))</CargoRoot>
+    <NativeName Condition="$([System.OperatingSystem]::IsWindows())">awaconnect_core.lib</NativeName>
+    <NativeName Condition="'$(NativeName)' == ''">libawaconnect_core.a</NativeName>
+    <BuildLocalCore Condition="'$(RustArchive)' == ''">true</BuildLocalCore>
+    <RustArchive Condition="'$(RustArchive)' == ''">$(CargoRoot)/target/release/$(NativeName)</RustArchive>
+  </PropertyGroup>
+  <Import Project="../../scripts/NativeCompression.targets" />
+  <Import Project="../../scripts/WindowsCompatibility.targets" />
+  <ItemGroup>
+    <DirectPInvoke Include="awaconnect_core" />
+    <NativeLibrary Include="$(RustArchive)" />
+    <LinkerArg Include="-lunwind" Condition="'$(UseAotAnywhere)' == 'true' and $(RuntimeIdentifier.StartsWith('linux-'))" />
+    <NativeFramework Include="Security" Condition="$(RuntimeIdentifier.StartsWith('osx-'))" />
+    <LinkerArg Include="bcrypt.lib;ws2_32.lib;userenv.lib;ntdll.lib;advapi32.lib;crypt32.lib;iphlpapi.lib;secur32.lib;ole32.lib;credui.lib;shell32.lib;user32.lib" Condition="$(RuntimeIdentifier.StartsWith('win-'))" />
+  </ItemGroup>
+  <Target Name="BuildLocalAgentCore" BeforeTargets="PrepareForILLink;IlcCompile;LinkNative"
+          Condition="'$(BuildLocalCore)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Exec WorkingDirectory="$(CargoRoot)" Command="cargo build --locked --release --lib" />
+  </Target>
+  <Import Project="Sdk.targets" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'" />
+  <Import Project="../../scripts/NativeLink.targets" Condition="'$(UseAotAnywhere)' == 'true'" />
+</Project>

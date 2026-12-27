@@ -1,0 +1,412 @@
+{
+  "utc": "2026-12-23",
+  "awaui": "0.3.10",
+  "arc": "0.3.4",
+  "width": 942,
+  "height": 1010,
+  "desktopSha256": "6239266605f41590a0163ef12e29189770ff4184f8f7196c38eefd87db801703",
+  "runs": [
+    {
+      "backend": "wayland",
+      "renderer": "vulkan",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.001,
+          "corePercent": 4.0,
+          "pssKiB": 140099,
+          "rssKiB": 192256,
+          "fds": 32,
+          "threads": 58
+        },
+        {
+          "stage": "still",
+          "seconds": 1.102,
+          "corePercent": 2.72,
+          "pssKiB": 140303,
+          "rssKiB": 192460,
+          "fds": 32,
+          "threads": 58,
+          "samples": 196,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.253,
+          "corePercent": 163.8,
+          "pssKiB": 140695,
+          "rssKiB": 192852,
+          "fds": 32,
+          "threads": 58,
+          "samples": 311,
+          "changes": 140,
+          "changesPerSecond": 62.15,
+          "p50Ms": 14.784,
+          "p95Ms": 21.729
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.001,
+          "corePercent": 0.2,
+          "pssKiB": 178776,
+          "rssKiB": 231048,
+          "fds": 32,
+          "threads": 58
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.455,
+          "corePercent": 3.44,
+          "pssKiB": 179720,
+          "rssKiB": 231992,
+          "fds": 32,
+          "threads": 58,
+          "samples": 249,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 276.48
+    },
+    {
+      "backend": "wayland",
+      "renderer": "fallback",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.0,
+          "corePercent": 0.0,
+          "pssKiB": 70229,
+          "rssKiB": 81916,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "still",
+          "seconds": 1.102,
+          "corePercent": 0.91,
+          "pssKiB": 70229,
+          "rssKiB": 81916,
+          "fds": 22,
+          "threads": 12,
+          "samples": 190,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.253,
+          "corePercent": 4.88,
+          "pssKiB": 70229,
+          "rssKiB": 81916,
+          "fds": 22,
+          "threads": 12,
+          "samples": 337,
+          "changes": 140,
+          "changesPerSecond": 62.15,
+          "p50Ms": 14.566,
+          "p95Ms": 20.877
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.0,
+          "corePercent": 0.2,
+          "pssKiB": 76372,
+          "rssKiB": 88064,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.453,
+          "corePercent": 0.0,
+          "pssKiB": 76504,
+          "rssKiB": 88260,
+          "fds": 22,
+          "threads": 11,
+          "samples": 261,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 102.67
+    },
+    {
+      "backend": "wayland",
+      "renderer": "software",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.0,
+          "corePercent": 0.0,
+          "pssKiB": 69683,
+          "rssKiB": 81176,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "still",
+          "seconds": 1.106,
+          "corePercent": 0.9,
+          "pssKiB": 69683,
+          "rssKiB": 81176,
+          "fds": 22,
+          "threads": 12,
+          "samples": 193,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.253,
+          "corePercent": 5.77,
+          "pssKiB": 69683,
+          "rssKiB": 81176,
+          "fds": 22,
+          "threads": 12,
+          "samples": 295,
+          "changes": 139,
+          "changesPerSecond": 61.69,
+          "p50Ms": 15.524,
+          "p95Ms": 22.443
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.001,
+          "corePercent": 0.2,
+          "pssKiB": 75769,
+          "rssKiB": 87276,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.461,
+          "corePercent": 0.0,
+          "pssKiB": 75807,
+          "rssKiB": 87400,
+          "fds": 22,
+          "threads": 10,
+          "samples": 154,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 104.9
+    },
+    {
+      "backend": "x11",
+      "renderer": "vulkan",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.001,
+          "corePercent": 3.83,
+          "pssKiB": 167844,
+          "rssKiB": 198420,
+          "fds": 27,
+          "threads": 61
+        },
+        {
+          "stage": "still",
+          "seconds": 1.104,
+          "corePercent": 2.72,
+          "pssKiB": 168020,
+          "rssKiB": 198596,
+          "fds": 27,
+          "threads": 61,
+          "samples": 194,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.255,
+          "corePercent": 156.07,
+          "pssKiB": 168648,
+          "rssKiB": 199224,
+          "fds": 27,
+          "threads": 61,
+          "samples": 389,
+          "changes": 132,
+          "changesPerSecond": 58.53,
+          "p50Ms": 16.993,
+          "p95Ms": 22.427
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.0,
+          "corePercent": 0.0,
+          "pssKiB": 207129,
+          "rssKiB": 237760,
+          "fds": 27,
+          "threads": 60
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.451,
+          "corePercent": 2.07,
+          "pssKiB": 207718,
+          "rssKiB": 238436,
+          "fds": 27,
+          "threads": 60,
+          "samples": 259,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 293.16
+    },
+    {
+      "backend": "x11",
+      "renderer": "fallback",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.0,
+          "corePercent": 0.17,
+          "pssKiB": 77227,
+          "rssKiB": 87884,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "still",
+          "seconds": 1.103,
+          "corePercent": 0.0,
+          "pssKiB": 77227,
+          "rssKiB": 87884,
+          "fds": 22,
+          "threads": 12,
+          "samples": 203,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.254,
+          "corePercent": 7.54,
+          "pssKiB": 77955,
+          "rssKiB": 88612,
+          "fds": 22,
+          "threads": 12,
+          "samples": 402,
+          "changes": 138,
+          "changesPerSecond": 61.24,
+          "p50Ms": 16.639,
+          "p95Ms": 20.968
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.0,
+          "corePercent": 0.0,
+          "pssKiB": 82491,
+          "rssKiB": 93200,
+          "fds": 22,
+          "threads": 12
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.455,
+          "corePercent": 0.0,
+          "pssKiB": 83185,
+          "rssKiB": 94000,
+          "fds": 22,
+          "threads": 11,
+          "samples": 261,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 91.58
+    },
+    {
+      "backend": "x11",
+      "renderer": "software",
+      "samples": [
+        {
+          "stage": "traffic",
+          "seconds": 6.0,
+          "corePercent": 0.17,
+          "pssKiB": 72328,
+          "rssKiB": 82848,
+          "fds": 22,
+          "threads": 11
+        },
+        {
+          "stage": "still",
+          "seconds": 1.104,
+          "corePercent": 0.91,
+          "pssKiB": 72292,
+          "rssKiB": 82812,
+          "fds": 22,
+          "threads": 11,
+          "samples": 134,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "stage": "motion",
+          "seconds": 2.254,
+          "corePercent": 6.66,
+          "pssKiB": 72292,
+          "rssKiB": 82812,
+          "fds": 22,
+          "threads": 11,
+          "samples": 284,
+          "changes": 135,
+          "changesPerSecond": 59.9,
+          "p50Ms": 15.761,
+          "p95Ms": 24.7
+        },
+        {
+          "stage": "settings",
+          "seconds": 5.001,
+          "corePercent": 0.0,
+          "pssKiB": 76796,
+          "rssKiB": 87316,
+          "fds": 22,
+          "threads": 11
+        },
+        {
+          "stage": "reduced",
+          "seconds": 1.454,
+          "corePercent": 0.0,
+          "pssKiB": 77717,
+          "rssKiB": 88360,
+          "fds": 22,
+          "threads": 10,
+          "samples": 235,
+          "changes": 0,
+          "changesPerSecond": 0.0,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ],
+      "firstContentMs": 204.18
+    }
+  ]
+}
