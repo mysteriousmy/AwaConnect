@@ -194,11 +194,17 @@ impl Network {
     pub fn extended(self) -> bool {
         !self.kind.classic() || !standard_mtu(&self.mtu)
     }
-    #[cfg(any(not(target_os = "android"), test))]
-    pub fn bridge_prefix(self) -> Option<Prefix> {
-        (self.kind == Kind::Bridge).then(|| Prefix {
-            base: (self.host.to_bits() & !15).into(),
-            bits: 28,
+    // Only links that own the full segment have a directed broadcast.
+    // Multi-peer links use disjoint /32 routes, never a synthetic LAN.
+    pub fn segment(self) -> Option<Prefix> {
+        let bits = match self.kind {
+            Kind::Bridge => 28,
+            Kind::Discovery if !self.mesh => 30,
+            _ => return None,
+        };
+        Some(Prefix {
+            base: (self.host.to_bits() & (u32::MAX << (32 - bits))).into(),
+            bits,
         })
     }
     pub fn valid(self) -> bool {
@@ -426,7 +432,7 @@ impl Plan {
         let lo = u32::from(base) & mask;
         let hi = lo | !mask;
         self.network
-            .bridge_prefix()
+            .segment()
             .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
             || (lo..=hi).contains(&u32::from(self.local()))
             || (lo..=hi).contains(&u32::from(self.remote()))

@@ -437,6 +437,7 @@ src/Core/src/main.rs
 src/Core/src/mesh.rs
 src/Core/src/mesh/exit-exclusions.txt
 src/Core/src/mesh/packet.rs
+src/Core/src/mesh/packet/tests.rs
 src/Core/src/model.rs
 src/Core/src/offline.rs
 src/Core/src/pairing.rs
@@ -613,6 +614,7 @@ tests/AwaConnect.Lab/Titlebar.cs
 tests/AwaConnect.Lab/Topology.cs
 tests/AwaConnect.Lab/TopologyChecks.cs
 tests/AwaConnect.Lab/Transport.cs
+tests/AwaConnect.Lab/VirtualLinks.cs
 tests/AwaConnect.Lab/WinePeer.cs
 tests/AwaConnect.Lab/Withdrawal.cs
 tests/AwaConnect.Lab/packages.lock.json

@@ -172,6 +172,21 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
             "up",
         ],
     )?;
+    if let Some(segment) = plan.network.segment() {
+        // utun is point-to-point. Route only the approved broadcast, never
+        // all multicast or broadcast traffic for the physical interfaces.
+        command(
+            "/sbin/route",
+            &[
+                "-n",
+                "add",
+                "-host",
+                &segment.last().to_string(),
+                "-interface",
+                &name,
+            ],
+        )?;
+    }
     if plan.network.mesh {
         for (address, bits) in super::routes(plans) {
             command(

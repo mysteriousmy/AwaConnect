@@ -81,7 +81,10 @@ fn inspect(plan: &Plan, routes: &str) -> Result<Option<String>> {
             && let Some(device) = row.windows(2).find(|a| a[0] == "dev").map(|a| a[1])
         {
             ensure!(
-                safe_device(device) && device != "lo" && !device.starts_with("awa"),
+                safe_device(device)
+                    && device != "lo"
+                    && !device.starts_with("awa")
+                    && !device.starts_with("awb"),
                 "gateway_unavailable"
             );
             ensure!(lan.as_deref().is_none_or(|d| d == device), "subnet_overlap");
@@ -214,8 +217,11 @@ add chain ip {table} local {{ type filter hook input priority -5; policy accept;
                 if !p.publish {
                     // Replies only. A guest never accepts a new connection from
                     // the remote exit, even when the host firewall is permissive.
+                    // Use an explicit positive state match. Comparing a
+                    // single state to a combined bitmask rejects valid replies.
                     script.push_str(&format!(
-                        "add rule ip {table} local {ingress} ct state != established,related drop\n"
+                        "add rule ip {table} local {ingress} ct direction reply ct state established accept\n\
+                         add rule ip {table} local {ingress} drop\n"
                     ));
                     continue;
                 }
@@ -358,14 +364,29 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
     if !lans.is_empty() || plan.network.kind == Kind::Exit {
         dev.rules = Some(Rules::install(plans, &name, lans)?);
     }
-    ip(&[
-        "-4",
-        "addr",
-        "add",
-        &format!("{}/32", plan.local()),
-        "dev",
-        &name,
-    ])?;
+    if let Some(segment) = plan.network.segment() {
+        // Give games the actual netmask and let the kernel install its
+        // broadcast route. Removing the TUN also removes that route.
+        ip(&[
+            "-4",
+            "addr",
+            "add",
+            &format!("{}/{}", plan.local(), segment.bits),
+            "broadcast",
+            "+",
+            "dev",
+            &name,
+        ])?;
+    } else {
+        ip(&[
+            "-4",
+            "addr",
+            "add",
+            &format!("{}/32", plan.local()),
+            "dev",
+            &name,
+        ])?;
+    }
     if plans.iter().any(|p| p.network.kind == Kind::Discovery) {
         ip(&["link", "set", "dev", &name, "multicast", "on"])?;
     }

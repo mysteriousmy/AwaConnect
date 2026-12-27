@@ -141,6 +141,7 @@ case ${1:-unit} in
         require_tools nft nsenter ping
         net_test mesh
         net_test household
+        net_test virtual_links
         net_test withdrawal
         ;;
     personal)

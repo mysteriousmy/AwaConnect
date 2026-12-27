@@ -13,6 +13,14 @@ fn usable(ip: IpAddr) -> bool {
 
 #[cfg(unix)]
 fn local_link(name: &[u8]) -> bool {
+    // A TAP and its isolated bridge both look like regular Ethernet.
+    // Never advertise these overlay addresses as routes to the peer itself.
+    if (name.starts_with(b"awa") || name.starts_with(b"awb"))
+        && name.len() == 15
+        && name[3..].iter().all(u8::is_ascii_hexdigit)
+    {
+        return false;
+    }
     // Keep ordinary bridges, including Linux br0 and OpenWrt br-lan.
     ![
         b"docker".as_slice(),
@@ -94,6 +102,27 @@ fn assigned() -> Vec<IpAddr> {
             }
             match row.Address.si_family {
                 AF_INET if row.OnLinkPrefixLength < 32 => {
+                    // Discovery uses a /30 on Wintun, so the ordinary /32
+                    // exclusion alone cannot distinguish it from a real link.
+                    if row.OnLinkPrefixLength == 30 {
+                        let mut alias = [0u16;
+                            windows_sys::Win32::NetworkManagement::Ndis::IF_MAX_STRING_SIZE
+                                as usize
+                                + 1];
+                        if ConvertInterfaceLuidToAlias(
+                            &row.InterfaceLuid,
+                            alias.as_mut_ptr(),
+                            alias.len(),
+                        ) == 0
+                            && alias
+                                .iter()
+                                .copied()
+                                .take(11)
+                                .eq("AwaConnect-".encode_utf16())
+                        {
+                            continue;
+                        }
+                    }
                     let v = row.Address.Ipv4.sin_addr.S_un.S_addr;
                     result.push(Ipv4Addr::from(v.to_ne_bytes()).into());
                 }
@@ -176,5 +205,7 @@ mod tests {
     fn distinguish_lan_from_container_bridges() {
         assert!(local_link(b"br0") && local_link(b"br-lan") && local_link(b"wlan0"));
         assert!(!local_link(b"br-012345abcdef") && !local_link(b"docker0"));
+        assert!(!local_link(b"awa012345abcdef") && !local_link(b"awb012345abcdef"));
+        assert!(local_link(b"awb0") && local_link(b"away"));
     }
 }

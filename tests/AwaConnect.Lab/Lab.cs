@@ -78,6 +78,7 @@ internal static partial class Lab
         ["test_transport"] = Transport,
         ["household"] = Household,
         ["mesh"] = Mesh,
+        ["virtual_links"] = VirtualLinks,
         ["withdrawal"] = _ => { Isolated(); IndependentWithdrawal(); },
         ["assistant_node"] = AssistantNode,
         ["rediscovery"] = Rediscovery,

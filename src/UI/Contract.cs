@@ -58,6 +58,15 @@ public sealed record NetworkSpec(string Host, string Client, string? Subnet, boo
     [JsonIgnore] public bool Dual=>Kind is "dual" or "discovery";
     [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420;
     [JsonIgnore] public bool Special=>Kind is "bridge" or "exit";
+    [JsonIgnore] public string? DirectedBroadcast
+    {
+        get
+        {
+            if(Kind!="discovery" || Mesh || !System.Net.IPAddress.TryParse(Host,out var host) ||
+                host.GetAddressBytes() is not [10,var second,var third,var last])return null;
+            return FormattableString.Invariant($"10.{second}.{third}.{last|3}");
+        }
+    }
     internal static string Virtual6(string id,string ipv4)
     {
         Span<byte> bytes=stackalloc byte[16];

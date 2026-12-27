@@ -40,6 +40,8 @@ Each [ULA address](https://www.rfc-editor.org/rfc/rfc4193.html) is derived from 
 
 Choose the virtual adapter inside the application or bind to its address. An application confined to a physical interface may still require manual IP entry. A node only sends discovery to its own authorized discovery peers. It never rebroadcasts on another peer's behalf.
 
+On a two-device discovery link, copy **网段广播地址** from the share details. For instance, `10.220.0.5` and `10.220.0.6` use `10.220.0.7` for broadcast. The adapter checks the entire `/30` for conflicting routes before startup. Multi-peer networks use individual host routes and have no common directed broadcast address.
+
 - IPv4 supports limited broadcast, directed broadcast on a two-device link, mDNS on `224.0.0.251` port 5353 and administratively scoped `239.0.0.0/8`.
 - IPv6 supports mDNS on `ff02::fb` port 5353, SSDP on `ff02::c` port 1900 and transient link-local groups in `ff12::/16`. The source must be the authorized virtual address.
 - Discovery uses UDP source and destination ports of 1024 or higher, with a burst of 32 frames and a refill rate of 64 per second. Ordinary unicast and app mappings do not consume that allowance.
@@ -79,4 +81,15 @@ The exit operator can see destination addresses and unencrypted content. Other s
 
 ## Verification scope
 
-The new adapter code has been compiled and statically checked locally. Cross-platform device connectivity is unverified. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.
+A Linux x64 VM without external network interfaces ran the local NativeAOT agent using real TUN/TAP devices in isolated network namespaces. The web console was also checked at desktop and phone widths. The new adapters have not been exercised on physical Android, Windows, macOS or OpenWrt devices. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.
+
+| Case | Observed behavior |
+| --- | --- |
+| `DualRoutes` | IPv4 and IPv6 echo, IPv6 TCP and UDP worked directly at MTU 1280 and via relay at 1500. Conflicts, out-of-range values and modified launch arguments were rejected |
+| `ScopedDiscovery` | Two authorized peers in a four-node group received announcements. The unicast-only peer received none. No forwarding between peers occurred. Revoking a peer left other links usable |
+| `DirectedBroadcast` | The two-device broadcast went to the virtual interface. A route conflict prevented startup. Stopping removed the route |
+| `BridgeGuests` | Two isolated guests exchanged ARP, IPv4 echo and broadcast. Stopping removed both bridges |
+| `ExitPolicy` | TCP and UDP from the selected account used the exit. Other users and LAN routes stayed local. Revocation restored routing and removed the added firewall rules |
+| `LegacyCatalog` | A v0.1.2 peer saw only the compatible ordinary network and successfully used it |
+
+In an isolated Linux guest, follow the [build guide](../build.md) and run `scripts/verify.sh mesh` as an ordinary user. It includes the first four cases. For the last two, prepare a legacy agent and map an additional unused non-root UID and GID in the guest's user namespace. For example, with ID 1001, run `scripts/lab virtual_links --exit-uid 1001 --legacy /path/to/v0.1.2/awaconnect` in that isolated environment. Keep production machines and saved identities out of this lab.

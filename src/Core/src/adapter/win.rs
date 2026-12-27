@@ -219,7 +219,8 @@ fn configure(luid: NET_LUID_LH, plans: &[Plan], remove: Option<&Plan>) -> Result
             ensure!(add_address(&address) == 0, "adapter_denied");
             Ok(())
         };
-        configure_address(AF_INET, sockaddr(plans[0].local()), 32)?;
+        let prefix = plans[0].network.segment().map_or(32, |s| s.bits);
+        configure_address(AF_INET, sockaddr(plans[0].local()), prefix)?;
         let route = |host, bits, gateway| -> Result<()> {
             let mut entry = MIB_IPFORWARD_ROW2::default();
             init_route(&mut entry);

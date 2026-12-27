@@ -151,11 +151,7 @@ impl Filter {
         let dst = ipv4(p, 16);
         let (client, server) = if from_client { (src, dst) } else { (dst, src) };
         let body = &p[20..];
-        let broadcast = match n.kind {
-            Kind::Bridge => Some((n.host.to_bits() | 15).into()),
-            Kind::Discovery if !n.mesh => Some((n.host.to_bits() | 3).into()),
-            _ => None,
-        };
+        let broadcast = n.segment().map(|s| s.last());
         let scope = if matches!(n.kind, Kind::Discovery | Kind::Bridge)
             && p[9] == 17
             && body.len() >= 8
@@ -364,3 +360,6 @@ impl Replies {
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

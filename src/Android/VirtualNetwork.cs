@@ -32,6 +32,13 @@ public sealed class VirtualNetwork : VpnService
                manager.ActiveNetwork is not { } active ||
                manager.GetLinkProperties(active)?.Routes is not { } routes)return true;
             var local=NetAddress.Parse(request.Local);
+            IPNetwork? segment=null;
+            if(request.Plan.Network.DirectedBroadcast!=null)
+            {
+                var start=local.GetAddressBytes();
+                start[3]&=252;
+                segment=new IPNetwork(new NetAddress(start),30);
+            }
             foreach(var route in routes)
             {
                 if(route.Destination is not { PrefixLength:>0 } dest||
@@ -47,7 +54,7 @@ public sealed class VirtualNetwork : VpnService
                 }
                 if(bytes.Length!=4)continue;
                 var existing=new IPNetwork(address,dest.PrefixLength);
-                if(existing.Contains(local))return true;
+                if(existing.Contains(local) || segment is { } block && block.Contains(address))return true;
                 foreach(var p in request.Plans()){
                     if(existing.Contains(NetAddress.Parse(AdapterRequest.Destination(p))))return true;
                     if(p.Network.Subnet is { } text && IPNetwork.TryParse(text,out var net) &&
@@ -93,7 +100,8 @@ public sealed class VirtualNetwork : VpnService
         using var builder=new VpnService.Builder(this);
         builder.SetSession("AwaConnect");
         builder.SetMtu(reviewed.Mtu);
-        builder.AddAddress(reviewed.Local,32);
+        var directed=reviewed.Plan.Network.DirectedBroadcast;
+        builder.AddAddress(reviewed.Local,directed==null?32:30);
         var routed=new HashSet<string>();
         if(reviewed.Plan.Network.Kind=="exit")AddInternet(builder);
         else
@@ -112,6 +120,7 @@ public sealed class VirtualNetwork : VpnService
             }
             if(reviewed.Plans().Any(p=>p.Network.Kind=="discovery"))
             {
+                if(directed!=null)builder.AddRoute(directed,32);
                 builder.AddRoute("224.0.0.251",32);
                 builder.AddRoute("239.0.0.0",8);
                 builder.AddRoute("255.255.255.255",32);

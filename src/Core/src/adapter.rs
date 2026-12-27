@@ -113,11 +113,15 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
     }
     let running: Vec<_> = plans
         .iter()
-        .filter(|p| st.adapters.contains_key(&p.id))
+        .filter(|p| {
+            st.adapters
+                .get(&p.id)
+                .is_some_and(|adapter| adapter.ready())
+        })
         .map(|p| &p.id)
         .collect();
     Ok(
-        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.contains_key(id)}),
+        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.get(id).is_some_and(|adapter| adapter.ready())}),
     )
 }
 

@@ -5,11 +5,11 @@ internal static partial class Lab
     private static string[] AdapterCommand(Agent node, JsonNode plan) =>
         [node.Exe, .. plan.A("args").Select(s => s.GetValue<string>())];
 
-    private static Child Adapter(Scope scope, int pid, Agent node, string id)
+    private static Child Adapter(Scope scope, int pid, Agent node, string id, params string[] extra)
     {
         var plan = node.Call("networkPlan", new { id });
         Child adapter;
-        using (Inside(pid)) adapter = scope.Own(new Child(AdapterCommand(node, plan)));
+        using (Inside(pid)) adapter = scope.Own(new Child([.. AdapterCommand(node, plan), .. extra]));
         Until(() =>
         {
             adapter.Alive();
