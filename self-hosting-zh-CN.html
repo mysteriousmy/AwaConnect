@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="从零部署中心服务 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>从零部署中心服务 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="self-hosting.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html" aria-current="page"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 02</div>
+<h1>从零部署中心服务</h1><p>多台设备长期使用、统一审批、直连困难时需要中继，可自建中心。使用独立配对可以跳过本章。先下载并<a href="updates-zh-CN.html">校验</a>与服务器架构匹配的 Linux 服务包。</p>
+<h2 id="1-选一个能长期保存数据的目录">1. 选一个能长期保存数据的目录</h2>
+<p>下例从已解压的服务包根目录执行，使用普通用户。配置自启动时也要保持工作目录一致，或使用绝对数据路径。</p>
+<pre><code class="language-bash">umask 077
+mkdir -p &quot;$HOME/awa-center&quot;
+install -m 755 ./server/awaconnect-server &quot;$HOME/awa-center/&quot;
+cd &quot;$HOME/awa-center&quot;
+./awaconnect-server
+</code></pre>
+<p>直接运行等效于 <code>./awaconnect-server serve --data ./data --admin-port 7450</code>。如果旧中心升级后又出现安装向导，先停下来核对工作目录和数据路径，避免初始化出另一个中心。</p>
+<p>打开 <a href="http://127.0.0.1:7450/">本机安装页</a>。<strong>向导没有初始化码，首次能访问的人可以创建管理员。</strong> 远程服务器可以先用受保护的管理网络，或者在自己的电脑上临时运行以下命令，再打开同一地址。</p>
+<pre><code class="language-bash">ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@your-server
+</code></pre>
+<h2 id="2-把设备入口和管理页分开">2. 把设备入口和管理页分开</h2>
+<figure><img src="images/center-setup.png" loading="lazy" alt="站点标题、设备地址、高级选项和下一步" /></figure>
+<ol>
+<li><strong>① 站点标题</strong> 填一个自己容易辨认的名称。</li>
+<li><strong>② 设备连接地址</strong> 填各台设备实际可以访问的地址，例如 <code>https://connect.example.org:7443</code>。跨设备使用时勾选「允许其他设备连接中心」，简易设置会在所有 IPv4 网卡监听设备端口。</li>
+<li>需要指定监听 IP、UDP 探测端口、中继策略或外部数据库时，勾选 <strong>③ 自定义监听地址、中继与数据库</strong>。</li>
+<li>点 <strong>④ 下一步</strong>。默认使用 SQLite，简易流程会直接进入账号设置。</li>
+</ol>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>默认端口</th>
+<th>用途</th>
+<th>配置建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TCP 7443</td>
+<td>设备控制和适用的中继传输</td>
+<td>允许设备访问</td>
+</tr>
+<tr>
+<td>UDP 7443</td>
+<td>地址探测</td>
+<td>启用时放行。可选 QUIC 中继另有监听配置</td>
+</tr>
+<tr>
+<td>TCP 7450</td>
+<td>浏览器管理和获取中心登录信息</td>
+<td>默认仅本机。对外代理时需保护管理入口</td>
+</tr>
+</tbody>
+</table></div>
+<p>完成初始化后可以使用 Nginx 或 OpenResty 反代管理页。建议单独域名，校验回源证书，按部署说明设置正确的 Host 和 Origin。设备入口保留实际可达的地址和端口。普通 HTTP 代理无法代替 UDP 探测。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">部署说明</a>和<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">中心后台</a>。</p>
+<h2 id="3-按需选择数据库">3. 按需选择数据库</h2>
+<figure><img src="images/center-storage.png" loading="lazy" alt="SQLite、PostgreSQL 和继续按钮" /></figure>
+<p>个人自用可直接选 <strong>① SQLite</strong>。选择 <strong>② PostgreSQL</strong>、MySQL 或 MariaDB 时，准备专用空库和具备建表权限的独立账号。远程数据库要校验证书和主机名。点 <strong>③</strong> 时会测试外部库连接。私有数据目录中也保存着实例身份和数据库凭据，备份时要与数据库一并保护。</p>
+<h2 id="4-创建超级管理员">4. 创建超级管理员</h2>
+<figure><img src="images/center-owner.png" loading="lazy" alt="超级管理员账号、密码和初始化按钮" /></figure>
+<p>① 填管理员账号。② 设置 15 至 128 个字符的独立密码，用密码管理器保存。再次输入密码，点 <strong>③ 完成初始化</strong>。也能在这一步勾选同时设置个人设备账号。日常客户端使用设备账号。</p>
+<h2 id="5-加入第一台设备">5. 加入第一台设备</h2>
+<figure><img src="images/center-empty.png" loading="lazy" alt="个人模式管理首页的设置设备账号和高级模式" /></figure>
+<p>登录后台，点 <strong>① 设置设备账号</strong>。② 是高级管理入口。下一章讲<a href="personal-mode-zh-CN.html">首台设备审批</a>。需要开机自动运行时按 <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd 或容器部署</a>操作，指定刚刚初始化的同一份数据目录。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a></div>
+<div><small>下一篇 →</small><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#1-选一个能长期保存数据的目录">1. 选一个能长期保存数据的目录</a><a href="#2-把设备入口和管理页分开">2. 把设备入口和管理页分开</a><a href="#3-按需选择数据库">3. 按需选择数据库</a><a href="#4-创建超级管理员">4. 创建超级管理员</a><a href="#5-加入第一台设备">5. 加入第一台设备</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

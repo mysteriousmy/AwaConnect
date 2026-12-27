@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="没有中心，配对一台电脑和一部手机 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>没有中心，配对一台电脑和一部手机 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="first-connection.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html" aria-current="page"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 01</div>
+<h1>没有中心，配对一台电脑和一部手机</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>先安装桌面客户端和 Android 客户端。首次建议在自己管理的局域网内试。电脑接网线、手机连 Wi-Fi 也可以。访客网络和无线隔离可能阻止两端互访。</p>
+<h2 id="1-在电脑上发起邀请">1. 在电脑上发起邀请</h2>
+<figure><img src="images/start.png" loading="lazy" alt="首页的登录、独立配对、扫码和设置入口" /></figure>
+<p>① 是中心账号登录。电脑选 <strong>② 独立配对</strong>。手机稍后用 <strong>③</strong> 识别二维码。④「设置」里可以调整连接与发现。已登录中心的设备可从设置切换到独立配对，另一套身份和配置会保留，当前连接会结束。</p>
+<figure><img src="images/invitation.png" loading="lazy" alt="生成邀请和手动导入在同一张卡片中" /></figure>
+<p>先选配对成功后的有效期，支持 24 小时、7 天或 30 天。点 <strong>① 生成邀请二维码</strong> 并保留邀请窗口。邀请本身只有 10 分钟有效。② 用来手动导入邀请或应答。重新生成后，旧应答将失效。</p>
+<h2 id="2-用手机扫码">2. 用手机扫码</h2>
+<p>把二维码和四周白边都放进扫描框。没有摄像头权限时也可以选择本机的 PNG 图片。先核对邀请设备名称和指纹。</p>
+<figure><img src="images/pair-request.png" loading="lazy" alt="手机发送配对请求或改用手动应答" /></figure>
+<p>点一次 <strong>① 发送配对请求</strong>，等待寻址。正常情况下手机会自动回传应答。自动送达失败时才需要 <strong>② 手动生成应答二维码或文件</strong>。</p>
+<h2 id="3-回到电脑核对">3. 回到电脑核对</h2>
+<figure><img src="images/pair-confirm.png" loading="lazy" alt="核对两端配对码后再确认" /></figure>
+<p>比对两端的 <strong>① 配对码</strong>。数字和字母必须一致，确认是自己的手机后再点 <strong>② 核对一致，确认配对</strong>。遇到陌生请求点「拒绝」。此时只完成了身份确认，还没有共享任何服务。</p>
+<h2 id="4-开放一款应用再去手机连接">4. 开放一款应用，再去手机连接</h2>
+<p>电脑选「共享此设备 → 应用共享」，选一个本机正在运行的应用，只允许这部手机。具体选法见<a href="remote-access-zh-CN.html">常用场景</a>。手机收到新共享后会弹出「可用服务」，点「一键连接」即可。错过弹窗也可以从设备列表进入。</p>
+<figure><img src="images/paired.png" loading="lazy" alt="手机已配对，点击连接读取对端共享" /></figure>
+<p>点 <strong>① 连接</strong> 会主动读取共享。主动点连接且只有一个适用的应用时，个人模式可以直接准备入口。被动收到共享通知时会等你选择。</p>
+<h2 id="没收到确认怎么办">没收到确认怎么办</h2>
+<ul>
+<li>切换 Wi-Fi、手机流量、代理或 VPN 后，关掉旧邀请并重新生成。旧码里的地址不会自动变化。确认防火墙允许可信网络上的 AwaConnect。</li>
+<li>自动送达失败时点手机上图中的 ②。将应答码或应答文件通过私密渠道发回电脑，电脑导入并核对应答指纹。期间保留原邀请。</li>
+<li>异地网络需要能到达的地址、可信寻址服务或辅助节点。手动交换文件也不能保证穿透所有 NAT。详见<a href="troubleshooting-zh-CN.html">连接排障</a>。</li>
+</ul>
+<p>没有电脑屏幕时，可直接使用<a href="command-line-zh-CN.html">命令行配对</a>。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="index-zh-CN.html"><span>00</span>使用手册</a></div>
+<div><small>下一篇 →</small><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/First-connection-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#1-在电脑上发起邀请">1. 在电脑上发起邀请</a><a href="#2-用手机扫码">2. 用手机扫码</a><a href="#3-回到电脑核对">3. 回到电脑核对</a><a href="#4-开放一款应用再去手机连接">4. 开放一款应用，再去手机连接</a><a href="#没收到确认怎么办">没收到确认怎么办</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/First-connection-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

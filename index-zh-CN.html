@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="AwaConnect 图文使用手册 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>AwaConnect 图文使用手册 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="index.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html" aria-current="page"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 00</div>
+<h1>AwaConnect 图文使用手册</h1><div class="quick">
+  <a href="first-connection-zh-CN.html"><b>直接扫码配对</b><small>两台设备，无需中心</small></a>
+  <a href="self-hosting-zh-CN.html"><b>自建中心</b><small>管理更多个人设备</small></a>
+  <a href="command-line-zh-CN.html"><b>使用命令行</b><small>无桌面或混合使用</small></a>
+</div><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p><strong>建议先用两台设备、一个应用试通。</strong> 教程中 <code>Desk</code> 是家中电脑，<code>Phone</code> 或 <code>Laptop</code> 是发起访问的设备。先在自己的 Wi-Fi 下验证一遍，出门前再把手机切到移动数据试一次。</p>
+<figure><img src="images/home-hero.png" loading="lazy" alt="已经加入个人网络的家中电脑" /></figure>
+<h2 id="从哪一章开始">从哪一章开始</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>你的情况</th>
+<th>先读</th>
+<th>准备条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只有电脑和手机</td>
+<td><a href="first-connection-zh-CN.html">独立配对</a></td>
+<td>两端能核对屏幕上的配对码，网络有可达路径</td>
+</tr>
+<tr>
+<td>长期使用多台自己的设备</td>
+<td><a href="self-hosting-zh-CN.html">部署中心</a> → <a href="personal-mode-zh-CN.html">个人模式</a></td>
+<td>一台 Linux 主机，管理员和设备账号各一个</td>
+</tr>
+<tr>
+<td>临时让朋友接入、指定端口或精细授权</td>
+<td><a href="advanced-mode-zh-CN.html">高级模式</a></td>
+<td>逐台批准、互认身份并明确授权</td>
+</tr>
+<tr>
+<td>电脑没有桌面</td>
+<td><a href="command-line-zh-CN.html">纯 CLI 和混合使用</a></td>
+<td>对应系统与处理器的 CLI 包</td>
+</tr>
+<tr>
+<td>家里的路由器</td>
+<td><a href="openwrt-zh-CN.html">OpenWrt</a></td>
+<td>准确的软件包架构和恢复路由器的方法</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="按用途查找">按用途查找</h2>
+<ul>
+<li>
+<p><a href="system-service-zh-CN.html">安装 Linux 包、开机运行、登录自启与永久防火墙规则</a></p>
+</li>
+<li>
+<p><a href="remote-access-zh-CN.html">Moonlight 串流、远程桌面、SSH 和 NAS</a></p>
+</li>
+<li>
+<p><a href="troubleshooting-zh-CN.html">分清直连、中继、入口就绪和已连接</a></p>
+</li>
+<li>
+<p><a href="advanced-mode-zh-CN.html">虚拟组网和访问网关后的一台主机</a></p>
+</li>
+<li>
+<p><a href="updates-zh-CN.html">设置主题、升级、验签和恢复访问</a></p>
+</li>
+</ul>
+<p>截图中的黄色编号对应图下的操作说明。截图使用隔离的演示环境，设备名称、指纹、配对码、端口和日期都仅供示意。窄屏设备的导航在底部。</p>
+<h2 id="判断有没有成功">判断有没有成功</h2>
+<p><strong>已配对</strong>表示双方已确认设备身份。<strong>已共享</strong>表示发布端已授权某项服务。<strong>入口就绪</strong>表示访问端在本机监听。<strong>已连接</strong>表示后台之间有可用通道。最后一步始终是从实际应用访问一次。</p>
+<h2 id="offline">下载离线图文手册</h2>
+<p><a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">AwaConnect · 下载离线图文手册 (.zip) ↓</a></p>
+<p>解压后打开 <code>index-zh-CN.html</code>。搜索和放大截图无需联网，下载安装包和访问外部链接需要联网。</p></article><div class="pager"><div></div>
+<div><small>下一篇 →</small><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#从哪一章开始">从哪一章开始</a><a href="#按用途查找">按用途查找</a><a href="#判断有没有成功">判断有没有成功</a><a href="#offline">下载离线图文手册</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="开机运行、登录自启与永久防火墙规则 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>开机运行、登录自启与永久防火墙规则 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="system-service.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html" aria-current="page"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 09</div>
+<h1>开机运行、登录自启与永久防火墙规则</h1><p><strong>想让家里电脑重启后也能从外面连上，就安装系统服务。</strong> 只想登录桌面后自动打开 AwaConnect，选「登录自启」。平时关掉界面，独立后台仍可维持连接。电脑睡眠、断电或磁盘还未解锁时，请先解决机器本身的可用性。</p>
+<div><figure><div class="screen wide"><img src="images/startup-settings.png" loading="lazy" alt="设置中依次提供系统服务、登录自启和入站防火墙" /><i class="pin" aria-hidden="true" style="left:89%;top:22.8%;width:6%;height:6.3%"><b>1</b></i><i class="pin" aria-hidden="true" style="left:89%;top:32.5%;width:6%;height:6.3%"><b>2</b></i><i class="pin" aria-hidden="true" style="left:89%;top:42.2%;width:6%;height:6.3%"><b>3</b></i></div></figure>
+</div>
+<p>在 Windows、Linux 或 macOS 桌面打开「设置」或「偏好设置」→「启动与防火墙」。① 在登录前运行后台，② 在登录后执行指定操作，③ 核对入站端口。纯命令行用 <code>awaconnect system</code> 查看同一组状态。安装包默认不启用任何一项。</p>
+<h2 id="安装到固定位置">安装到固定位置</h2>
+<p>先<a href="updates-zh-CN.html">校验签名</a>。给后台和界面使用同一个系统账号及数据目录。如果一直用 <code>--data</code>，每条管理命令都要带上原路径。例如 <code>awaconnect --data /home/me/awa service status</code>。请用平时操作 AwaConnect 的账号运行，等待系统要求管理员确认，避免误用其他账号的身份。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>系统</th>
+<th>安装方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td>运行对应架构的安装程序，或完整解压 ZIP。命令行在 <code>agent\awaconnect.exe</code>。</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>从 DMG 把 AwaConnect 放到「应用程序」。命令行在 <code>/Applications/AwaConnect.app/Contents/Helpers/awaconnect</code>。</td>
+</tr>
+<tr>
+<td>Debian / Ubuntu</td>
+<td>从下载目录运行 <code>sudo apt install ./AwaConnect-0.1.1-linux-x64.deb</code>。</td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td>运行 <code>sudo pacman -U ./awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst</code>。</td>
+</tr>
+<tr>
+<td>AppImage</td>
+<td>先 <code>chmod +x AwaConnect-0.1.1-linux-x64.AppImage</code>，再运行 <code>./AwaConnect-0.1.1-linux-x64.AppImage</code>。追加 <code>cli system</code> 可查看后台状态。</td>
+</tr>
+</tbody>
+</table></div>
+<p>上表 Linux 示例为 x86_64。ARM64 换用文件名里的 <code>arm64</code>，pacman 包则是 <code>aarch64</code>。deb 和 pacman 包提供 <code>awaconnect-ui</code> 和 <code>awaconnect</code>。AppImage 首次启动会把应用组件放到当前用户的数据目录，供后台持续使用。Linux 便携归档也可以整目录解压后运行，勿单独移动可执行文件。</p>
+<h2 id="让家中主机开机就绪">让家中主机开机就绪</h2>
+<ol>
+<li>先手动完成一次<a href="first-connection-zh-CN.html">配对与连接</a>。登录自启如果选了「只运行后台」，先关掉这一项。以前手工设置过启动脚本、计划任务或用户服务，也请先停用重复启动项。</li>
+<li>点「系统服务 → 安装」。后台运行中选 ④「安装，下次开机接管」可保留当前连接。能接受短暂断开时选 ⑤「安装并立即切换」。还没有运行后台时选「安装并启动」。</li>
+<li>批准系统提示。再次打开设置，点「重新检查」。延后接管时，到下次开机再核对状态。用手机连接同一台设备，确认原有配对和共享可用。</li>
+</ol>
+<div><figure><div class="screen wide"><img src="images/startup-service.png" loading="lazy" alt="后台运行时可选下次开机接管或立即切换" /><i class="pin" aria-hidden="true" style="left:32.8%;top:61%;width:34.4%;height:6.5%"><b>4</b></i><i class="pin" aria-hidden="true" style="left:32.8%;top:68%;width:34.4%;height:6.5%"><b>5</b></i></div></figure>
+</div>
+<p>纯命令行按下列顺序操作。要立即接管，把第二条换成 <code>awaconnect service install --now</code>。</p>
+<pre><code class="language-bash">awaconnect service status
+awaconnect service install
+awaconnect system
+</code></pre>
+<p>Windows 通过服务管理器以当前账号运行。在系统凭据窗口使用该账号的密码，不能用 Windows Hello PIN。系统会保存服务登录信息，并授予账号「作为服务登录」权限。密码变更后请重新安装服务。卸载保留这项账号级权限，若需撤回，先确认其他服务未使用该账号。Linux 使用系统级 systemd，macOS 使用 LaunchDaemon，后台仍以原用户运行。主目录或程序路径在登录前不可访问时，改用登录自启。</p>
+<h2 id="只想在登录时启动">只想在登录时启动</h2>
+<div><figure><div class="screen wide"><img src="images/startup-login.png" loading="lazy" alt="登录自启可以打开界面、只运行后台或关闭" /><i class="pin" aria-hidden="true" style="left:32.8%;top:45.5%;width:34.4%;height:6.2%"><b>6</b></i><i class="pin" aria-hidden="true" style="left:32.8%;top:52.2%;width:34.4%;height:6.2%"><b>7</b></i></div></figure>
+</div>
+<p>点「登录自启 → 设置」。选 ⑥「打开桌面界面」可与系统服务搭配。选 ⑦「只运行后台」适合没有安装系统服务的桌面设备。关闭登录自启不会停止当前后台。下列三项任选一项。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>命令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>登录时打开桌面界面</td>
+<td><code>awaconnect autostart enable --desktop</code></td>
+</tr>
+<tr>
+<td>登录时只运行后台</td>
+<td><code>awaconnect autostart enable</code></td>
+</tr>
+<tr>
+<td>取消登录启动项</td>
+<td><code>awaconnect autostart disable</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>纯 CLI 包没有桌面程序，服务器没有图形登录会话时，建议直接用系统服务。Linux 的登录启动项要求桌面环境支持 XDG Autostart。</p>
+<h2 id="只放行需要的入站连接">只放行需要的入站连接</h2>
+<p>创建邀请或打开新的直连监听时，程序先检查本机防火墙。<strong>确认后写入永久规则，停服和重启都保留。</strong> 防火墙未运行时不会替你开启。没有需要放行的监听时也不会申请。用 <code>127.0.0.1</code> 访问 Moonlight 或本地 Web 控制台，无需把这些应用端口对外开放。</p>
+<div><figure><div class="screen wide"><img src="images/startup-review.png" loading="lazy" alt="UFW 示例。仅私网、实际 UDP 监听端口和永久放行按钮" /><i class="pin" aria-hidden="true" style="left:32.8%;top:41.2%;width:34.4%;height:6.9%"><b>8</b></i><i class="pin" aria-hidden="true" style="left:59%;top:56.7%;width:8.6%;height:4.6%"><b>9</b></i><i class="pin" aria-hidden="true" style="left:59.3%;top:67.2%;width:8%;height:6.3%"><b>10</b></i></div></figure>
+</div>
+<ol>
+<li>⑧ 先用「仅私网」测试。Windows 默认限专用和域网络中的私有地址。需要从互联网直接接收入站流量时才选「包含公网」。局域网发现和指定来源的入口仍有限制。</li>
+<li>⑨ 查看协议、地址族和实际端口。截图中的 UDP 端口只对应这台示例设备。切换 TCP、换端口或更改范围后要重新核对。新方案会替换当前配置原有的应用规则。</li>
+<li>⑩ 选择「永久放行」并批准系统提示，或点「暂不放行」保留原设置。已有规则且范围足够时会显示已放行。防火墙放行不会自动处理上级路由器、运营商 NAT 或云安全组。</li>
+<li>回到「入站防火墙 → 管理」可以随时点 ⑪「移除本机规则」并确认。建议在重置本机数据、更换数据目录、卸载软件之前，先清理不再需要的规则。</li>
+</ol>
+<div><figure><div class="screen wide"><img src="images/startup-management.png" loading="lazy" alt="已放行后，可在管理窗口底部单独移除当前配置的规则" /><i class="pin" aria-hidden="true" style="left:32.8%;top:70.5%;width:34.4%;height:6.3%"><b>11</b></i></div></figure>
+</div>
+<pre><code class="language-bash">awaconnect firewall status
+awaconnect firewall allow
+awaconnect firewall status
+</code></pre>
+<p>交互命令列出方案后，输入 <code>yes</code> 才会应用。要扩大直连范围，先查看 <code>awaconnect firewall status --public</code>，再决定是否运行 <code>awaconnect firewall allow --public</code>。运行 <code>awaconnect firewall remove</code> 可撤回。脚本先读 <code>firewall status --json</code> 的 <code>data.firewall.allowId</code> 或 <code>removeId</code>，核对后传给相应操作的 <code>--approve</code>。方案变化时需要重新读取。</p>
+<p>Linux 支持 UFW、firewalld 和符合条件的 nftables 配置。多套管理器同时启用、识别失败或规则冲突时，请在系统中核对。macOS 应用防火墙按程序授权，允许后覆盖该后台的所有监听端口。若只接受单端口规则，请取消并自行管理。Android 无此步骤。</p>
+<h2 id="中心路由器和卸载">中心、路由器和卸载</h2>
+<p>Linux 中心管理员在管理后台核对监听，然后在<strong>中心主机</strong>上指定实际数据目录运行以下命令。默认仅允许私网。如果中心面向公网，先在 <code>status</code> 命令添加 <code>--public</code> 核对，再用相同范围确认 <code>allow</code>。管理后台的本机端口不会列入设备入站规则。容器、云安全组和反向代理分别检查。</p>
+<pre><code class="language-bash">awaconnect-server firewall status --data ./data
+awaconnect-server firewall allow --data ./data
+</code></pre>
+<p>用 <code>awaconnect-server firewall remove --data ./data</code> 移除中心规则。OpenWrt 的「开机启动」勾选框、LAN/WAN 永久规则及删除步骤见 <a href="openwrt-zh-CN.html">LuCI 与 Web 控制台图解</a>。</p>
+<p>升级桌面后查看 <code>awaconnect service status</code>，如提示路径或版本已变，重新安装服务。停止和启动分别使用 <code>awaconnect service stop</code> 与 <code>awaconnect service start</code>。移除前先停用登录自启、清理不再使用的规则，再运行 <code>awaconnect service uninstall</code>。这会中断由服务维持的连接，保留本机身份和配对。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a></div>
+<div><small>下一篇 →</small><a href="updates-zh-CN.html"><span>10</span>主题与更新</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#安装到固定位置">安装到固定位置</a><a href="#让家中主机开机就绪">让家中主机开机就绪</a><a href="#只想在登录时启动">只想在登录时启动</a><a href="#只放行需要的入站连接">只放行需要的入站连接</a><a href="#中心路由器和卸载">中心、路由器和卸载</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

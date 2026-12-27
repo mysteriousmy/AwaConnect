@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Advanced mode, virtual networks and subnet routes · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Advanced mode, virtual networks and subnet routes · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="advanced-mode-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html" aria-current="page"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 06</div>
+<h1>Advanced mode, virtual networks and subnet routes</h1><p>Use this mode for guests, separate trust decisions, custom ports or virtual network rules. Switching the <strong>个人模式</strong> display setting changes the interface and preserves permissions. Switching the <strong>network</strong> changes the active identity and closes existing sessions.</p>
+<h2 id="1-invite-and-verify-a-guest">1. Invite and verify a guest</h2>
+<figure><img src="images/admin-advanced.png" loading="lazy" alt="Issue an invitation, monitor relay and manage the center" /></figure>
+<p>In the center use <strong>①</strong> to create a one-time invitation for this device. <strong>②</strong> opens relay information and <strong>③</strong> opens center settings.</p>
+<figure><img src="images/admin-invite.png" loading="lazy" alt="Reveal the invite QR or download the invitation" /></figure>
+<p>Use <strong>①</strong> for an invitation QR or <strong>②</strong> to download a private invitation file. Deliver it directly to the person operating the device. Ask them to check your center fingerprint by an independent channel, then redeem the invitation.</p>
+<figure><img src="images/admin-approve.png" loading="lazy" alt="Confirm that you compared the device fingerprint" /></figure>
+<p>On the requesting device open <strong>本机身份</strong>. Read its full public fingerprint. Find that exact request in the center, confirm the match at <strong>①</strong> and approve with <strong>②</strong>. On both clients open the peer details, compare the other device's fingerprint and confirm trust. Device names can be reused. A shared service still needs a specific allow list.</p>
+<figure><img src="images/admin-quotas.png" loading="lazy" alt="Relay session limits and save button" /></figure>
+<p>For a guest that needs relay, review <strong>①</strong> connection limits, bandwidth and monthly budget before using <strong>②</strong> to save. Revoking a device and editing its relay budget are separate actions.</p>
+<h2 id="2-publish-or-connect-to-an-application">2. Publish or connect to an application</h2>
+<figure><img src="images/advanced-home.png" loading="lazy" alt="Add a mapping, select devices or edit preferences" /></figure>
+<p>Open <strong>③ 偏好设置</strong> to change the interface, <strong>① 添加映射</strong> on the host to publish a mapping, or <strong>② 我的设备</strong> on the receiver to view an approved peer.</p>
+<figure><img src="images/advanced-preset.png" loading="lazy" alt="Choose a preset such as RDP or Moonlight, then name it" /></figure>
+<p>Use <strong>①</strong> to choose the app and <strong>②</strong> to give it a recognizable name. Review the target IP and ports, turn on only the intended device, then create the share. For a single custom port select TCP or UDP and give the exact host-side IP and port. Keep the client listener on loopback unless you have separately reviewed the LAN exposure.</p>
+<figure><img src="images/advanced-peer.png" loading="lazy" alt="Read the available services from the device details sheet" /></figure>
+<p>On the receiving client choose <strong>① 连接此设备</strong> or <strong>查看共享</strong>.</p>
+<figure><img src="images/advanced-catalog.png" loading="lazy" alt="Create a local entry for the chosen offer" /></figure>
+<p><strong>① 一键连接</strong> creates the local entry. Confirm the displayed address. If the client is already listening on that port, pick another free one for a single service or RDP. Use a virtual network when a multi-port app needs fixed ports that are already taken.</p>
+<h2 id="3-connect-three-peers">3. Connect three peers</h2>
+<p>In personal mode on Desk choose <strong>共享此设备 → 虚拟组网</strong>. Select Laptop and Phone. On each receiver add the offered network. Inspect the adapter plan and start it locally on each device. A node can have one adapter with different peer routes. Granting both devices access to Desk does not grant Laptop access to Phone. Test each intended direction with a service bound to the virtual IP.</p>
+<p>Use OS approval for TUN on Linux, Wintun with UAC on Windows, utun on macOS, or the system VPN dialog on Android. Stop a conflicting VPN first. Check routes and firewall rules before testing. A working network alone cannot open an application that is listening only on loopback.</p>
+<h2 id="4-reach-just-the-nas">4. Reach just the NAS</h2>
+<figure><img src="images/advanced-network.png" loading="lazy" alt="Choose a narrowly scoped home LAN destination" /></figure>
+<p>On a Linux or OpenWrt gateway directly attached to the private LAN, choose <strong>点对网访问</strong>. Enter <strong>①</strong> <code>192.168.50.20/32</code> for the one NAS at that address. This grant also reaches the gateway's virtual address. A whole <code>/24</code> would include other hosts. Check the client has no overlapping route. The gateway needs TUN, IPv4 forwarding and nftables. Review and start the local adapter plan. The final hop from the gateway to the NAS depends on the application's encryption.</p>
+<p>To withdraw access, remove the affected peer or grant and verify the route disappears while other peers continue to work. <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">Detailed adapter commands and rollback</a>.</p>
+</article><div class="pager"><div><small>Previous</small><a href="android.html"><span>05</span>Android walkthrough</a></div>
+<div><small>Next →</small><a href="command-line.html"><span>07</span>Command line</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#1-invite-and-verify-a-guest">1. Invite and verify a guest</a><a href="#2-publish-or-connect-to-an-application">2. Publish or connect to an application</a><a href="#3-connect-three-peers">3. Connect three peers</a><a href="#4-reach-just-the-nas">4. Reach just the NAS</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

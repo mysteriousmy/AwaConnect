@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="下载 AwaConnect · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>下载 AwaConnect · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="downloads.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html" aria-current="page"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 12</div>
+<h1>下载 AwaConnect</h1><p>选择要安装的设备。下方安装包均直接从 GitHub 下载。</p>
+<div class="platforms"><a href="#windows">Windows</a><a href="#android">Android</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#cli">纯命令行</a><a href="#center">自建中心</a><a href="#openwrt">OpenWrt</a><a href="#source">Web 控制台与源码</a></div>
+<div class="checks"><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/SHA256SUMS">SHA256SUMS</a> ·
+<a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/SHA256SUMS.minisig">签名</a> ·
+<a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/awaconnect.pub">公钥</a> ·  <a href="updates-zh-CN.html">签名校验教程 →</a></div>
+<section><h2 id="windows">Windows</h2><p>常见 Intel 和 AMD 电脑选 x64，Windows on Arm 选 arm64。已在 Windows 7 SP1 x64 虚拟机验证。安装程序未附 Authenticode 签名。</p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-setup.exe" title="AwaConnect-0.1.1-win-x64-setup.exe"><span>安装版 &#183; x64</span>
+<small>20.3 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-x64-setup.exe</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-setup.exe.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>ab6a5e796db675dc1ef9683fe116db7e9de0c5edf325c8e2fd7d6d4e398f97c8</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-setup.exe" title="AwaConnect-0.1.1-win-arm64-setup.exe"><span>安装版 &#183; arm64</span>
+<small>19.4 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-arm64-setup.exe</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-setup.exe.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>469690c33beebe02641eaf46bd19c62cdb7b2361b2c577e4eaaf9e2c7123bb29</code></div></details></div></div><details class="extras"><summary>更多格式</summary><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64.zip" title="AwaConnect-0.1.1-win-x64.zip"><span>便携版 &#183; x64</span>
+<small>20.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-x64.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>3f802ee9af838a4de069c6c0e520c421725d5d9fc81dd9fdde49360f173fdb80</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64.zip" title="AwaConnect-0.1.1-win-arm64.zip"><span>便携版 &#183; arm64</span>
+<small>19.8 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-arm64.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>1dd86c7b2c538033640f92e9ace0ea1fef7787c609c0ac86a3a7791eab4f5c9e</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-lean.zip" title="AwaConnect-0.1.1-win-x64-lean.zip"><span>不含 Web 控制台 &#183; x64</span>
+<small>15.5 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-x64-lean.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-lean.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>f3b3097e3630fb891b2d2cf4c83eb83998d273cb8b936cb57e19a5aafe0a3df1</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-lean.zip" title="AwaConnect-0.1.1-win-arm64-lean.zip"><span>不含 Web 控制台 &#183; arm64</span>
+<small>14.6 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-arm64-lean.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-lean.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>b923f2e6032dbedd401f598e25ab704c1e1f1ca73afa47e2e57fa5e78edbedd0</code></div></details></div></div></details></section>
+<section><h2 id="android">Android</h2><p>要求 Android 8 或更高版本。大部分手机选 arm64，安装前请核对签名证书。 <a href="android-zh-CN.html">安卓手机实操 →</a></p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-android-arm64.apk" title="AwaConnect-0.1.1-android-arm64.apk"><span>手机 APK &#183; arm64</span>
+<small>18.9 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-android-arm64.apk</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-android-arm64.apk.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>206742979e27c6c15be36cae768e5c5639a18bfceb314f1f801a5295194b5a3c</code></div></details></div></div><details class="extras"><summary>模拟器</summary><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-android-x64.apk" title="AwaConnect-0.1.1-android-x64.apk"><span>模拟器 APK &#183; x64</span>
+<small>19.6 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-android-x64.apk</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-android-x64.apk.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>ff46af01c52d88cff436b9c9dfb3d900300485f9e0693ebb18563a9d9df3eebd</code></div></details></div></div></details></section>
+<section><h2 id="macos">macOS</h2><p>通用版兼容 Apple 芯片和 Intel，要求 macOS 15 或更高版本。采用 ad hoc 签名，未经过 Apple 公证。</p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-universal.dmg" title="AwaConnect-0.1.1-osx-universal.dmg"><span>通用版 DMG</span>
+<small>40.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-universal.dmg</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-universal.dmg.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>b5da8c1fa6f44929df31cd710e0ed027873d36504fbc4734c3821992046a8055</code></div></details></div></div><details class="extras"><summary>更多格式</summary><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-universal.zip" title="AwaConnect-0.1.1-osx-universal.zip"><span>通用版 ZIP</span>
+<small>38.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-universal.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-universal.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>ee0df130ea724c5a667dfc08efcfd45f23ba30147465a8d4371c277dd9d541a1</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64.zip" title="AwaConnect-0.1.1-osx-x64.zip"><span>便携版 &#183; x64</span>
+<small>25.3 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-x64.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>e3c1222b085e05a5bb9bf07b4b08ca8582b11761403d6897cff9d51474869247</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64.zip" title="AwaConnect-0.1.1-osx-arm64.zip"><span>便携版 &#183; arm64</span>
+<small>23.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-arm64.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>e0696058e96900b63bfb1592afb608b865a5d70968fba4a9a9a0c18d83c138f1</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64-lean.zip" title="AwaConnect-0.1.1-osx-x64-lean.zip"><span>不含 Web 控制台 &#183; x64</span>
+<small>20.1 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-x64-lean.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64-lean.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>b7f3028bab21ea7e5703cff31e36d5d4ef82147f3eddaf7400cb0d1f8da92e3b</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64-lean.zip" title="AwaConnect-0.1.1-osx-arm64-lean.zip"><span>不含 Web 控制台 &#183; arm64</span>
+<small>18.5 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-arm64-lean.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64-lean.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>168c442a5e904c2ed283baef099839bb1b421e1c695b32b704281dba077c28f1</code></div></details></div></div></details></section>
+<section><h2 id="linux">Linux</h2><p>桌面客户端要求 glibc 2.27 或更高版本。按发行版选择安装包，也可以直接运行 AppImage。 <a href="system-service-zh-CN.html">安装与启动 →</a></p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.deb" title="AwaConnect-0.1.1-linux-x64.deb"><span>Debian / Ubuntu &#183; x64</span>
+<small>22.5 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64.deb</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.deb.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>2d515d41818ebf7e09572832038965d021e56e9d5eb84ab02019df4b4326aa4d</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.deb" title="AwaConnect-0.1.1-linux-arm64.deb"><span>Debian / Ubuntu &#183; arm64</span>
+<small>20.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64.deb</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.deb.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>be4f18069fc18dd814dade2ec61712ee8cd6c14d7777805c0b67e4a60a95e8b2</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.AppImage" title="AwaConnect-0.1.1-linux-x64.AppImage"><span>AppImage &#183; x64</span>
+<small>23.3 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64.AppImage</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.AppImage.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>e75b251e2b04d08389fc7c946bc9116a0063591debeaf0af2562cc5efa984e43</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.AppImage" title="AwaConnect-0.1.1-linux-arm64.AppImage"><span>AppImage &#183; arm64</span>
+<small>21.5 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64.AppImage</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.AppImage.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>6eb963401cff2d0a3abbdd19e313b003d75c5fd249bd4db368b1d639ccb9cbeb</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst" title="awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst"><span>Arch &#183; pacman &#183; x64</span>
+<small>24.1 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>c345348f08d26e9142e9187329014760f2a374dfe81c9e1e29c972e8476509cf</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/awaconnect-bin-0.1.1-1-aarch64.pkg.tar.zst" title="awaconnect-bin-0.1.1-1-aarch64.pkg.tar.zst"><span>Arch &#183; pacman &#183; arm64</span>
+<small>22.3 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>awaconnect-bin-0.1.1-1-aarch64.pkg.tar.zst</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/awaconnect-bin-0.1.1-1-aarch64.pkg.tar.zst.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>2ca7b6e21d95d0a5c43f8c9560ff0fa18ec8e123f33c7d5951a8805b00d42f4d</code></div></details></div></div><details class="extras"><summary>便携版</summary><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.tar.gz" title="AwaConnect-0.1.1-linux-x64.tar.gz"><span>便携版 &#183; x64</span>
+<small>24.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>4862f60bc79d6f97c00609b83b0c1ec5f7de20d679ea0801721f1318bc894094</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.tar.gz" title="AwaConnect-0.1.1-linux-arm64.tar.gz"><span>便携版 &#183; arm64</span>
+<small>22.3 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>866f5f92768f73b30bd6492f9c6c66c330cebe94c660cdf86be17190df8783ba</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-lean.tar.gz" title="AwaConnect-0.1.1-linux-x64-lean.tar.gz"><span>不含 Web 控制台 &#183; x64</span>
+<small>18.9 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64-lean.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-lean.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>60876a1d6108be258f85331634ed84b3f6fd3e768b7868ce39290f058f48224e</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-lean.tar.gz" title="AwaConnect-0.1.1-linux-arm64-lean.tar.gz"><span>不含 Web 控制台 &#183; arm64</span>
+<small>17.1 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64-lean.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-lean.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>30631cae9502ddfc7b0c34ba7ed386e567c4fdd45a5cefbdce1aaaf6c89385d4</code></div></details></div></div></details></section>
+<section><h2 id="cli">纯命令行</h2><p>桌面包已经包含命令行工具。无桌面系统可以单独下载下面的包。 <a href="command-line-zh-CN.html">命令行教程 →</a></p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-cli.tar.gz" title="AwaConnect-0.1.1-linux-x64-cli.tar.gz"><span>Linux &#183; x64</span>
+<small>9.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64-cli.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-cli.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>58933570f63dabbe32dd504b7f0137d49c80c6096744be8eabe1142c0d24f422</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-cli.tar.gz" title="AwaConnect-0.1.1-linux-arm64-cli.tar.gz"><span>Linux &#183; arm64</span>
+<small>8.5 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64-cli.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-cli.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>5b5a9ecf2996616ca0abf20035eaa6abbd536388e2d497667c155dc245c7f89a</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-cli.zip" title="AwaConnect-0.1.1-win-x64-cli.zip"><span>Windows &#183; x64</span>
+<small>7.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-x64-cli.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-x64-cli.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>adeae92c57330ec01f7311a79388ddc8e7ef962eb9c3399e98b3c8ef36be0000</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-cli.zip" title="AwaConnect-0.1.1-win-arm64-cli.zip"><span>Windows &#183; arm64</span>
+<small>6.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-win-arm64-cli.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-win-arm64-cli.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>38a3e04f2df626d40f666f960f22868760655ed9786d7b6490a59fc00bf6ab6e</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64-cli.zip" title="AwaConnect-0.1.1-osx-x64-cli.zip"><span>macOS &#183; x64</span>
+<small>9.1 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-x64-cli.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-x64-cli.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>1ca6234d880bbb3583656cfb87ec623ba42242c6a542efb3ccde6c394a1bc7bd</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64-cli.zip" title="AwaConnect-0.1.1-osx-arm64-cli.zip"><span>macOS &#183; arm64</span>
+<small>8.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-osx-arm64-cli.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-osx-arm64-cli.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>9b2c2a4fb06ec1b95c67c14a5b2b1355b8d00d4d0f77a95518a5abbdefb273d7</code></div></details></div></div></section>
+<section><h2 id="center">自建中心</h2><p>静态 Linux 服务程序，内置管理界面。 <a href="self-hosting-zh-CN.html">部署说明 →</a></p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-server.tar.gz" title="AwaConnect-0.1.1-linux-x64-server.tar.gz"><span>Linux &#183; x64</span>
+<small>18.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-x64-server.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-x64-server.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>8816d89bc5eb76fdf92b56dccbaec16ad9cd01cdb8ae3d35003ec6c6703a0105</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-server.tar.gz" title="AwaConnect-0.1.1-linux-arm64-server.tar.gz"><span>Linux &#183; arm64</span>
+<small>16.7 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-linux-arm64-server.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-linux-arm64-server.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>40b0c8ed799be96c6f11aff6d5dbdd5f34e01652cf567040bfb91fe453f8b17a</code></div></details></div></div></section>
+<section><h2 id="openwrt">OpenWrt</h2><p>签名合集包含 6 种路由器架构、LuCI 应用和本地 Web 控制台。请在安装前核对 ABI。 <a href="openwrt-zh-CN.html">路由器图文教程 →</a></p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-apk.tar.gz" title="AwaConnect-0.1.1-openwrt-apk.tar.gz"><span>OpenWrt 25.12 &#183; apk 合集</span>
+<small>18.8 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-apk.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-apk.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>3db7224365335c0350d64fc25fc8560ae7c5c51489d96091069545d4426526e4</code></div></details></div></div><details class="extras"><summary>各架构独立程序</summary><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-mips_24kc.tar.gz" title="AwaConnect-0.1.1-openwrt-mips_24kc.tar.gz"><span>mips_24kc</span>
+<small>5.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-mips_24kc.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-mips_24kc.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>3b50e89bc5b296c79172010a47e64139a01ab1032a984868baf0ea9155498b67</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-mipsel_24kc.tar.gz" title="AwaConnect-0.1.1-openwrt-mipsel_24kc.tar.gz"><span>mipsel_24kc</span>
+<small>5.2 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-mipsel_24kc.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-mipsel_24kc.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>cd88300136168e7e3624273183b07fb2df8e27233dd8f060c6a38db2bdd1ed1b</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-i386_pentium4.tar.gz" title="AwaConnect-0.1.1-openwrt-i386_pentium4.tar.gz"><span>i386_pentium4</span>
+<small>5.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-i386_pentium4.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-i386_pentium4.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>046fe3bd64921482762fb96b11b0c631f4ab2a6ad6c00f468b376e1911fecebd</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-x86_64.tar.gz" title="AwaConnect-0.1.1-openwrt-x86_64.tar.gz"><span>x86_64</span>
+<small>5.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-x86_64.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-x86_64.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>6a9079af073961b03bbc8a2add7dac1080768da9a1d78ddfc30872c9bdc43175</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-arm_cortex-a15_neon-vfpv4.tar.gz" title="AwaConnect-0.1.1-openwrt-arm_cortex-a15_neon-vfpv4.tar.gz"><span>arm_cortex-a15_neon-vfpv4</span>
+<small>4.9 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-arm_cortex-a15_neon-vfpv4.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-arm_cortex-a15_neon-vfpv4.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>c8ddf06dab4502c898bdf4f18f3af530b7a816199579d9c6776e0a06c295298a</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-aarch64_generic.tar.gz" title="AwaConnect-0.1.1-openwrt-aarch64_generic.tar.gz"><span>aarch64_generic</span>
+<small>5.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-openwrt-aarch64_generic.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-openwrt-aarch64_generic.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>62d9d82ccf94af7b40799537e9946cd504c0a7c4cb8894fceb31d204dc6355c9</code></div></details></div></div></details></section>
+<section><h2 id="source">Web 控制台与源码</h2><p>本地 Web 控制台由设备后台提供服务。中心管理界面已内嵌在中心程序里。</p><div class="choices"><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-web.zip" title="AwaConnect-0.1.1-web.zip"><span>本地 Web 控制台</span>
+<small>8.0 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-web.zip</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-web.zip.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>141a33a7456953a5e733ffd3bc553d6e6f134e22f7963c7215c0fbb808e922c6</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-source.tar.gz" title="AwaConnect-0.1.1-source.tar.gz"><span>项目源码</span>
+<small>17.9 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-source.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-source.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>fdc4fe3b0dde30cebbc1c7a8c7ae4e36478ec1270fdda8cbbdb9e6d145df7b9d</code></div></details></div><div class="choice">
+<a class="download" href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-third-party-source.tar.gz" title="AwaConnect-0.1.1-third-party-source.tar.gz"><span>第三方源码</span>
+<small>5.4 MiB</small><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<details><summary>校验</summary>
+<div class="proof"><strong>AwaConnect-0.1.1-third-party-source.tar.gz</strong><a href="https://github.com/mysteriousmy/AwaConnect/releases/download/v0.1.1/AwaConnect-0.1.1-third-party-source.tar.gz.minisig">Minisign 签名 ↓</a>
+<small>SHA-256</small><code>6510a722093086c6ae449968ea304c77454ec8a9afe9ba0b80ff3c88c3bcc750</code></div></details></div></div></section>
+</article><div class="pager"><div><small>上一篇</small><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a></div>
+<div><small>下一篇 →</small><a href="index-zh-CN.html"><span>00</span>使用手册</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/releases/tag/v0.1.1">GitHub 发布页 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#windows">Windows</a><a href="#android">Android</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#cli">纯命令行</a><a href="#center">自建中心</a><a href="#openwrt">OpenWrt</a><a href="#source">Web 控制台与源码</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/releases/tag/v0.1.1">发布说明 ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

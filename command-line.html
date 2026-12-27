@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Use AwaConnect from a terminal · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Use AwaConnect from a terminal · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="command-line-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html" aria-current="page"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 07</div>
+<h1>Use AwaConnect from a terminal</h1><p><a href="android.html">Android walkthrough →</a></p><p>The standalone <code>cli-*</code> archive contains the command-line client and background service. In a desktop package the same executable lives in <code>agent/</code>, or in <code>AwaConnect.app/Contents/Helpers/</code> on macOS. Add its directory to PATH. On OpenWrt use <code>awactl</code> for client commands and procd to manage the service.</p>
+<h2 id="pc-terminal-to-phone-ui">PC terminal to phone UI</h2>
+<p>Run these commands as the same OS user. <code>start</code> reuses an existing service. It sets a name only on first initialization. A desktop with the same data directory can join the running agent later.</p>
+<pre><code class="language-bash">awaconnect start --name Desk
+awaconnect pair
+</code></pre>
+<p>If the terminal is too narrow use <code>awaconnect pair --png invite.png --out desk.awapair</code> <strong>instead</strong>. Keep invitations private. The invitation lasts ten minutes. <code>pair --days 7</code> sets the resulting pairing lifetime, with 1, 7 and 30 as choices.</p>
+<p>On the phone follow <a href="first-connection.html">the illustrated scanner steps</a>. Send a request. Back on the computer read the current pairing code.</p>
+<pre><code class="language-bash">awaconnect ls
+</code></pre>
+<p>Compare all eight hexadecimal characters with the other screen. Run <code>awaconnect accept &lt;matching-code&gt;</code> with the actual code. Use <code>cancel-pair</code> for an unexpected device. Then share a running application, replacing Phone with the device's real name.</p>
+<pre><code class="language-bash">awaconnect share moonlight --to Phone --for 2h
+awaconnect ls
+</code></pre>
+<p>The phone's catalog will open. Choose the application, connect, then <a href="remote-access.html">add the host in Moonlight</a>. Revoke the entire group with <code>awaconnect unshare Moonlight</code>. Closing the desktop window is safe. <code>awaconnect stop</code> closes the active connections.</p>
+<h2 id="both-sides-in-a-terminal">Both sides in a terminal</h2>
+<p>On the second machine receive the PNG privately. Run <code>scan</code> first, then independently compare the <strong>full invitation fingerprint</strong> with the inviting host. Use the checked value in the command below. The inviting user still has to accept the resulting shared pairing code.</p>
+<pre><code class="language-bash">awaconnect start --name Laptop
+awaconnect scan invite.png
+awaconnect scan invite.png --send --fingerprint &quot;$checked_fingerprint&quot;
+</code></pre>
+<p>For an unreachable inviter, use <code>pair-inspect</code> on its <code>.awapair</code>, verify its fingerprint and <code>pair-import --file desk.awapair --fingerprint &quot;$checked&quot; --out reply.awapair</code>. Return the reply. The original inviter inspects and imports that reply with its <strong>own</strong> verified fingerprint. No listener is created by pairing.</p>
+<pre><code class="language-bash"># Desk
+awaconnect share ssh --to Laptop --for 30m
+awaconnect share tcp://127.0.0.1:8080 --name Notes --to Laptop
+
+# Laptop
+awaconnect ls Desk
+awaconnect use Desk SSH
+ssh -p 24022 alice@127.0.0.1
+awaconnect use Desk Notes --port 18080
+curl http://127.0.0.1:18080/
+awaconnect close Notes
+</code></pre>
+<p>Without an app name <code>use Desk</code> requires a single unambiguous offer. A name must be unique. Use a device ID prefix of at least eight characters if needed. <code>close</code> removes the local entry, <code>unshare</code> removes the published grant. Groups are handled together.</p>
+<h2 id="personal-account">Personal account</h2>
+<p>Initialize the <a href="self-hosting.html">center</a> and create a separate device account. Choose one login method. Verify the fingerprint, type <code>yes</code> and enter the hidden password. For scripts use <code>--password-stdin</code> and pin a verified <code>--fingerprint</code> or provide a verified login card.</p>
+<pre><code class="language-bash">awaconnect auth login.png
+# Alternatively
+awaconnect auth https://panel.example.org home
+</code></pre>
+<p>Approve the first device in the center. A new device can run <code>awaconnect qr approval --png request.png</code>. A manager may compare that application with <code>ls</code> and run <code>awaconnect approve Phone</code>, entering the decimal code from the requesting device. Use <code>deny Phone</code> for an unfamiliar request. A manager may also preview the PNG with <code>scan</code> before deliberately using <code>--apply</code>.</p>
+<h2 id="advanced-controls">Advanced controls</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Limit sharing time</td>
+<td><code>share ssh --to Laptop --for 2h</code> or <code>--expires</code> with Unix seconds</td>
+</tr>
+<tr>
+<td>Opt in to offline access</td>
+<td><code>share ssh --to Laptop --offline-days 1</code> in center mode. Both peers need to sync.</td>
+</tr>
+<tr>
+<td>App list</td>
+<td><code>ssh</code>, <code>rdp</code>, <code>moonlight</code>, <code>http</code>, <code>https</code>, <code>vnc</code>, <code>smb</code>, <code>minecraft</code>, <code>tcp://IP:port</code> or <code>udp://IP:port</code></td>
+</tr>
+<tr>
+<td>Generate a QR</td>
+<td><code>qr me</code>, <code>qr share Moonlight</code>, <code>qr login</code>, <code>qr approval</code>, <code>qr invite FILE</code>, <code>qr pair FILE</code> or <code>qr helper</code>. Add <code>--png FILE</code>.</td>
+</tr>
+<tr>
+<td>Direct protocol</td>
+<td><code>paths --transport tcp --punch true</code> or <code>paths --transport quic</code>. Use <code>paths --transport auto --tcp true</code> to restore fallback.</td>
+</tr>
+<tr>
+<td>Relay only</td>
+<td><code>paths --transport relay --carrier h2</code>, subject to relay permissions</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>publish-network</code>, <code>publish-mesh</code>, <code>network-plan</code>, <code>adapter</code> and <code>network-down</code>. Check the complete adapter plan before elevation.</td>
+</tr>
+<tr>
+<td>Script interface</td>
+<td><code>ls --json</code>, <code>status</code> or <code>printf '%s\n' '{&quot;op&quot;:&quot;diagnose&quot;}' | awaconnect request</code></td>
+</tr>
+<tr>
+<td>Updates</td>
+<td><code>updates</code> then <code>download --target linux-x64-cli.tar.gz --out update.tar.gz</code></td>
+</tr>
+<tr>
+<td>Local console</td>
+<td><code>web-enable --port 0</code>, <code>web-code</code>, <code>web-disable</code>. Requires the web assets.</td>
+</tr>
+<tr>
+<td>Discover every command</td>
+<td><code>awaconnect -h</code>, <code>awaconnect --help</code>, <code>awaconnect COMMAND --help</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Run the pipe example in a shell. The local <code>request</code> interface accepts one JSON operation up to 64 KiB, under the normal IPC permissions. Use <code>--data /absolute/private/path</code> consistently for a separate profile. Never send your full status, pairing files or login images to a public issue. Use <code>diagnose</code> and inspect the result first.</p>
+<h2 id="qr-invitations-in-a-terminal">QR invitations in a terminal</h2>
+<p>With <code>no_candidates</code>, the agent has no address to offer. Check the network using <code>awaconnect diagnose</code> and try a trusted LAN. With <code>active_invite</code>, use the current invitation or run <code>awaconnect cancel-pair</code>. If the QR is clipped, replace it with a PNG using an unused filename. This invalidates the old invitation and response.</p>
+<pre><code class="language-bash">awaconnect pair --replace --png invite.png
+</code></pre>
+<p><a href="system-service.html">Boot service, login items and firewall prompts</a></p>
+</article><div class="pager"><div><small>Previous</small><a href="advanced-mode.html"><span>06</span>Advanced networks</a></div>
+<div><small>Next →</small><a href="openwrt.html"><span>08</span>OpenWrt</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#pc-terminal-to-phone-ui">PC terminal to phone UI</a><a href="#both-sides-in-a-terminal">Both sides in a terminal</a><a href="#personal-account">Personal account</a><a href="#advanced-controls">Advanced controls</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

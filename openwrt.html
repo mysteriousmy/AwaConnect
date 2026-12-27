@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Use LuCI and the local web console on OpenWrt · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Use LuCI and the local web console on OpenWrt · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="openwrt-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html" aria-current="page"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 08</div>
+<h1>Use LuCI and the local web console on OpenWrt</h1><p>You can share one application on a home NAS through the router. The NAS does not need AwaConnect. This walkthrough uses a router at <code>10.42.0.15</code>, a NAS listening on <code>10.42.0.20:8080</code> and a remote client named <code>Laptop</code>. Substitute your own addresses and names. <strong>Test at home before switching to an outside network.</strong></p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Package</th>
+<th>Where to work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run the background service and CLI</td>
+<td><code>awaconnect</code> for your exact ABI</td>
+<td>SSH into the router and use <code>awactl</code></td>
+</tr>
+<tr>
+<td>Set autostart, pair, share services and review firewall rules</td>
+<td>Add <code>luci-app-awaconnect</code></td>
+<td>Router administration → Services → AwaConnect</td>
+</tr>
+<tr>
+<td>Use the device dashboard, sign into a center or edit access lists</td>
+<td>Add <code>awaconnect-web</code></td>
+<td>Browser on your computer through SSH forwarding</td>
+</tr>
+</tbody>
+</table></div>
+<p>The optional interfaces share the same service, running as <code>awaconnect</code> with data in <code>/etc/awaconnect</code>. You can install either or both. The web console manages this router. Use the <a href="self-hosting.html">center dashboard</a> to manage accounts and approvals across devices.</p>
+<h2 id="1-pick-and-install-packages">1. Pick and install packages</h2>
+<p>The screenshots and commands below were checked in an OpenWrt 25.12.7 x86_64 virtual machine. The agent runs in Rust without a .NET runtime. Keep a local recovery path available. As an administrator, check the exact package architecture, writable storage and memory on the router.</p>
+<pre><code class="language-sh">cat /etc/openwrt_release
+apk --print-arch
+df -k / /tmp
+free
+</code></pre>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th><code>apk --print-arch</code> output</th>
+<th>Platform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mips_24kc</code> / <code>mipsel_24kc</code></td>
+<td>MIPS32 big endian / little endian</td>
+</tr>
+<tr>
+<td><code>i386_pentium4</code> / <code>x86_64</code></td>
+<td>x86 / x64</td>
+</tr>
+<tr>
+<td><code>arm_cortex-a15_neon-vfpv4</code> / <code>aarch64_generic</code></td>
+<td>ARMv7 hard float / ARM64</td>
+</tr>
+</tbody>
+</table></div>
+<p>Stop if the firmware only has <code>opkg</code> or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires <code>luci-base</code> and <code>rpcd</code>. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.</p>
+<ol>
+<li><a href="updates.html">Verify</a> <code>AwaConnect-0.1.1-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.1.1-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
+<li>Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or <code>scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/</code> in another terminal.</li>
+</ol>
+<pre><code class="language-sh">umask 077
+stage=$(mktemp -d /tmp/awa.XXXXXX) || exit 1
+echo &quot;$stage&quot;
+</code></pre>
+<ol start="3">
+<li>In the original shell, check the public key. Its SHA-256 is <code>75d89543671da310cce3a047cd186d9fa8c1aaa42758c83a982bbfe4143ba065</code>. Confirm it through an independent channel. Stop on mismatch.</li>
+</ol>
+<pre><code class="language-sh">cd &quot;$stage&quot; || exit 1
+mkdir -m 700 keys || exit 1
+mv awaconnect-openwrt.pub keys/ || exit 1
+sha256sum keys/awaconnect-openwrt.pub
+</code></pre>
+<ol start="4">
+<li>This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.</li>
+</ol>
+<pre><code class="language-sh">set -- ./awaconnect-0.1.1-r1.apk ./luci-app-awaconnect-0.1.1-r1.apk ./awaconnect-web-0.1.1-r1.apk
+apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
+  apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
+</code></pre>
+<ol start="5">
+<li>After successful installation, run <code>/etc/init.d/rpcd restart</code>, sign back into LuCI and hard-refresh the page. Installing does not start the device service. If you added the web package to a running service, stop and start the device service once to load it. This briefly interrupts active sessions.</li>
+</ol>
+<h2 id="2-start-the-device-service">2. Start the device service</h2>
+<figure><img src="images/luci-start.png" loading="lazy" alt="LuCI Services menu, Start button and Start on boot" /></figure>
+<p>① In the router dashboard choose <strong>Services → AwaConnect</strong>. ② Click <strong>Start</strong> and wait for the green light. ③ Check <strong>Start on boot</strong> to let procd launch the service after a reboot. Unchecking affects the next boot. <strong>Stop</strong> immediately disconnects sessions. No separate Save &amp; Apply step is required.</p>
+<figure><img src="images/luci-home.png" loading="lazy" alt="Service version, pairing button and local web console" /></figure>
+<p>① Check the name, version and running state. ② Use <strong>Pair a device</strong> for a two-device setup. For an existing account or several devices, ③ enable the console and follow section 6 and <a href="personal-mode.html">Personal mode</a>. The initial invitation button disappears after pairing.</p>
+<h2 id="3-pair-with-a-phone">3. Pair with a phone</h2>
+<figure><img src="images/luci-invite.png" loading="lazy" alt="Set the lifetime and generate a QR invitation" /></figure>
+<p>① Choose how long the pairing should last. ② Generate the QR code. On the same trusted LAN, open Devices on the phone, scan, verify the device name and fingerprint and send a request. The private invitation expires in ten minutes. You can read the full router ID with <code>awactl status | jsonfilter -e '@.data.id'</code>.</p>
+<figure><img src="images/luci-request.png" loading="lazy" alt="Confirm only the request you initiated" /></figure>
+<p>The QR dialog switches to a confirmation prompt. If you closed it, select <strong>Review request</strong>. Check the device name. ① Type the <strong>eight characters shown on the other device</strong> and ② click <strong>Pair device</strong>. Choose ③ <strong>Reject</strong> for an unfamiliar request or mismatched code. Pairing authenticates the device. Each service still needs a separate grant.</p>
+<h2 id="4-review-the-firewall-only-if-connections-are-blocked">4. Review the firewall only if connections are blocked</h2>
+<figure><img src="images/luci-firewall.png" loading="lazy" alt="The LAN row and the port review action" /></figure>
+<p>Skip this if the connection works. Check guest isolation first. When fw4 is active and direct sockets are listening, the panel shows the inbound firewall. ① For pairing at home, review <strong>LAN</strong>. ② Click <strong>Review ports</strong> for that zone. A zone that already accepts input needs no extra rule. The port numbers in these screenshots are specific to the test.</p>
+<figure><img src="images/luci-rules.png" loading="lazy" alt="Review the exact listener and choose whether to save a permanent rule" /></figure>
+<p>① Check zone, protocol, IP family and actual port. ② Choose <strong>Allow permanently</strong> only when necessary. Closing the dialog leaves the firewall unchanged. <strong>WAN permits public inbound traffic</strong>. Use it only if you intend to accept direct internet connections. Keep LuCI, SSH, the console and NAS application ports private. LAN discovery stays in LAN. A firewall rule cannot provide a public address or guarantee traversal of upstream NAT.</p>
+<ul>
+<li>Inspect saved entries in <strong>Network → Firewall → Traffic Rules</strong>. Rules persist after a service stop or router reboot. Review port changes and confirm before replacing this application's rules in that zone. Click <strong>Remove rules</strong> when no longer needed and before uninstalling.</li>
+<li>Resolve pending firewall changes before trying again. In an interactive SSH session run <code>awactl firewall status</code>, then <code>awactl firewall allow lan</code> or <code>awactl firewall remove lan</code>. Review and answer <code>yes</code> to proceed.</li>
+<li>To scan again after closing the QR dialog, cancel the outstanding invitation and create a fresh one. You must still approve the requesting device.</li>
+</ul>
+<h2 id="5-open-the-nas-from-another-computer">5. Open the NAS from another computer</h2>
+<p>Check that <code>http://10.42.0.20:8080/</code> works at home first. Reserve the NAS address so a future DHCP lease cannot redirect traffic to a different device. In LuCI select <strong>Share a service</strong>.</p>
+<figure><img src="images/luci-share.png" loading="lazy" alt="Share one TCP service with a specific device" /></figure>
+<ol>
+<li>① Select <strong>Custom TCP</strong> and name it <code>NAS</code>. For Sunshine choose the Moonlight preset to manage its complete group of ports.</li>
+<li>② Enter <code>10.42.0.20</code>, the LAN IP of the machine hosting the app. On the router, <code>127.0.0.1</code> refers to the router itself.</li>
+<li>③ Enter <code>8080</code>. ④ Choose the verified <code>Laptop</code>. ⑤ Limit the grant to two hours for this example. ⑥ Review and confirm.</li>
+<li>When the recipient gets a notification, open <strong>Devices → OpenWrt → View shares</strong>, choose <code>NAS</code> and use the <strong>local entry point</strong> displayed on the recipient. Alternatively, run this on the laptop and open <code>http://127.0.0.1:18080/</code> on that same computer. Substitute an unused high port if necessary.</li>
+</ol>
+<pre><code class="language-sh">awaconnect use OpenWrt NAS --port 18080
+</code></pre>
+<figure><img src="images/luci-live.png" loading="lazy" alt="Current connection, share controls and web login actions" /></figure>
+<p>① Check the live state and transport. Idle connections may be released and reopened on demand. ② Add another application. ③ <strong>Remove share</strong> revokes the grant. Once the recipient confirms withdrawal its local entry point closes. Try the address again to check. ④ Get a web login code. ⑤ Turn off the web console while keeping your shares available.</p>
+<h2 id="6-use-the-routers-web-console">6. Use the router's web console</h2>
+<p>Install <code>awaconnect-web</code> and select <strong>Enable console</strong> in LuCI. If prompted, stop and start the device service to load the assets. By default the console listens on the router's loopback address <code>127.0.0.1:18562</code>. Browsing to the LAN address on that port will not work.</p>
+<figure><img src="images/luci-code.png" loading="lazy" alt="SSH command, computer-side URL and masked login code" /></figure>
+<p>① Run the following on your <strong>administration computer</strong>. Substitute the router IP and verify the SSH host fingerprint on first connection. Leave the terminal open. A quiet terminal is expected. If local port 18562 is busy, replace only the first port with 28562 and use that local port in the browser.</p>
+<pre><code class="language-sh">ssh -N -L 127.0.0.1:18562:127.0.0.1:18562 root@10.42.0.15
+</code></pre>
+<p>② On that computer browse to <code>http://127.0.0.1:18562/</code>. ③ Return to LuCI for a 32-character single-use code, masked here. The code expires in 90 seconds. Generating a new code invalidates the previous one.</p>
+<p>Without LuCI, run these commands in a router shell. Copy the returned <code>data.code</code> value to the browser. Use the same SSH tunnel as above.</p>
+<pre><code class="language-sh">awactl web-enable --port 18562
+awactl web-code
+</code></pre>
+<figure><img src="images/router-web-login.png" loading="lazy" alt="Web console sign-in" /></figure>
+<p>① Enter the one-time code and ② click <strong>安全登录</strong> (sign in). The browser session stays in memory for 15 minutes. For the generic CLI command shown in the app, use <code>awactl web-code</code> on OpenWrt. The following screenshots show the Chinese device UI.</p>
+<figure><img src="images/router-web-devices.png" loading="lazy" alt="The device page, inbound shares and settings" /></figure>
+<p>① <strong>共享此设备</strong> controls services offered by this router. ② <strong>查看共享</strong> shows the opposite direction, services the partner allows this router to access. ③ <strong>设置</strong> lets you change mode and sign out of the browser.</p>
+<figure><img src="images/router-web-shares.png" loading="lazy" alt="Share presets, individual ports and routed networks" /></figure>
+<p>① <strong>应用共享</strong> has Moonlight and Remote Desktop presets. ② <strong>端口映射</strong> shares an individual TCP or UDP port. ③ <strong>虚拟组网</strong> and ④ <strong>家庭内网</strong> are for virtual IPs and routed subnets. Check required kernel modules, route conflicts and the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">gateway authorization plan</a> before enabling them. ⑤ The arrow beside a service opens its permissions. The remote access switch at the top affects multiple shares.</p>
+<figure><img src="images/router-web-map.png" loading="lazy" alt="Create one port mapping in the browser" /></figure>
+<p>For a browser version of section 5, select <strong>端口映射</strong>. Skip this if you already created the mapping in LuCI. ① Name it <code>NAS-HTTP</code>. ② Choose TCP. ③ Enter the full target <code>10.42.0.20:8080</code>. ④ Select <code>Laptop</code>. ⑤ Enter <code>120</code> minutes. ⑥ Select <strong>创建共享</strong> (create share). Use this new service name on the recipient. If only <strong>保存为私有</strong> (save privately) appears, check that a recipient is selected.</p>
+<figure><img src="images/router-web-permissions.png" loading="lazy" alt="Manage, pause or delete a share" /></figure>
+<p>① <strong>管理访问权限</strong> edits the recipient list. ② <strong>停用</strong> pauses the mapping while retaining its settings. ③ <strong>删除</strong> removes it. If another page changed the configuration, close and reopen the dialog to review before saving.</p>
+<figure><img src="images/router-web-settings.png" loading="lazy" alt="Switch modes, sign out and change appearance" /></figure>
+<p>① Switch between Personal and <a href="advanced-mode.html">Advanced</a>. ② Click <strong>退出登录</strong> to sign out. ③ Dark mode only affects appearance. Turn off the console in LuCI or run <code>awactl web-disable</code>. Press Ctrl+C in the forwarding terminal. Restarting the device service also closes the console.</p>
+<h2 id="7-maintenance-and-troubleshooting">7. Maintenance and troubleshooting</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Symptom or task</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No menu entry</td>
+<td>Check LuCI and <code>luci-app-awaconnect</code> installation. Restart rpcd and sign in again. A read-only user can see status. Changes require the application's write ACL.</td>
+</tr>
+<tr>
+<td>Service will not start</td>
+<td>Check <code>/etc/init.d/awaconnect status</code>, <code>awactl status</code>, <code>logread -e awaconnect</code>, storage, dependencies and ABI. Keep the dedicated user. Remove private data before sharing logs.</td>
+</tr>
+<tr>
+<td>Device connects but the NAS is unreachable</td>
+<td>Check that the router can reach the NAS, the application is listening, the grant is valid and the recipient is using its local entry point.</td>
+</tr>
+<tr>
+<td>Only works at home</td>
+<td>Check the actual network, NAT and firewalls. The QR code cannot guarantee a usable route across networks. See <a href="remote-access.html">Remote access</a>.</td>
+</tr>
+<tr>
+<td>Upgrade or remove</td>
+<td><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/recovery.md">Back up</a> first. Upgrade core and installed add-ons together. Preserve the identity directory. Before removal, remove unwanted rules, stop the service, disable autostart, uninstall add-ons and then core. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/platforms.md#openwrt">platform notes</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For an SSH-only setup run <code>/etc/init.d/awaconnect enable</code> to enable autostart. Substitute <code>start</code>, <code>stop</code> or <code>disable</code> to start now, stop now or disable autostart. In the <a href="command-line.html">CLI recipes</a> replace <code>awaconnect</code> with <code>awactl</code>, for example <code>awactl pair</code>.</p>
+</article><div class="pager"><div><small>Previous</small><a href="command-line.html"><span>07</span>Command line</a></div>
+<div><small>Next →</small><a href="system-service.html"><span>09</span>Startup &amp; firewall</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#1-pick-and-install-packages">1. Pick and install packages</a><a href="#2-start-the-device-service">2. Start the device service</a><a href="#3-pair-with-a-phone">3. Pair with a phone</a><a href="#4-review-the-firewall-only-if-connections-are-blocked">4. Review the firewall only if connections are blocked</a><a href="#5-open-the-nas-from-another-computer">5. Open the NAS from another computer</a><a href="#6-use-the-routers-web-console">6. Use the router&#39;s web console</a><a href="#7-maintenance-and-troubleshooting">7. Maintenance and troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

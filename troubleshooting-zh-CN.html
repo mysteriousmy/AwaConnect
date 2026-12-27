@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="按连接顺序排查问题 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>按连接顺序排查问题 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="troubleshooting.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html" aria-current="page"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 11</div>
+<h1>按连接顺序排查问题</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>先从真实应用发一次请求，再按下面的顺序找第一个失败的步骤。先别重装或重置，避免丢掉本机身份和有用的排查信息。</p>
+<h2 id="看懂设备列表和本机入口">看懂设备列表和本机入口</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>界面显示</th>
+<th>下一步做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已配对 · 待连接</td>
+<td>已核对身份。先在家中电脑启动应用并授权给当前设备</td>
+</tr>
+<tr>
+<td>正在打洞、正在连接</td>
+<td>后台还在寻找可达路径，等待进度窗口。一次直连尝试最长约 30 秒</td>
+</tr>
+<tr>
+<td>已连接 · QUIC 直连 / TCP 直连</td>
+<td>设备间已有认证通道。刚打开共享列表也可能保持一段时间的空闲通道</td>
+</tr>
+<tr>
+<td>中继</td>
+<td>加密连接经过中继，检查可用性和配额</td>
+</tr>
+<tr>
+<td>未连接 · 上次…</td>
+<td>上次通道已结束或因空闲而释放。应用访问就绪的本机入口时可以再尝试连接</td>
+</tr>
+<tr>
+<td>入口就绪</td>
+<td>本机端口已监听。对端应用是否正常还要单独验证</td>
+</tr>
+</tbody>
+</table></div>
+<figure><img src="images/punching.png" loading="lazy" alt="连接进度、重试轮次和取消按钮" /></figure>
+<p><strong>① 取消连接</strong> 结束当前尝试。换网后原有地址或 NAT 映射可能失效。第二次很快可能是复用了刚学到的地址或仍然有效的映射。成功一次无法保证以后永远秒连。</p>
+<h2 id="两边都开了-tcp为什么还说没有-tcp-地址">两边都开了 TCP，为什么还说没有 TCP 地址</h2>
+<p><strong>允许 TCP 使本机开始监听。对端还要知道当前可达的 IP 和 TCP 端口。</strong> 已有 UDP 地址不足以推算出 TCP 端口。先更新两边的后台并重启。已配对设备可以利用已有或临时建立的认证 QUIC 控制通道同步监听信息。固定 TCP 时，应用数据仍走 TCP。双方允许同时打开时还可尝试双向拨号。</p>
+<ol>
+<li>在同一可信网络里，两端打开「局域网自动重连」，再打开共享目录。检查访客隔离和主机防火墙。</li>
+<li>如果一开始就禁用了 UDP，双方又从未获得 TCP 地址，可从独立配对交换新的地址码，或执行 <code>awaconnect pair --peer Phone</code>。也可以使用可信的辅助节点或可达的公网入口。限制较严的 NAT 即使知道地址也可能无法直连。</li>
+<li>以可用性为先时，两端改用「自动选择」，允许 TCP，按需要允许中继。固定协议会拒绝替代的数据通路。「仅中继」要求双方都能使用对应中继。</li>
+</ol>
+<h2 id="其他常见问题">其他常见问题</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>症状</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>手机一直收不到配对确认</td>
+<td>电脑保留邀请窗口。切换网络后重新生成，电脑上核对配对码。必要时<a href="first-connection-zh-CN.html">手动回传应答</a></td>
+</tr>
+<tr>
+<td>收到共享提示但没有入口</td>
+<td>新共享仍需点确认。已撤回的入口在核对完整目录后会移除。检查两端的后台服务版本</td>
+</tr>
+<tr>
+<td>Moonlight 只在小窗时能连</td>
+<td>允许后台活动，检查<a href="remote-access-zh-CN.html">七个端口</a>。用该预设无需单独启用 VPN</td>
+</tr>
+<tr>
+<td>Android 无法启动网卡</td>
+<td>确认系统 VPN 授权，排查已有常开 VPN，再重试。单应用映射不需要网卡</td>
+</tr>
+<tr>
+<td>升级后中心数据不见了</td>
+<td>检查工作目录、数据路径和实例指纹。意外进入安装向导时停止操作，避免新建另一套身份</td>
+</tr>
+<tr>
+<td>忘了管理员密码</td>
+<td>用原服务用户对同一目录执行 <code>./awaconnect-server admin-code --data ./data</code>，90 秒内在登录页使用。重新设置密码并保存</td>
+</tr>
+</tbody>
+</table></div>
+<p>反馈时说明两端版本、系统、连接模式、刚才的网络变化和报错原文。先审阅 <code>awaconnect diagnose</code> 的输出。不要公开完整状态、原始日志、真实入口、二维码或密码。</p>
+<h2 id="在终端生成邀请">在终端生成邀请</h2>
+<p>出现 <code>no_candidates</code> 表示当前没有可放进邀请的地址。先用 <code>awaconnect diagnose</code> 核对网络并尝试可信局域网。出现 <code>active_invite</code> 表示邀请还有效，可以继续用原二维码，也可以执行 <code>awaconnect cancel-pair</code> 取消。终端二维码显示不完整时，可用以下命令换成图片。请使用尚不存在的文件名，这会作废旧邀请和应答。</p>
+<pre><code class="language-bash">awaconnect pair --replace --png invite.png
+</code></pre>
+<p><a href="system-service-zh-CN.html">开机服务、登录自启和防火墙提示</a></p>
+</article><div class="pager"><div><small>上一篇</small><a href="updates-zh-CN.html"><span>10</span>主题与更新</a></div>
+<div><small>下一篇 →</small><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#看懂设备列表和本机入口">看懂设备列表和本机入口</a><a href="#两边都开了-tcp为什么还说没有-tcp-地址">两边都开了 TCP，为什么还说没有 TCP 地址</a><a href="#其他常见问题">其他常见问题</a><a href="#在终端生成邀请">在终端生成邀请</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

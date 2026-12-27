@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="纯命令行与图形界面混用 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>纯命令行与图形界面混用 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="command-line.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 07</div>
+<h1>纯命令行与图形界面混用</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">命令行完整参考</a>按任务列出快捷命令、高级命令和脚本接口。本页用最短路径连接一台无桌面电脑和一部手机。</p>
+<h2 id="电脑只跑-cli手机用界面">电脑只跑 CLI，手机用界面</h2>
+<p>解压对应平台的 CLI 包，将它加入 PATH。桌面包里的 <code>agent/awaconnect</code> 可以直接用，Windows 需要 <code>.exe</code> 后缀。下面的 <code>Desk</code> 是电脑首次起的名字。</p>
+<pre><code class="language-bash">awaconnect start --name Desk
+awaconnect pair
+</code></pre>
+<p>手机按<a href="first-connection-zh-CN.html">独立配对图解</a>扫码并发送请求。终端太窄时，上一条改用 <code>awaconnect pair --png invite.png</code>。回到电脑执行 <code>awaconnect ls</code> 核对两端的八位配对码。确认后执行 <code>awaconnect accept 实际配对码</code>。不认识的设备执行 <code>awaconnect cancel-pair</code>。</p>
+<pre><code class="language-bash">awaconnect share moonlight --to Phone --for 2h
+awaconnect ls
+</code></pre>
+<p>将 <code>Phone</code> 换成手机在列表里的名字。手机弹出共享窗口后点「一键连接」，按<a href="remote-access-zh-CN.html">串流教程</a>添加主机。提前撤回执行 <code>awaconnect unshare Moonlight</code>。保留后台时可以关掉桌面窗口，执行 <code>awaconnect stop</code> 会中断连接。</p>
+<h2 id="访问端也用终端">访问端也用终端</h2>
+<p>另一台电脑拿到邀请文件后，先执行 <code>awaconnect scan invite.png</code>。通过独立渠道核对邀请指纹，再传给 <code>--fingerprint</code>。邀请端仍然需要核对并同意。</p>
+<pre><code class="language-bash">awaconnect start --name Laptop
+awaconnect scan invite.png --send --fingerprint &quot;$checked_fingerprint&quot;
+# 对方确认并共享完成后
+awaconnect ls Desk
+awaconnect use Desk Moonlight
+</code></pre>
+<h2 id="有中心账号">有中心账号</h2>
+<p>使用 <code>awaconnect auth login.png</code>，核对中心指纹，输入 <code>yes</code> 和隐藏的设备密码。首台设备在管理后台确认。后续设备可由管理设备执行 <code>awaconnect approve Phone</code>，输入申请方提供的八位数字。命令行也能用 <code>awaconnect qr approval --png request.png</code> 生成确认码图片。</p>
+<h2 id="高级选项">高级选项</h2>
+<p><code>awaconnect -h</code> 只列常用操作，<code>awaconnect --help</code> 展开全部命令。单独看某项用 <code>awaconnect share --help</code>。自动化调用可使用 <code>--json</code> 和标准输入。</p>
+<pre><code class="language-bash">awaconnect ls --json
+printf '%s\n' '{&quot;op&quot;:&quot;diagnose&quot;}' | awaconnect request
+</code></pre>
+<p>更多用法见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E9%AB%98%E7%BA%A7%E5%91%BD%E4%BB%A4%E7%B4%A2%E5%BC%95">高级命令索引</a>。同一台电脑更换 CLI 和图形界面时，保持操作系统账号和数据目录一致。</p>
+<h2 id="在终端生成邀请">在终端生成邀请</h2>
+<p>出现 <code>no_candidates</code> 表示当前没有可放进邀请的地址。先用 <code>awaconnect diagnose</code> 核对网络并尝试可信局域网。出现 <code>active_invite</code> 表示邀请还有效，可以继续用原二维码，也可以执行 <code>awaconnect cancel-pair</code> 取消。终端二维码显示不完整时，可用以下命令换成图片。请使用尚不存在的文件名，这会作废旧邀请和应答。</p>
+<pre><code class="language-bash">awaconnect pair --replace --png invite.png
+</code></pre>
+<p><a href="system-service-zh-CN.html">开机服务、登录自启和防火墙提示</a></p>
+</article><div class="pager"><div><small>上一篇</small><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a></div>
+<div><small>下一篇 →</small><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#电脑只跑-cli手机用界面">电脑只跑 CLI，手机用界面</a><a href="#访问端也用终端">访问端也用终端</a><a href="#有中心账号">有中心账号</a><a href="#高级选项">高级选项</a><a href="#在终端生成邀请">在终端生成邀请</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

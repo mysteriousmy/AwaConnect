@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Use one device account · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Use one device account · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="personal-mode-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html" aria-current="page"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 03</div>
+<h1>Use one device account</h1><p>Start from <a href="self-hosting.html">an initialized center</a>. For two devices without a center see <a href="first-connection.html">independent pairing</a>.</p>
+<h2 id="1-enroll-a-new-device">1. Enroll a new device</h2>
+<figure><img src="images/center-add.png" loading="lazy" alt="Center login QR, center card and command-line instructions" /></figure>
+<p>On the personal dashboard click <strong>添加设备</strong>. Choose <strong>① 显示二维码</strong>. On the new device scan it, compare the center address and fingerprint, enter the <strong>device password</strong>, and pick a useful name. The login QR carries the center and account details. You still supply the password. Alternatively <strong>②</strong> copies a center card and <strong>③</strong> shows CLI instructions.</p>
+<figure><img src="images/center-approve.png" loading="lazy" alt="Approval by digits, PNG, manager permission and explicit confirmation" /></figure>
+<p>Use the admin dashboard for the first request. Inspect the device and compare <strong>①</strong> with the eight digits on its screen within ten minutes. <strong>②</strong> reads the new device's confirmation PNG locally. Check the device fingerprint before approving. <strong>③</strong> is optional and empowers this device to approve future requests. Choose <strong>④ 确认加入</strong>. Repeat on the next device. An approved manager can also scan its confirmation QR.</p>
+<p>Already have devices in advanced mode? Choose <strong>迁入</strong> for a device you own. The center shows a transfer code and the existing client reads it. This direction is reversed compared with a new-device approval. Leave guest devices in advanced mode.</p>
+<h2 id="2-share-the-host">2. Share the host</h2>
+<figure><img src="images/personal-home.png" loading="lazy" alt="Share this device, choose the peer, monitor traffic" /></figure>
+<p>On the home PC choose <strong>① 共享此设备 → 应用共享</strong>. <strong>②</strong> is the other computer on your account. <strong>③</strong> shows the current computer's last 60 seconds of traffic. Running a remote desktop server on the home computer is a prerequisite for this example.</p>
+<figure><img src="images/personal-share.png" loading="lazy" alt="Choose RDP, a receiver and optional offline access" /></figure>
+<p>Pick <strong>① 远程桌面</strong>. Enable <strong>②</strong> only for your laptop. Leave <strong>③</strong> off unless you want offline access. Select <strong>④ 开始共享</strong>. Other presets include SSH, VNC and Moonlight.</p>
+<figure><img src="images/shared-device.png" loading="lazy" alt="The receiving computer can accept a new share here" /></figure>
+<p>A new share opens the <strong>可用服务</strong> window on the receiving client. Finish any active dialog first. Choose <strong>① 一键连接</strong>. Then point your RDP client at <code>127.0.0.1:23389</code> on that same computer. Use the host's operating-system credentials.</p>
+<h2 id="3-remove-access">3. Remove access</h2>
+<figure><img src="images/center-devices.png" loading="lazy" alt="Add devices, manage advanced settings or stop one share" /></figure>
+<p><strong>①</strong> starts another enrollment. <strong>②</strong> opens the advanced dashboard. <strong>③ 停止共享</strong> ends that grant. You can also disable or delete a share at the host. After the receiver retrieves a verified, complete catalog, it removes withdrawn entries and stops listening. A disconnected device can lag until it reconnects. To stop an entry only on the receiving device, remove the local entry there.</p>
+<h2 id="when-the-center-is-offline">When the center is offline</h2>
+<p>Select <strong>离线访问</strong> on the host for one share and one device. Choose 24 hours, 7 days or 30 days. Bring both devices online and wait for <strong>可离线至</strong> with an actual time. A pending sync does not grant offline use.</p>
+<ul>
+<li>Direct sessions can continue or reconnect within the existing grant until the earliest applicable expiry. Cached addresses, LAN discovery and a configured helper can assist. A grant does not reserve a public address.</li>
+<li>Without this permission, an established session has only its remaining short authorization, normally up to 120 seconds by default. New permissions, new devices and refreshed grants require the center.</li>
+<li>Losing the relay ends sessions over that relay. Applications may need to reconnect. When the center returns, the peers synchronize changes.</li>
+<li>During an outage a remote revocation may be delayed. Disable sharing at the resource host for an immediate local stop. Limit offline access to individual apps when possible.</li>
+</ul>
+</article><div class="pager"><div><small>Previous</small><a href="self-hosting.html"><span>02</span>Install the center</a></div>
+<div><small>Next →</small><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#1-enroll-a-new-device">1. Enroll a new device</a><a href="#2-share-the-host">2. Share the host</a><a href="#3-remove-access">3. Remove access</a><a href="#when-the-center-is-offline">When the center is offline</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

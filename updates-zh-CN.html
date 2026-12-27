@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="主题、更新、签名校验和恢复 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>主题、更新、签名校验和恢复 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="updates.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html" aria-current="page"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 10</div>
+<h1>主题、更新、签名校验和恢复</h1><h2 id="更换主题">更换主题</h2>
+<figure><img src="images/appearance.png" loading="lazy" alt="深色模式、强调色和减少动效" /></figure>
+<p>打开「设置」或「偏好设置」，找到「外观」。<strong>① 深色模式</strong> 切深浅，<strong>②</strong> 选主题颜色，<strong>③ 减少动效</strong> 可跳过网络切换动画等效果。偏好保存在本机，不影响连接和授权。</p>
+<figure><img src="images/daylight.png" loading="lazy" alt="同一客户端的浅色主题" /></figure>
+<h2 id="检查新版">检查新版</h2>
+<p>「应用更新 → 检查更新」会查询 GitHub 的最新正式版。开启自动检查后，界面打开期间每天检查一次。有新版时可选下载或进入发布页挑选安装包。不会自动替换正在传输的后台。不希望连接 GitHub 时可以关闭自动检查。</p>
+<p>命令行使用 <code>awaconnect updates</code>。例如执行 <code>awaconnect download --target linux-x64-cli.tar.gz --out update.tar.gz</code>，会把 Linux x64 命令行包保存为新文件，检查大小和 GitHub 提供的 SHA-256。运行前还建议独立验签。</p>
+<p>在 Arch 上可以使用 <code>--target linux-x64.pkg.tar.zst</code> 或 <code>--target linux-arm64.pkg.tar.zst</code>。从使用旧文件名的版本升级时，如果界面没有匹配的下载链接，请使用<a href="downloads-zh-CN.html">下载页</a>。</p>
+<h2 id="验证发布者">验证发布者</h2>
+<p>通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.1.1 的发行公钥文件 SHA-256 为 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>。准备原文件名的归档、同名加 <code>.minisig</code> 的签名文件和已核实的 <code>awaconnect.pub</code>。</p>
+<p>请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 <code>-x</code> 明确指定下载的签名文件。</p>
+<pre><code class="language-bash">sha256sum awaconnect.pub
+file=AwaConnect-0.1.1-linux-x64-cli.tar.gz
+minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quot;
+</code></pre>
+<p>核对签名注释中的文件名和期望版本。需要抵御降级时用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/release.md">带状态的发行校验器</a>。正式渠道清单序号为 102，自签发起有效期 90 天。过期时检查有没有更新的已验证版本。</p>
+<p>Android 签名证书 SHA-256 为 <code>7f0cef0ac24f618c576f2f327c75702f5ba5f192792a413a1e3dd12e0ef6d040</code>。用 <code>apksigner verify --print-certs 文件名.apk</code> 核对。</p>
+<h2 id="升级时保留身份">升级时保留身份</h2>
+<ol>
+<li>选一个空闲时间，记录设备和中心完整指纹与数据路径。按<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/recovery.md">恢复说明</a>备份当前和备用两套身份。使用外部库时一起做数据库一致性备份。</li>
+<li>用 <code>awaconnect stop</code> 或服务管理器关闭设备后台。只关窗口会留下旧后台。替换中心程序前也要先停止对应服务。</li>
+<li>新目录安装，旧目录保留到核对完成。使用<strong>原账号和原数据目录</strong>启动。打开界面，确认版本、设备指纹、中心指纹，然后实际访问一次应用。</li>
+<li>失败时先停新服务，再恢复配套的旧程序和备份。不要同时运行两个持有相同身份的实例。「重置本机数据」会清除本机两套身份，中心的旧记录仍需单独撤销。</li>
+</ol>
+<h2 id="平台限制">平台限制</h2>
+<ul>
+<li><strong>Linux</strong> 桌面和 CLI 目标为 glibc 2.27。Ubuntu 18.04 已做界面和服务启动检查，部分 ARM64 验证使用模拟环境。图形程序仍需合适的显示库、字体和 CPU。Linux 中心使用静态 musl 构建。</li>
+<li><strong>Windows</strong> x64 通过兼容层面向 Windows 7 SP1。已在 Windows 7 SP1 x64 虚拟机和 Wine 中验证，无法覆盖所有真机、显卡、驱动和 TLS 环境。ARM64 包面向现代 Windows。保留匹配架构的 Wintun DLL。UPX 压缩版关闭 CFG，未附商用 Authenticode 签名。</li>
+<li><strong>macOS</strong> 通用包为临时签名，没有 Developer ID 和 Apple 公证。先核对源码与发布签名。</li>
+<li><strong>Android</strong> 的包名为 <code>org.awaconnect.client</code>。核对签名后覆盖安装。如系统提示签名不一致，请停止安装并核实下载来源。卸载会删除本机设备身份。</li>
+<li>优先使用仍有安全更新的系统。兼容旧系统无法补上系统本身缺失的安全修复。</li>
+</ul>
+</article><div class="pager"><div><small>上一篇</small><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a></div>
+<div><small>下一篇 →</small><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Updates-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#更换主题">更换主题</a><a href="#检查新版">检查新版</a><a href="#验证发布者">验证发布者</a><a href="#升级时保留身份">升级时保留身份</a><a href="#平台限制">平台限制</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Updates-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

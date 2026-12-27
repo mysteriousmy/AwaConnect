@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="安卓手机连接电脑并串流 · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>安卓手机连接电脑并串流 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="android.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html" aria-current="page"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 05</div>
+<h1>安卓手机连接电脑并串流</h1><p>下面用一台叫 <strong>Desk</strong> 的电脑和一部叫 <strong>Android</strong> 的手机演示。电脑可以只装命令行，手机使用图形界面。桌面用户可以跟着<a href="first-connection-zh-CN.html">电脑端图解</a>完成相同操作。图中的名字和地址是测试示例，请以自己的设备显示为准。</p>
+<h2 id="1-让手机找到电脑">1. 让手机找到电脑</h2>
+<p>从<a href="downloads-zh-CN.html">下载页</a>选择 Android 安装包。大多数手机使用 arm64。安装前核对签名。升级时直接覆盖安装即可保留设备身份和配对。</p>
+<p>先把电脑和手机连到互通的局域网，再在电脑终端运行下面的命令。第二条会显示一张 10 分钟有效的邀请二维码。</p>
+<pre><code class="language-bash">awaconnect start --name Desk
+awaconnect pair
+</code></pre>
+<div class="phone-list"><figure><div class="screen"><img src="images/android-nearby.png" loading="lazy" alt="① 若系统询问附近设备权限，允许访问以便在局域网发现和连接设备" /><i class="pin" aria-hidden="true" style="left:11%;top:56.4%;width:78%;height:5.8%"><b>1</b></i></div></figure>
+<figure><div class="screen"><img src="images/android-start.png" loading="lazy" alt="② 在手机首页点右上方的扫码图标" /><i class="pin" aria-hidden="true" style="left:53%;top:6.2%;width:14%;height:5.7%"><b>2</b></i></div></figure>
+</div>
+<p>部分系统还会询问通知权限。允许后可从通知栏查看服务状态。请只把邀请发给要配对的设备。</p>
+<h2 id="2-扫码并核对配对码">2. 扫码并核对配对码</h2>
+<div class="phone-list"><figure><div class="screen"><img src="images/android-album.png" loading="lazy" alt="③ 直接扫码，或者从相册识别电脑导出的二维码" /><i class="pin" aria-hidden="true" style="left:6%;top:51.9%;width:88%;height:8.3%"><b>3</b></i></div></figure>
+</div>
+<p>如果终端显示不完整，可在电脑上改用 <code>awaconnect pair --replace --png invite.png</code> 生成图片，私下传到手机。点击「从相册识别」选择原图即可，无需相机权限。这条命令会作废旧邀请。若图片文件已存在，请换个文件名。</p>
+<p>核对邀请设备名称和指纹，点「发送配对请求」。电脑执行 <code>awaconnect ls</code>，比对两边显示的全部 8 位配对码，一致才输入 <code>awaconnect accept &lt;配对码&gt;</code>，把尖括号一起替换。收到陌生请求时取消邀请。遇到超时，按<a href="first-connection-zh-CN.html">手动应答步骤</a>继续。</p>
+<h2 id="3-只给这部手机共享-moonlight">3. 只给这部手机共享 Moonlight</h2>
+<p>先在电脑确认 Sunshine 等串流服务可用。手机点设备列表中的「连接」，等状态变为「已连接」。电脑执行 <code>awaconnect ls</code> 确认手机的实际名称，再共享两小时。</p>
+<pre><code class="language-bash">awaconnect share moonlight --to Android --for 2h
+</code></pre>
+<div class="phone-list"><figure><div class="screen"><img src="images/android-new.png" loading="lazy" alt="④ 电脑新增共享后，手机的「可用服务」中点「一键连接」" /><i class="pin" aria-hidden="true" style="left:62%;top:62.1%;width:29%;height:5.4%"><b>4</b></i></div></figure>
+<figure><div class="screen"><img src="images/android-connected.png" loading="lazy" alt="⑤ 看到「本机入口」和「入口就绪」，点进去查看要填的地址" /><i class="pin" aria-hidden="true" style="left:6%;top:80.7%;width:88%;height:7.3%"><b>5</b></i></div></figure>
+</div>
+<p>如果当时只完成了配对，还没连通，点「连接」或「查看共享」获取最新列表。弹窗只展示对方授权的服务，点「一键连接」才会创建本机入口。</p>
+<h2 id="4-切到-moonlight">4. 切到 Moonlight</h2>
+<div class="phone-list"><figure><div class="screen"><img src="images/android-stream.png" loading="lazy" alt="⑥ 复制 Moonlight 地址，⑦ 需要切到其他应用时点「允许后台运行」" /><i class="pin" aria-hidden="true" style="left:59%;top:23.8%;width:34%;height:4.6%"><b>6</b></i><i class="pin" aria-hidden="true" style="left:61%;top:44.6%;width:30%;height:5.7%"><b>7</b></i></div></figure>
+<figure><div class="screen"><img src="images/android-power.png" loading="lazy" alt="⑧ 系统弹窗中按需点「允许」，这可能增加耗电" /><i class="pin" aria-hidden="true" style="left:70%;top:59%;width:19%;height:5.8%"><b>8</b></i></div></figure>
+</div>
+<p>在<strong>这部手机</strong>的 Moonlight 中点「+」手动添加主机，粘贴「Moonlight 地址」，图中为 <code>127.0.0.1:47989</code>。首次按 Moonlight 提示在主机确认 PIN。应用端口转发用不到系统 VPN。打开虚拟组网才会请求 VPN。</p>
+<p>把 AwaConnect 完全收起后试一次连接。如果只在小窗时能连接，返回「本地访问 → 应用详情」，检查系统是否冻结了本应用。不同厂商的开关可能叫「允许后台活动」或「无限制」。只针对 AwaConnect 调整。系统在内存紧张时仍可能回收进程，重新打开应用，检查入口是否就绪再重试。</p>
+<h2 id="5-撤回共享并核对">5. 撤回共享并核对</h2>
+<p>在电脑执行 <code>awaconnect unshare moonlight</code>。保持设备在线，等待手机收到更新。</p>
+<div class="phone-list"><figure><div class="screen"><img src="images/android-ports.png" loading="lazy" alt="⑨ 共享生效时有 3 个 TCP 入口和 4 个 UDP 入口" /><i class="pin" aria-hidden="true" style="left:6%;top:45%;width:88%;height:36.9%"><b>9</b></i></div></figure>
+<figure><div class="screen"><img src="images/android-revoked.png" loading="lazy" alt="⑩ 这是最后一个共享被撤回后的首页，设备仍已连接，流量图下方的入口已移除" /><i class="pin" aria-hidden="true" style="left:4%;top:73.6%;width:92%;height:14.5%"><b>10</b></i></div></figure>
+</div>
+<p>「已连接」指两台设备间的连接。「入口就绪」指手机可以把本地应用的请求转发过去。撤回最后一个共享后两台设备可以继续保持连接。以后只要配对仍有效，就能再次按需共享。</p>
+<p>更多例子见<a href="remote-access-zh-CN.html">远程桌面、SSH 与 NAS</a>。需要共享整个网段时，请看<a href="advanced-mode-zh-CN.html">高级模式</a>。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="remote-access-zh-CN.html"><span>04</span>串流与远程访问</a></div>
+<div><small>下一篇 →</small><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#1-让手机找到电脑">1. 让手机找到电脑</a><a href="#2-扫码并核对配对码">2. 扫码并核对配对码</a><a href="#3-只给这部手机共享-moonlight">3. 只给这部手机共享 Moonlight</a><a href="#4-切到-moonlight">4. 切到 Moonlight</a><a href="#5-撤回共享并核对">5. 撤回共享并核对</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Set up your own center · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Set up your own center · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="self-hosting-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 02</div>
+<h1>Set up your own center</h1><p>Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. Download and <a href="updates.html">verify</a> the Linux server archive that matches the host.</p>
+<h2 id="1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</h2>
+<p>The following example assumes the extracted server binary is in <code>./server/</code>. Run it as the ordinary account that will own the data. Use an absolute data path or always start it from the same directory.</p>
+<pre><code class="language-bash">umask 077
+mkdir -p &quot;$HOME/awa-center&quot;
+install -m 755 ./server/awaconnect-server &quot;$HOME/awa-center/&quot;
+cd &quot;$HOME/awa-center&quot;
+./awaconnect-server
+</code></pre>
+<p>This is equivalent to <code>./awaconnect-server serve --data ./data --admin-port 7450</code>. Opening a different empty directory starts another setup wizard. Stop and check your working directory if you expected an existing instance.</p>
+<p>Open <a href="http://127.0.0.1:7450/">the local setup page</a>. <strong>Keep the uninitialized wizard private.</strong> On a remote host you can use an authenticated management network, or run this temporary tunnel on your laptop and browse to the same address.</p>
+<pre><code class="language-bash">ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@your-server
+</code></pre>
+<h2 id="2-choose-the-endpoints">2. Choose the endpoints</h2>
+<figure><img src="images/center-setup.png" loading="lazy" alt="Title, device endpoint, optional advanced settings and Next" /></figure>
+<ol>
+<li><strong>① 站点标题</strong> names the instance.</li>
+<li><strong>② 设备连接地址</strong> must be reachable from the devices. Replace the loopback example with your own endpoint, e.g. <code>https://connect.example.org:7443</code>. Check <strong>允许其他设备连接中心</strong> for a normal cross-device deployment. The simple setting binds the device service to all IPv4 interfaces.</li>
+<li>Use <strong>③ 自定义监听地址、中继与数据库</strong> only for a specific bind address, custom UDP discovery port, relay policy or external database.</li>
+<li>Press <strong>④ 下一步</strong>. Simple setup skips the database screen.</li>
+</ol>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Purpose</th>
+<th>Exposure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TCP 7443</td>
+<td>Authenticated device control and supported relay paths</td>
+<td>Reachable by enrolled devices</td>
+</tr>
+<tr>
+<td>UDP 7443</td>
+<td>Address discovery</td>
+<td>Allow when enabled. This is separate from an optional QUIC relay listener.</td>
+</tr>
+<tr>
+<td>TCP 7450</td>
+<td>Browser admin and center login information</td>
+<td>Loopback. Use an authenticated and protected administration endpoint if publishing it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A TLS reverse proxy for the management page is an option after setup. Use a separate hostname, valid origin certificate, and the documented host and origin handling. Keep all device connections on the actual device endpoint. An HTTP proxy alone cannot forward UDP. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">deployment options</a> and <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">admin access</a>.</p>
+<h2 id="3-pick-storage-if-needed">3. Pick storage if needed</h2>
+<figure><img src="images/center-storage.png" loading="lazy" alt="SQLite or PostgreSQL and the continue action" /></figure>
+<p><strong>① SQLite</strong> stores everything locally and is suitable for one household. <strong>② PostgreSQL</strong>, MySQL and MariaDB need a dedicated empty database and a separate account with schema permissions. For remote databases, verify the server certificate and hostname. <strong>③</strong> tests the connection for an external database before moving on. Back up the private data directory along with the database. It includes credentials and instance identity.</p>
+<h2 id="4-create-the-owner">4. Create the owner</h2>
+<figure><img src="images/center-owner.png" loading="lazy" alt="Owner account, password and completion button" /></figure>
+<p>Use <strong>①</strong> for the administrator name and <strong>②</strong> for a unique password of 15–128 characters. Save it in a password manager, fill in the confirmation and choose <strong>③ 完成初始化</strong>. You can optionally create a separate device account here. Devices never need the administrator password.</p>
+<h2 id="5-add-the-first-device">5. Add the first device</h2>
+<figure><img src="images/center-empty.png" loading="lazy" alt="Create the device account from personal mode" /></figure>
+<p>Log in and select <strong>① 设置设备账号</strong> to create separate device credentials. <strong>② 高级模式</strong> opens administrative controls. Continue to <a href="personal-mode.html">device approval</a>. For a permanent service use the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd or container instructions</a>, pointing at this same initialized data directory.</p>
+</article><div class="pager"><div><small>Previous</small><a href="first-connection.html"><span>01</span>Scan &amp; pair</a></div>
+<div><small>Next →</small><a href="personal-mode.html"><span>03</span>Personal mode</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</a><a href="#2-choose-the-endpoints">2. Choose the endpoints</a><a href="#3-pick-storage-if-needed">3. Pick storage if needed</a><a href="#4-create-the-owner">4. Create the owner</a><a href="#5-add-the-first-device">5. Add the first device</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

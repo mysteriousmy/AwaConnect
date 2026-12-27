@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="从公司串流、远程桌面、SSH 和访问 NAS · 连接你的设备，共享应用。">
+<meta name="color-scheme" content="light dark">
+<title>从公司串流、远程桌面、SSH 和访问 NAS · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">使用手册</span><a class="lang" lang="en" href="remote-access.html">English</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html" aria-current="page"><span>04</span>串流与远程访问</a><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>06</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>07</span>命令行</a><a href="openwrt-zh-CN.html"><span>08</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>09</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>10</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>11</span>常见问题</a><a href="downloads-zh-CN.html"><span>12</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 04</div>
+<h1>从公司串流、远程桌面、SSH 和访问 NAS</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>以下把家中运行目标程序的电脑称为 <strong>Desk</strong>，公司电脑称为 <strong>Laptop</strong>，手机称为 <strong>Phone</strong>。先完成<a href="first-connection-zh-CN.html">扫码配对</a>或<a href="personal-mode-zh-CN.html">账号加入</a>。AwaConnect 负责传输，每个应用自己的密码、密钥或 PIN 仍需核对。</p>
+<h2 id="android-用-moonlight-串流">Android 用 Moonlight 串流</h2>
+<ol>
+<li>家中电脑启动 Sunshine 等兼容主机，先验证服务在本地可用。AwaConnect 选「共享此设备 → 应用共享 → 串流」，只允许 Phone，开始共享。</li>
+<li>手机上看「可用服务」弹窗。错过时点 Desk 旁的「连接」或「查看共享」。</li>
+</ol>
+<figure><img src="images/incoming.png" loading="lazy" alt="收到 Moonlight 共享，点一键连接" /></figure>
+<ol start="3">
+<li>点 <strong>① 一键连接</strong>。确认整组映射都建立了。应用映射无需开启系统 VPN。</li>
+</ol>
+<figure><img src="images/stream.png" loading="lazy" alt="查看共享和本机 Moonlight 入口" /></figure>
+<ol start="4">
+<li><strong>①</strong> 重新打开对端的共享清单。<strong>② 本机入口</strong> 是这部手机准备好的监听。点开检查 TCP 47984、47989、48010 和 UDP 47998、47999、48000、48010。48010 分别用于两种协议。</li>
+<li>在<strong>这部手机</strong>上打开 Moonlight，手动添加 <code>127.0.0.1:47989</code>。再在家中 Sunshine 中完成 PIN 配对。<code>127.0.0.1</code> 指的是当前设备，如果在另一台机器中输入就连到那台机器自己的回环端口了。</li>
+<li>先用 Wi-Fi，再切移动数据试。串流时观察路径和实时流量。能识别主机却没画面时，重点检查四个 UDP 监听、手机后台策略、主机防火墙和 Sunshine 服务。</li>
+</ol>
+<h3 id="只有挂小窗时能连">只有挂小窗时能连</h3>
+<p>在 AwaConnect 点「设置 → 后台运行 → 允许后台运行」，按系统提示确认。厂商仍限制后台时，从「应用详情」只给 AwaConnect 开启允许后台活动。通知图标还在也可能已经被系统冻结。收起小窗、回到 Moonlight 实际连接一次才能确认。允许后台活动可能增加耗电。</p>
+<h2 id="其他常见场景">其他常见场景</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>家中电脑</th>
+<th>办公室电脑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>远程桌面</td>
+<td>主机系统已开启远程桌面，选「远程桌面」预设</td>
+<td>在远程桌面客户端输入 <code>127.0.0.1:23389</code></td>
+</tr>
+<tr>
+<td>SSH</td>
+<td>「SSH」预设，或 <code>awaconnect share ssh --to Laptop --for 2h</code></td>
+<td><code>awaconnect use Desk ssh</code>，再执行 <code>ssh -p 24022 alice@127.0.0.1</code></td>
+</tr>
+<tr>
+<td>本地网页</td>
+<td><code>awaconnect share tcp://127.0.0.1:8080 --to Laptop --name Notes</code></td>
+<td><code>awaconnect use Desk Notes --port 18080</code>，打开 <code>http://127.0.0.1:18080/</code></td>
+</tr>
+<tr>
+<td>NAS</td>
+<td>单个应用目标填 <code>192.168.10.20</code>，或用<a href="advanced-mode-zh-CN.html">单主机路由</a></td>
+<td>用本机入口或已授权的 NAS 地址。HTTPS 保留主机名校验</td>
+</tr>
+</tbody>
+</table></div>
+<p>请替换示例中的设备名、用户名和地址。无需额外向公网开放远程桌面、SMB、SSH 或 Sunshine 的业务端口。用完后可在家中电脑撤回共享。</p>
+</article><div class="pager"><div><small>上一篇</small><a href="personal-mode-zh-CN.html"><span>03</span>个人模式</a></div>
+<div><small>下一篇 →</small><a href="android-zh-CN.html"><span>05</span>安卓手机实操</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Remote-access-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside><h4>本页目录</h4><a href="#android-用-moonlight-串流">Android 用 Moonlight 串流</a><a href="#其他常见场景">其他常见场景</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Remote-access-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Moonlight, Remote Desktop, SSH and a NAS · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Moonlight, Remote Desktop, SSH and a NAS · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="remote-access-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html" aria-current="page"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 04</div>
+<h1>Moonlight, Remote Desktop, SSH and a NAS</h1><p><a href="android.html">Android walkthrough →</a></p><p>Here <strong>Desk</strong> is the computer running the target app. <strong>Phone</strong> or <strong>Laptop</strong> is where you want to use it. Complete <a href="first-connection.html">pairing</a> or <a href="personal-mode.html">account enrollment</a> first. AwaConnect forwards traffic. Your own applications still perform authentication.</p>
+<h2 id="stream-from-a-home-computer-to-android">Stream from a home computer to Android</h2>
+<ol>
+<li>On Desk start Sunshine or another compatible host. Verify that it works locally. In AwaConnect choose <strong>共享此设备 → 应用共享 → 串流</strong>. Allow only Phone, then start sharing.</li>
+<li>On Phone, look for the following catalog. If you do not see it, select <strong>连接</strong> or <strong>查看共享</strong> next to Desk.</li>
+</ol>
+<figure><img src="images/incoming.png" loading="lazy" alt="The incoming Moonlight offer and its one-click connection button" /></figure>
+<ol start="3">
+<li>Select <strong>① 一键连接</strong>. Check that the device has created the entire group. No system VPN is needed for application forwarding.</li>
+</ol>
+<figure><img src="images/stream.png" loading="lazy" alt="Remote services button and local Moonlight entry" /></figure>
+<ol start="4">
+<li><strong>①</strong> opens the remote catalog. <strong>② 本机入口</strong> lists the local entry. Tap it to check three TCP ports (47984, 47989, 48010) and four UDP ports (47998, 47999, 48000, 48010). Both protocols use port 48010.</li>
+<li>Switch to Moonlight <strong>on Phone</strong>. Add <code>127.0.0.1:47989</code> manually. Complete the separate Moonlight PIN prompt on Sunshine. The loopback address belongs to the phone running the client. Entering it on a different machine reaches that machine instead.</li>
+<li>Try Wi-Fi first. Repeat on cellular data. Check the actual path and live traffic during streaming. If discovery works but video does not, check all four UDP listeners, background policy, host firewall and target service.</li>
+</ol>
+<h3 id="if-it-works-only-with-a-floating-window">If it works only with a floating window</h3>
+<p>Open <strong>设置 → 后台运行 → 允许后台运行</strong> on Android. Review the system prompt. If the manufacturer still suspends the service, use <strong>应用详情</strong> to allow background activity for AwaConnect alone. A visible notification is insufficient evidence that the listeners survived. Switching back to Moonlight is the practical test. Background access may use more battery.</p>
+<h2 id="other-examples">Other examples</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Share on Desk</th>
+<th>Connect on Laptop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RDP</td>
+<td><strong>远程桌面</strong> on a host that accepts remote desktop connections</td>
+<td>Enter <code>127.0.0.1:23389</code> in the RDP client</td>
+</tr>
+<tr>
+<td>SSH</td>
+<td><strong>SSH</strong> or <code>awaconnect share ssh --to Laptop --for 2h</code></td>
+<td><code>awaconnect use Desk ssh</code>, then <code>ssh -p 24022 alice@127.0.0.1</code></td>
+</tr>
+<tr>
+<td>Local web service</td>
+<td><code>awaconnect share tcp://127.0.0.1:8080 --to Laptop --name Notes</code></td>
+<td><code>awaconnect use Desk Notes --port 18080</code> and open <code>http://127.0.0.1:18080/</code></td>
+</tr>
+<tr>
+<td>NAS</td>
+<td>A single app targeting <code>192.168.10.20</code>, or a <a href="advanced-mode.html">single-host route</a></td>
+<td>Use the local entry or the approved NAS address. Preserve TLS hostname checks.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Replace names, usernames and IPs. Do not expose RDP, SMB, SSH or Sunshine directly to the Internet for these examples. When finished, remove the share on Desk.</p>
+</article><div class="pager"><div><small>Previous</small><a href="personal-mode.html"><span>03</span>Personal mode</a></div>
+<div><small>Next →</small><a href="android.html"><span>05</span>Android walkthrough</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Remote-access.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#stream-from-a-home-computer-to-android">Stream from a home computer to Android</a><a href="#other-examples">Other examples</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Remote-access.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

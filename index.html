@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="AwaConnect handbook · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>AwaConnect handbook · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="index-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html" aria-current="page"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 00</div>
+<h1>AwaConnect handbook</h1><div class="quick">
+  <a href="first-connection.html"><b>Pair directly</b><small>Two devices, no center</small></a>
+  <a href="self-hosting.html"><b>Self-host</b><small>Manage more devices</small></a>
+  <a href="command-line.html"><b>Open a terminal</b><small>Headless & mixed setups</small></a>
+</div><p><a href="android.html">Android walkthrough →</a></p><p><strong>Start with one app on two devices.</strong> In this guide the home computer is <code>Desk</code> and the second device is <code>Phone</code> or <code>Laptop</code>. Test on your own Wi-Fi first. Turn off Wi-Fi on the phone and repeat the test over mobile data before relying on it away from home.</p>
+<figure><img src="images/home-hero.png" loading="lazy" alt="Personal mode on an enrolled home computer" /></figure>
+<h2 id="which-mode-should-i-use">Which mode should I use?</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>First guide</th>
+<th>What you need</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Just a computer and a phone</td>
+<td><a href="first-connection.html">Independent pairing</a></td>
+<td>A reachable path and access to both screens, at least during approval</td>
+</tr>
+<tr>
+<td>Several personal devices</td>
+<td><a href="self-hosting.html">Install a center</a>, then <a href="personal-mode.html">Personal mode</a></td>
+<td>A Linux host, an administrator and a separate device account</td>
+</tr>
+<tr>
+<td>A friend's device, separate trust policies or custom ports</td>
+<td><a href="advanced-mode.html">Advanced mode</a></td>
+<td>Device approval, verified identities and explicit grants</td>
+</tr>
+<tr>
+<td>A computer without a desktop</td>
+<td><a href="command-line.html">CLI</a></td>
+<td>A CLI archive for that OS and processor</td>
+</tr>
+<tr>
+<td>A home router</td>
+<td><a href="openwrt.html">OpenWrt</a></td>
+<td>An exact ABI match and a way to recover the router</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="by-task">By task</h2>
+<ul>
+<li>
+<p><a href="system-service.html">Install Linux packages, run before login and manage permanent firewall rules</a></p>
+</li>
+<li>
+<p><a href="remote-access.html">Use Moonlight, Remote Desktop, SSH or a NAS</a></p>
+</li>
+<li>
+<p><a href="troubleshooting.html">Understand direct, relay, ready and connected states</a></p>
+</li>
+<li>
+<p><a href="advanced-mode.html">Manage a virtual network or reach one host behind a gateway</a></p>
+</li>
+<li>
+<p><a href="updates.html">Choose a theme, update, verify packages or restore access</a></p>
+</li>
+</ul>
+<p>Gold numbers point to the controls discussed below each image. The screenshots come from separate demonstration profiles. Device names, invitations, fingerprints, ports and dates on them are examples. The labels are in Simplified Chinese. A narrow screen places navigation along the bottom.</p>
+<h2 id="how-to-tell-the-steps-apart">How to tell the steps apart</h2>
+<p>A <strong>paired</strong> device has a known identity. A <strong>shared</strong> service grants access to that application. A <strong>ready</strong> entry is listening on this device. <strong>Connected</strong> means a channel is available between the agents. Test the actual application to verify the complete path.</p>
+<h2 id="offline">Save the handbook offline</h2>
+<p><a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">AwaConnect · Save the handbook offline (.zip) ↓</a></p>
+<p>Unzip it and open <code>index.html</code>. Search and screenshot zoom work offline. Downloads and external links need a connection.</p></article><div class="pager"><div></div>
+<div><small>Next →</small><a href="first-connection.html"><span>01</span>Scan &amp; pair</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#which-mode-should-i-use">Which mode should I use?</a><a href="#by-task">By task</a><a href="#how-to-tell-the-steps-apart">How to tell the steps apart</a><a href="#offline">Save the handbook offline</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Boot service, sign-in startup and permanent firewall rules · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Boot service, sign-in startup and permanent firewall rules · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="system-service-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html" aria-current="page"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 09</div>
+<h1>Boot service, sign-in startup and permanent firewall rules</h1><p><strong>Install a system service if you need to reach a computer after it reboots, before anyone signs in.</strong> To open a window when you sign in, choose a login item. Closing the desktop window leaves the agent running. A sleeping computer or a disk waiting for an unlock password can still prevent access.</p>
+<div><figure><div class="screen wide"><img src="images/startup-settings.png" loading="lazy" alt="Settings with separate boot service, sign-in and firewall controls" /><i class="pin" aria-hidden="true" style="left:89%;top:22.8%;width:6%;height:6.3%"><b>1</b></i><i class="pin" aria-hidden="true" style="left:89%;top:32.5%;width:6%;height:6.3%"><b>2</b></i><i class="pin" aria-hidden="true" style="left:89%;top:42.2%;width:6%;height:6.3%"><b>3</b></i></div></figure>
+</div>
+<p>On Windows, Linux or macOS open <strong>设置</strong> or <strong>偏好设置 → 启动与防火墙</strong>. Choose ① for the boot service, ② for sign-in startup and ③ to manage inbound rules. In a terminal, run <code>awaconnect system</code> to see all three. Installing the desktop package leaves these choices to you.</p>
+<h2 id="install-in-a-stable-location">Install in a stable location</h2>
+<p><a href="updates.html">Verify the download</a> first. Use the same OS account and data directory as the desktop. If you use <code>--data</code>, supply that directory to every management command, for example <code>awaconnect --data /home/me/awa service status</code>. Run the command as your usual AwaConnect user and let the OS prompt for administrator approval.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Installation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td>Run the installer for your processor or extract the entire ZIP. The CLI is <code>agent\awaconnect.exe</code>.</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Copy AwaConnect from the DMG to Applications. The CLI is <code>/Applications/AwaConnect.app/Contents/Helpers/awaconnect</code>.</td>
+</tr>
+<tr>
+<td>Debian / Ubuntu</td>
+<td>In the download directory run <code>sudo apt install ./AwaConnect-0.1.1-linux-x64.deb</code>.</td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td>Run <code>sudo pacman -U ./awaconnect-bin-0.1.1-1-x86_64.pkg.tar.zst</code>.</td>
+</tr>
+<tr>
+<td>AppImage</td>
+<td>Run <code>chmod +x AwaConnect-0.1.1-linux-x64.AppImage</code> then <code>./AwaConnect-0.1.1-linux-x64.AppImage</code>. Append <code>cli system</code> to inspect the agent.</td>
+</tr>
+</tbody>
+</table></div>
+<p>These Linux examples assume x86_64. On ARM64, choose <code>arm64</code> packages or <code>aarch64</code> for pacman. Both deb and pacman packages provide <code>awaconnect-ui</code> and <code>awaconnect</code>. AppImage stores the application components under your user data directory on first launch so the agent can keep running. For a portable archive, keep the extracted directory together.</p>
+<h2 id="start-a-home-computer-before-login">Start a home computer before login</h2>
+<ol>
+<li><a href="first-connection.html">Pair and connect</a> once while you are there. Disable a previous agent-only login item before installing the service. Retire duplicate startup scripts, scheduled tasks or manual user units.</li>
+<li>Select <strong>系统服务 → 安装</strong>. When an agent is running, ④ registers the service for the next boot and keeps this session up. Choose ⑤ to switch now if a short interruption is acceptable. When the agent is off, choose <strong>安装并启动</strong> to install and start.</li>
+<li>Approve the OS prompt. Use <strong>重新检查</strong> in settings. If you deferred the switch, check again after reboot. Connect from your phone and verify your existing pairings and shares.</li>
+</ol>
+<div><figure><div class="screen wide"><img src="images/startup-service.png" loading="lazy" alt="Choose handover at the next boot or switch immediately" /><i class="pin" aria-hidden="true" style="left:32.8%;top:61%;width:34.4%;height:6.5%"><b>4</b></i><i class="pin" aria-hidden="true" style="left:32.8%;top:68%;width:34.4%;height:6.5%"><b>5</b></i></div></figure>
+</div>
+<p>In a terminal, run the following commands. To transfer control immediately use <code>awaconnect service install --now</code> in place of the second command.</p>
+<pre><code class="language-bash">awaconnect service status
+awaconnect service install
+awaconnect system
+</code></pre>
+<p>On Windows, enter your account password in the system credential dialog. A Windows Hello PIN will not work. The Service Control Manager stores service credentials. Installation grants the account <strong>Log on as a service</strong>. Reinstall the service after a password change. Removal preserves this account-wide right. Check for other services before revoking it. Linux uses systemd and macOS uses a LaunchDaemon, both running as the profile owner. Choose sign-in startup if the home directory or executable is unavailable before login.</p>
+<h2 id="start-only-when-you-sign-in">Start only when you sign in</h2>
+<div><figure><div class="screen wide"><img src="images/startup-login.png" loading="lazy" alt="Open the desktop, run the agent alone or disable sign-in startup" /><i class="pin" aria-hidden="true" style="left:32.8%;top:45.5%;width:34.4%;height:6.2%"><b>6</b></i><i class="pin" aria-hidden="true" style="left:32.8%;top:52.2%;width:34.4%;height:6.2%"><b>7</b></i></div></figure>
+</div>
+<p>Choose <strong>登录自启 → 设置</strong>. Option ⑥ opens the window when you log in and can coexist with a boot service. Option ⑦ runs the agent alone when no boot service is installed. Disabling a login item leaves the current process running. Pick one of the following.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open the desktop on sign-in</td>
+<td><code>awaconnect autostart enable --desktop</code></td>
+</tr>
+<tr>
+<td>Start only the agent on sign-in</td>
+<td><code>awaconnect autostart enable</code></td>
+</tr>
+<tr>
+<td>Disable sign-in startup</td>
+<td><code>awaconnect autostart disable</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A CLI-only archive has no window to open. Prefer the system service on a headless computer. On Linux the login item requires a desktop with XDG Autostart support.</p>
+<h2 id="allow-only-the-inbound-connections-you-need">Allow only the inbound connections you need</h2>
+<p>When you invite a device or start a new direct listener, AwaConnect checks the local firewall. <strong>Approved rules are permanent and survive service stops and reboots.</strong> It leaves disabled firewalls disabled and skips prompts when there are no relevant listeners. Using Moonlight or the local Web console through <code>127.0.0.1</code> does not require exposing those application ports.</p>
+<div><figure><div class="screen wide"><img src="images/startup-review.png" loading="lazy" alt="UFW showing private sources, the actual UDP listener and the permanent approval button" /><i class="pin" aria-hidden="true" style="left:32.8%;top:41.2%;width:34.4%;height:6.9%"><b>8</b></i><i class="pin" aria-hidden="true" style="left:59%;top:56.7%;width:8.6%;height:4.6%"><b>9</b></i><i class="pin" aria-hidden="true" style="left:59.3%;top:67.2%;width:8%;height:6.3%"><b>10</b></i></div></figure>
+</div>
+<ol>
+<li>Try ⑧ <strong>仅私网</strong> for a private network first. Windows limits that choice to private addresses on private and domain profiles. Select <strong>包含公网</strong> only if you need inbound direct traffic from the internet. Discovery and source-restricted LAN entries keep their limits.</li>
+<li>At ⑨ check the protocol, address family and actual port. The UDP port shown is specific to this example. Review again after switching to TCP or changing a port or scope. Approval replaces the rules owned by this profile.</li>
+<li>Choose ⑩ <strong>永久放行</strong> and approve the system prompt, or <strong>暂不放行</strong> to keep the current policy. A matching saved rule is shown as allowed. Upstream NAT, routers and cloud security groups have their own settings.</li>
+<li>To undo the change, return to <strong>入站防火墙 → 管理</strong>, choose ⑪ <strong>移除本机规则</strong> and confirm. Remove unnecessary rules before resetting a device, changing profile directories or uninstalling.</li>
+</ol>
+<div><figure><div class="screen wide"><img src="images/startup-management.png" loading="lazy" alt="The removal action is separate from stopping the service" /><i class="pin" aria-hidden="true" style="left:32.8%;top:70.5%;width:34.4%;height:6.3%"><b>11</b></i></div></figure>
+</div>
+<pre><code class="language-bash">awaconnect firewall status
+awaconnect firewall allow
+awaconnect firewall status
+</code></pre>
+<p>Review the proposal and type <code>yes</code> to apply. To include public sources inspect <code>awaconnect firewall status --public</code> first, then use <code>awaconnect firewall allow --public</code> if appropriate. To withdraw the rules run <code>awaconnect firewall remove</code>. Scripts can read <code>data.firewall.allowId</code> or <code>removeId</code> from <code>firewall status --json</code> and pass the reviewed ID to <code>--approve</code> on the corresponding operation. If the proposal changes, inspect it again.</p>
+<p>Linux supports UFW, firewalld and compatible nftables configurations. Check the OS directly if multiple managers are active or existing rules conflict. The macOS Application Firewall allows the agent as a whole, including all its listeners. Decline and manage your own policy if you need finer control. Android skips this step.</p>
+<h2 id="center-router-and-removal">Center, router and removal</h2>
+<p>For a Linux center, check its listeners in the admin panel. On the <strong>center host</strong>, point these commands at its real data directory. Private sources are the default. For a public center, inspect <code>status --public</code> first, then add <code>--public</code> to <code>allow</code> if appropriate. The local admin listener is excluded. Review container port publishing, reverse proxies and cloud policies separately.</p>
+<pre><code class="language-bash">awaconnect-server firewall status --data ./data
+awaconnect-server firewall allow --data ./data
+</code></pre>
+<p>Run <code>awaconnect-server firewall remove --data ./data</code> to remove the center rules. On a router, follow the <a href="openwrt.html">LuCI and Web console walkthrough</a> for the boot checkbox, permanent LAN/WAN rules and removal.</p>
+<p>After upgrading the desktop check <code>awaconnect service status</code>. Reinstall the service if the path or version changed. Stop and start it with <code>awaconnect service stop</code> and <code>awaconnect service start</code>. To uninstall, disable any login item, remove unwanted rules and run <code>awaconnect service uninstall</code>. This interrupts sessions held by the service and preserves the local identity and pairings.</p>
+</article><div class="pager"><div><small>Previous</small><a href="openwrt.html"><span>08</span>OpenWrt</a></div>
+<div><small>Next →</small><a href="updates.html"><span>10</span>Themes &amp; updates</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#install-in-a-stable-location">Install in a stable location</a><a href="#start-a-home-computer-before-login">Start a home computer before login</a><a href="#start-only-when-you-sign-in">Start only when you sign in</a><a href="#allow-only-the-inbound-connections-you-need">Allow only the inbound connections you need</a><a href="#center-router-and-removal">Center, router and removal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

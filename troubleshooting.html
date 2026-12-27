@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Troubleshoot the path in order · Connect your devices and share an app.">
+<meta name="color-scheme" content="light dark">
+<title>Troubleshoot the path in order · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="troubleshooting-zh-CN.html">简体中文</a>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="personal-mode.html"><span>03</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>04</span>Streaming &amp; remote apps</a><a href="android.html"><span>05</span>Android walkthrough</a><a href="advanced-mode.html"><span>06</span>Advanced networks</a><a href="command-line.html"><span>07</span>Command line</a><a href="openwrt.html"><span>08</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>09</span>Startup &amp; firewall</a><a href="updates.html"><span>10</span>Themes &amp; updates</a><a href="troubleshooting.html" aria-current="page"><span>11</span>Troubleshooting</a><a href="downloads.html"><span>12</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.1 <span>/</span> 11</div>
+<h1>Troubleshoot the path in order</h1><p><a href="android.html">Android walkthrough →</a></p><p>Start with one real request, for example a connection from your SSH client. Find the first step below that fails. Reinstalling or resetting the device erases useful evidence and can discard its identity.</p>
+<h2 id="what-does-the-status-mean">What does the status mean?</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>Check next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已配对 · 待连接</td>
+<td>Identity is known. Choose a running app on the host and grant access to this device.</td>
+</tr>
+<tr>
+<td>正在打洞 / 正在连接</td>
+<td>The agents are looking for a path. Wait for the progress window. A direct attempt can run for 30 seconds.</td>
+</tr>
+<tr>
+<td>已连接 · QUIC 直连 / TCP 直连</td>
+<td>An authenticated peer channel exists. A recent catalog request can keep a channel warm even if the app is idle.</td>
+</tr>
+<tr>
+<td>中继</td>
+<td>The encrypted connection passes through the indicated relay. Check quotas and availability.</td>
+</tr>
+<tr>
+<td>未连接 · 上次…</td>
+<td>A previous session ended or an idle channel was released. Visiting a ready local entry triggers another connection attempt.</td>
+</tr>
+<tr>
+<td>入口就绪</td>
+<td>The local listener has bound its port. Check the remote service separately.</td>
+</tr>
+</tbody>
+</table></div>
+<figure><img src="images/punching.png" loading="lazy" alt="Device connection progress, current retry round and Cancel" /></figure>
+<p>Use <strong>① 取消连接</strong> to cancel the current attempt. Changing networks can invalidate an address or NAT mapping. A second attempt may reuse a fresh address. There is no permanent hole guaranteed by one successful attempt.</p>
+<h2 id="both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</h2>
+<p><strong>Allowing TCP makes the peer listen. The other device still needs the correct reachable IP and TCP port.</strong> A working UDP address is insufficient. Update both agents and restart the background services. A paired client can exchange listener information over an existing or temporary authenticated QUIC control channel. Pinning TCP keeps the application's data on TCP. If both peers allow simultaneous open, they can also try dialing each other.</p>
+<ol>
+<li>On the same trusted LAN allow LAN rediscovery on both sides. Reopen the catalog. Check for guest isolation and host firewall restrictions.</li>
+<li>If UDP is blocked before either side learns the address, exchange a current address update using <strong>独立配对</strong> or <code>awaconnect pair --peer Phone</code>. A helper or a public endpoint can assist. Even correct addresses can be unreachable behind restrictive NATs.</li>
+<li>To prefer availability, choose <strong>自动选择</strong> on both ends, permit TCP and allow an approved relay where appropriate. A pinned protocol refuses alternative data paths. A relay-only setting needs a relay both ends can use.</li>
+</ol>
+<h2 id="other-frequent-issues">Other frequent issues</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phone never receives pairing confirmation</td>
+<td>Keep the invitation open, regenerate after switching networks and compare the code on the PC. Use <a href="first-connection.html">manual response</a> when necessary.</td>
+</tr>
+<tr>
+<td>Share notification arrived but no entry</td>
+<td>Accept the application explicitly. If it was withdrawn, the agent removes the listener once it verifies the complete catalog. Check that both background versions are current.</td>
+</tr>
+<tr>
+<td>Moonlight works only in split-screen</td>
+<td>Allow background activity and check the <a href="remote-access.html">seven ports</a>. Do not enable a VPN just to use this preset.</td>
+</tr>
+<tr>
+<td>Can't start an Android network adapter</td>
+<td>Accept the system VPN prompt, check for another always-on VPN, then retry. Single-app forwarding requires no virtual adapter.</td>
+</tr>
+<tr>
+<td>No center after an update</td>
+<td>Verify the service working directory, instance fingerprint and data path. If a new wizard appears unexpectedly, stop before initializing.</td>
+</tr>
+<tr>
+<td>Lost the admin password</td>
+<td>Run <code>./awaconnect-server admin-code --data ./data</code> as the owner of the same data directory. Use the code locally within 90 seconds. Change the password and store it safely.</td>
+</tr>
+</tbody>
+</table></div>
+<p>When asking for help include versions, OS, mode, recent network changes and the error text. Review <code>awaconnect diagnose</code> before sharing. Exclude full status, raw logs, endpoint addresses, QR images and any credentials.</p>
+<h2 id="qr-invitations-in-a-terminal">QR invitations in a terminal</h2>
+<p>With <code>no_candidates</code>, the agent has no address to offer. Check the network using <code>awaconnect diagnose</code> and try a trusted LAN. With <code>active_invite</code>, use the current invitation or run <code>awaconnect cancel-pair</code>. If the QR is clipped, replace it with a PNG using an unused filename. This invalidates the old invitation and response.</p>
+<pre><code class="language-bash">awaconnect pair --replace --png invite.png
+</code></pre>
+<p><a href="system-service.html">Boot service, login items and firewall prompts</a></p>
+</article><div class="pager"><div><small>Previous</small><a href="updates.html"><span>10</span>Themes &amp; updates</a></div>
+<div><small>Next →</small><a href="downloads.html"><span>12</span>Downloads</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside><h4>On this page</h4><a href="#what-does-the-status-mean">What does the status mean?</a><a href="#both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</a><a href="#other-frequent-issues">Other frequent issues</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>
