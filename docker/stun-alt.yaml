@@ -1,0 +1,7 @@
+# Dedicated second observation port, used instead of sharing the QUIC relay listener.
+services:
+  center:
+    environment:
+      AWA_STUN_ALT_PORT: "${AWA_STUN_ALT_PORT:-7445}"
+    ports:
+      - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_ALT_PORT:-7445}:${AWA_STUN_ALT_PORT:-7445}/udp"

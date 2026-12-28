@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html" aria-current="page"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 07</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 07</div>
 <h1>Advanced mode, virtual networks and subnet routes</h1><p>Use this mode for guests, separate trust decisions, custom ports or virtual network rules. Switching the <strong>个人模式</strong> display setting changes the interface and preserves permissions. Switching the <strong>network</strong> changes the active identity and closes existing sessions.</p>
 <h2 id="1-invite-and-verify-a-guest">1. Invite and verify a guest</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="Issue an invitation, monitor relay and manage the center" /></figure>
@@ -32,15 +32,86 @@
 <p>On the receiving client choose <strong>① 连接此设备</strong> or <strong>查看共享</strong>.</p>
 <figure><img src="images/advanced-catalog.png" loading="lazy" alt="Create a local entry for the chosen offer" /></figure>
 <p><strong>① 一键连接</strong> creates the local entry. Confirm the displayed address. If the client is already listening on that port, pick another free one for a single service or RDP. Use a virtual network when a multi-port app needs fixed ports that are already taken.</p>
-<h2 id="3-connect-three-peers">3. Connect three peers</h2>
-<p>In personal mode on Desk choose <strong>共享此设备 → 虚拟组网</strong>. Select Laptop and Phone. On each receiver add the offered network. Inspect the adapter plan and start it locally on each device. A node can have one adapter with different peer routes. Granting both devices access to Desk does not grant Laptop access to Phone. Test each intended direction with a service bound to the virtual IP.</p>
-<p>Use OS approval for TUN on Linux, Wintun with UAC on Windows, utun on macOS, or the system VPN dialog on Android. Stop a conflicting VPN first. Check routes and firewall rules before testing. A working network alone cannot open an application that is listening only on loopback.</p>
-<h2 id="4-reach-just-the-nas">4. Reach just the NAS</h2>
-<figure><img src="images/advanced-network.png" loading="lazy" alt="Choose a narrowly scoped home LAN destination" /></figure>
-<p>On a Linux or OpenWrt gateway directly attached to the private LAN, choose <strong>点对网访问</strong>. Enter <strong>①</strong> <code>192.168.50.20/32</code> for the one NAS at that address. This grant also reaches the gateway's virtual address. A whole <code>/24</code> would include other hosts. Check the client has no overlapping route. The gateway needs TUN, IPv4 forwarding and nftables. Review and start the local adapter plan. The final hop from the gateway to the NAS depends on the application's encryption.</p>
-<p>To withdraw access, remove the affected peer or grant and verify the route disappears while other peers continue to work. <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">Detailed adapter commands and rollback</a>.</p>
+<h2 id="3-who-can-reach-whom-in-a-three-device-network">3. Who can reach whom in a three-device network?</h2>
+<figure><img src="images/family-isolation.png" loading="lazy" alt="Enable a laptop and phone with member access initially off" /></figure>
+<p>On the home PC in personal mode choose <strong>共享此设备 → 虚拟组网</strong>. Select <strong>①</strong> the laptop and <strong>②</strong> the phone. Two phones work the same way. <strong>③ 允许成员互访</strong> appears once you select at least two peers.</p>
+<figure><img src="images/family-forward.png" loading="lazy" alt="Member forwarding on, optional direct paths under advanced settings, and adapter review" /></figure>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>On the home PC</th>
+<th>Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Both devices can reach only the home PC</td>
+<td>Leave <strong>① 允许成员互访</strong> off</td>
+<td>Each talks to the PC separately</td>
+</tr>
+<tr>
+<td>All three devices can reach each other</td>
+<td>Enable <strong>①</strong> and keep other defaults</td>
+<td>The PC forwards unicast between members</td>
+</tr>
+<tr>
+<td>Prefer a direct connection between members</td>
+<td>Enable <strong>①</strong>, expand <strong>高级选项</strong>, then turn on <strong>② 优先直连</strong></td>
+<td>The PC coordinates QUIC and forwards traffic if that path fails</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>Choose <strong>③ 保存并检查网卡</strong>. Review the plan and start the adapter. Select only mutually trusted members since services on virtual addresses may become reachable.</li>
+<li>On both receivers, connect to the PC and add the network. Each device reviews its own routes and starts its adapter or system VPN. Members need no separate pairing or approval of each other.</li>
+<li>Find the <strong>virtual IPs</strong> in the network details. On the phone open a service on the laptop using its virtual IP. The IP stays the same across direct and forwarded paths. Keep the PC online. Direct mode discloses connection addresses to the peers.</li>
+</ol>
+<p>Linux uses TUN, Windows uses Wintun with UAC, macOS uses utun and Android uses the system VPN. Stop a conflicting VPN first. For a service listening only on loopback, or for Moonlight alone, see <a href="remote-access.html">app forwarding</a>.</p>
+<h2 id="4-reach-one-nas-or-another-private-subnet">4. Reach one NAS or another private subnet</h2>
+<figure><img src="images/advanced-network.png" loading="lazy" alt="Specify a single address or a narrowly scoped destination network" /></figure>
+<p>On a Linux or OpenWrt gateway choose <strong>共享此设备 → 家庭内网</strong> in personal mode or <strong>添加映射 → 点对网访问</strong> in advanced mode. The gateway needs TUN, IPv4 forwarding, nftables and a working route to the destination.</p>
+<ul>
+<li><strong>One NAS.</strong> Enter <code>192.168.5.20/32</code> at <strong>①</strong>, allowing only the phone. Review and start both adapters. Connect to the original NAS address, <code>192.168.5.20</code>. Use application encryption on the final hop.</li>
+<li><strong>Another subnet.</strong> If the PC has address <code>192.168.10.20</code>, first verify a specific route via <code>192.168.10.1</code> to <code>192.168.5.0/24</code>. Then share that subnet. A default route alone is insufficient. Avoid overlapping networks on the phone. Destination firewalls still apply.</li>
+<li><strong>Scope.</strong> The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.</li>
+</ul>
+<h2 id="5-dual-stack-discovery-and-exits">5. Dual stack, discovery and exits</h2>
+<figure><img src="images/advanced-stack.png" loading="lazy" alt="Dual stack, discovery and the optional MTU field in the advanced network dialog" /></figure>
+<p>Upgrade both peers. In advanced mode choose <strong>添加映射 → 家庭网络</strong> or <strong>双机组网</strong>, then expand <strong>高级选项</strong>. Leave IPv4 selected for a regular network.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>① 双栈</strong></td>
+<td>An additional IPv6 host route per authorized peer. The underlying transport can independently use IPv6</td>
+</tr>
+<tr>
+<td><strong>② 双栈与发现</strong></td>
+<td>Limited UDP broadcast, mDNS and selected multicast. If discovery fails, enter the virtual IP manually</td>
+</tr>
+<tr>
+<td><strong>③ MTU</strong></td>
+<td>1420 by default, adjustable from 1280 to 1500. A shared adapter uses the smallest value</td>
+</tr>
+<tr>
+<td>隔离网桥</td>
+<td>A dedicated TAP bridge between two Linux or OpenWrt hosts. Carries restricted traffic only. Keep it off physical LANs</td>
+</tr>
+<tr>
+<td>公网出口</td>
+<td>A Linux or OpenWrt gateway provides public IPv4 egress to Android or one separate non-root Linux UID, with explicit local approval</td>
+</tr>
+</tbody>
+</table></div>
+<p>IPv6 and DNS settings remain unchanged. There is no kill switch. Disconnecting restores the original route. See the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/verification/virtual-networks.en.md">route limits and commands</a> and <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">adapter guide</a>.</p>
 </article><div class="pager"><div><small>Previous</small><a href="android.html"><span>06</span>Android walkthrough</a></div>
 <div><small>Next →</small><a href="command-line.html"><span>08</span>Command line</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
-<aside><h4>On this page</h4><a href="#1-invite-and-verify-a-guest">1. Invite and verify a guest</a><a href="#2-publish-or-connect-to-an-application">2. Publish or connect to an application</a><a href="#3-connect-three-peers">3. Connect three peers</a><a href="#4-reach-just-the-nas">4. Reach just the NAS</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Markdown ↗</a></aside></div>
+<aside><h4>On this page</h4><a href="#1-invite-and-verify-a-guest">1. Invite and verify a guest</a><a href="#2-publish-or-connect-to-an-application">2. Publish or connect to an application</a><a href="#3-who-can-reach-whom-in-a-three-device-network">3. Who can reach whom in a three-device network?</a><a href="#4-reach-one-nas-or-another-private-subnet">4. Reach one NAS or another private subnet</a><a href="#5-dual-stack-discovery-and-exits">5. Dual stack, discovery and exits</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

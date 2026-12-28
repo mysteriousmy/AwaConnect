@@ -12,22 +12,62 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html" aria-current="page"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 04</div>
-<h1>Use one device account</h1><p>Start from <a href="self-hosting.html">an initialized center</a>. For two devices without a center see <a href="first-connection.html">independent pairing</a>.</p>
-<h2 id="1-enroll-a-new-device">1. Enroll a new device</h2>
-<figure><img src="images/center-add.png" loading="lazy" alt="Center login QR, center card and command-line instructions" /></figure>
-<p>On the personal dashboard click <strong>添加设备</strong>. Choose <strong>① 显示二维码</strong>. On the new device scan it, compare the center address and fingerprint, enter the <strong>device password</strong>, and pick a useful name. The login QR carries the center and account details. You still supply the password. Alternatively <strong>②</strong> copies a center card and <strong>③</strong> shows CLI instructions.</p>
-<figure><img src="images/center-approve.png" loading="lazy" alt="Approval by digits, PNG, manager permission and explicit confirmation" /></figure>
-<p>Use the admin dashboard for the first request. Inspect the device and compare <strong>①</strong> with the eight digits on its screen within ten minutes. <strong>②</strong> reads the new device's confirmation PNG locally. Check the device fingerprint before approving. <strong>③</strong> is optional and empowers this device to approve future requests. Choose <strong>④ 确认加入</strong>. Repeat on the next device. An approved manager can also scan its confirmation QR.</p>
-<p>Already have devices in advanced mode? Choose <strong>迁入</strong> for a device you own. The center shows a transfer code and the existing client reads it. This direction is reversed compared with a new-device approval. Leave guest devices in advanced mode.</p>
-<h2 id="2-share-the-host">2. Share the host</h2>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 04</div>
+<h1>Use one device account</h1><p><a href="self-hosting.html">Initialize the center and set a device account</a> first. Make your usual Android phone the <strong>manager</strong>. When you sign in on another computer, scan its confirmation QR on the phone and tap <strong>Confirm</strong>. That saves typing an eight-digit code each time. For a setup without a center, use <a href="first-connection.html">independent pairing</a>.</p>
+<h2 id="1-make-the-phone-your-manager">1. Make the phone your manager</h2>
+<h3 id="starting-with-an-empty-device-list">Starting with an empty device list</h3>
+<figure><img src="images/center-add.png" loading="lazy" alt="Show the center login QR, copy a center card or follow CLI instructions" /></figure>
+<ol>
+<li>Open <strong>添加设备 → ① 显示二维码</strong> on the personal dashboard. Scan the login QR from the upper right of the AwaConnect home screen on your phone. Verify the center, fingerprint and account, enter the <strong>device password</strong>, name your phone and sign in. This QR fills the center and account only. You can also copy a card at <strong>②</strong> or expand the CLI instructions at <strong>③</strong>.</li>
+<li>Open <strong>确认设备</strong> in the dashboard. Compare the pending request with the name and full device key fingerprint shown on the phone under <strong>核对完整指纹</strong>. Keep your administrator password for dashboard sign-in only.</li>
+</ol>
+<figure><img src="images/center-approve.png" loading="lazy" alt="Confirm the phone and allow it to approve future applications" /></figure>
+<ol start="3">
+<li>In <strong>①</strong>, enter the eight digits shown on the phone. Alternatively, use <strong>②</strong> to read its confirmation QR from a PNG. <strong>Check ③ 允许这台设备确认以后的加入申请</strong> to let this device approve future requests, then click <strong>④ 确认加入</strong>. Look for <strong>管理设备</strong> on the phone.</li>
+</ol>
+<h3 id="if-your-phone-has-already-joined">If your phone has already joined</h3>
+<figure><img src="images/manager-change.png" loading="lazy" alt="Open the existing phone on the dashboard and choose Set as manager" /></figure>
+<p>In the center's personal dashboard open <strong>我的设备</strong>, select your phone, click <strong>① 设为管理设备</strong>, then <strong>确认变更</strong>. You can keep the same identity and settings. Only one device can approve requests. The former manager loses that role. If you lose your phone, revoke the old phone in the dashboard and choose a replacement.</p>
+<h2 id="2-scan-a-new-computer-with-your-phone">2. Scan a new computer with your phone</h2>
+<figure><img src="images/center-confirm-code.png" loading="lazy" alt="On the new laptop, show the confirmation QR and check the full fingerprint" /></figure>
+<p><strong>New computer.</strong> Open <strong>个人登录</strong>, enter the trusted center URL or card, the same device account and its password. Give the computer a recognizable name. After signing in, click <strong>① 显示确认二维码</strong> on the pending card. <strong>② 核对完整指纹</strong> shows its full device key fingerprint.</p>
+<figure><img src="images/manager-scan.png" loading="lazy" alt="Open the new request, scan the laptop screen or choose the image in Photos" /></figure>
+<p><strong>Manager phone.</strong> Under <strong>我的设备 → 新设备申请</strong>, tap <strong>①</strong> for your new computer. Choose <strong>② 扫一扫</strong> and point the camera at the computer screen. The scanner on the home screen works too. If the computer is elsewhere, send the image privately and select <strong>③ 从相册识别</strong>.</p>
+<figure><img src="images/manager-done.png" loading="lazy" alt="Check the fingerprint and confirm, then find the online computer in the device list" /></figure>
+<p>The phone fills the code for you. Compare the name and <strong>① device key fingerprint</strong>, then tap <strong>② 确认加入</strong>. The computer appears online at <strong>③</strong>. Choose which apps to share with it next. <strong>Approval alone grants no access to remote desktop or LAN services.</strong></p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Purpose</th>
+<th>Show the QR on</th>
+<th>Scan it with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fill the center and account</td>
+<td>Dashboard or an existing personal device</td>
+<td>New device, then enter the device password</td>
+</tr>
+<tr>
+<td>Approve a new device</td>
+<td>The new computer under 显示确认二维码</td>
+<td>Manager phone, then explicitly confirm</td>
+</tr>
+</tbody>
+</table></div>
+<p>A confirmation code lasts ten minutes. Sign in again on the new device if it expires. For a missing request, check the center and account on both devices. The phone must be online and show <strong>管理设备</strong>. Dashboard approval remains available. Approve only your own requests and keep QR images private. The examples show expired codes from an isolated test.</p>
+<p>To move an existing personal machine from advanced mode, choose <strong>迁入已登记的设备</strong> on the dashboard. Show the transfer code there and scan it on the old device. Keep guests in advanced mode.</p>
+<h2 id="3-share-the-host">3. Share the host</h2>
 <figure><img src="images/personal-home.png" loading="lazy" alt="Share this device, choose the peer, monitor traffic" /></figure>
 <p>On the home PC choose <strong>① 共享此设备 → 应用共享</strong>. <strong>②</strong> is the other computer on your account. <strong>③</strong> shows the current computer's last 60 seconds of traffic. Running a remote desktop server on the home computer is a prerequisite for this example.</p>
+<figure><img src="images/traffic-peers.png" loading="lazy" alt="Traffic by peer" /></figure>
+<p>The top chart combines application traffic. ① Android and ② Windows show separate download ↓ and upload ↑ rates from this device’s perspective. Select a device name for its own 60-second history. This example uses independent pairing. Center accounts use the same display.</p>
 <figure><img src="images/personal-share.png" loading="lazy" alt="Choose RDP, a receiver and optional offline access" /></figure>
 <p>Pick <strong>① 远程桌面</strong>. Enable <strong>②</strong> only for your laptop. Leave <strong>③</strong> off unless you want offline access. Select <strong>④ 开始共享</strong>. Other presets include SSH, VNC and Moonlight.</p>
 <figure><img src="images/shared-device.png" loading="lazy" alt="The receiving computer can accept a new share here" /></figure>
 <p>A new share opens the <strong>可用服务</strong> window on the receiving client. Finish any active dialog first. Choose <strong>① 一键连接</strong>. Then point your RDP client at <code>127.0.0.1:23389</code> on that same computer. Use the host's operating-system credentials.</p>
-<h2 id="3-remove-access">3. Remove access</h2>
+<h2 id="4-remove-access">4. Remove access</h2>
 <figure><img src="images/center-devices.png" loading="lazy" alt="Add devices, manage advanced settings or stop one share" /></figure>
 <p><strong>①</strong> starts another enrollment. <strong>②</strong> opens the advanced dashboard. <strong>③ 停止共享</strong> ends that grant. You can also disable or delete a share at the host. After the receiver retrieves a verified, complete catalog, it removes withdrawn entries and stops listening. A disconnected device can lag until it reconnects. To stop an entry only on the receiving device, remove the local entry there.</p>
 <h2 id="when-the-center-is-offline">When the center is offline</h2>
@@ -41,5 +81,5 @@
 </article><div class="pager"><div><small>Previous</small><a href="docker.html"><span>03</span>Docker &amp; Compose</a></div>
 <div><small>Next →</small><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
-<aside><h4>On this page</h4><a href="#1-enroll-a-new-device">1. Enroll a new device</a><a href="#2-share-the-host">2. Share the host</a><a href="#3-remove-access">3. Remove access</a><a href="#when-the-center-is-offline">When the center is offline</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode.md">Markdown ↗</a></aside></div>
+<aside><h4>On this page</h4><a href="#1-make-the-phone-your-manager">1. Make the phone your manager</a><a href="#2-scan-a-new-computer-with-your-phone">2. Scan a new computer with your phone</a><a href="#3-share-the-host">3. Share the host</a><a href="#4-remove-access">4. Remove access</a><a href="#when-the-center-is-offline">When the center is offline</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

@@ -12,8 +12,10 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html" aria-current="page"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 12</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 12</div>
 <h1>Troubleshoot the path in order</h1><p><a href="android.html">Android walkthrough →</a></p><p>Start with one real request, for example a connection from your SSH client. Find the first step below that fails. Reinstalling or resetting the device erases useful evidence and can discard its identity.</p>
+<h2 id="the-new-computer-is-waiting-for-approval">The new computer is waiting for approval</h2>
+<p>Open the center dashboard and check the manager badge on your phone. If needed, select the phone and choose <strong>设为管理设备 → 确认变更</strong>. On the new computer choose <strong>显示确认二维码</strong>. The phone scans that QR and approves the matching request. A login QR fills account details only. <a href="personal-mode.html">Screenshots and the ten-minute expiry</a>.</p>
 <h2 id="what-does-the-status-mean">What does the status mean?</h2>
 <div class="matrix"><table>
 <thead>
@@ -51,7 +53,77 @@
 </table></div>
 <figure><img src="images/punching.png" loading="lazy" alt="Device connection progress, current retry round and Cancel" /></figure>
 <p>Use <strong>① 取消连接</strong> to cancel the current attempt. Changing networks can invalidate an address or NAT mapping. A second attempt may reuse a fresh address. There is no permanent hole guaranteed by one successful attempt.</p>
+<h2 id="inspect-a-coordinated-ipv4-connection">Inspect a coordinated IPv4 connection</h2>
+<ol>
+<li>On the phone, choose <strong>连接</strong> (Connect) next to the computer and add Moonlight once. Later, open Moonlight directly. With the center online and both clients up to date, automatic mode can coordinate a fresh connection for saved loopback entries. Concurrent TCP and UDP listeners for the same peer share the setup. A reply from port 47989 confirms access to the host control interface. Check the most recent access for the transport and test video quality in a stream.</li>
+<li>Open connection settings and scroll to the latest attempt. After trying the main path, compatible clients can register up to eight and 24 IPv4 UDP sockets in two rounds. If one end changes its public port, the first round can use 24. If both ends do, updated 64-bit clients with enough resources can register up to 41 sockets per round, including the primary. After a complete round without a reply, v0.2.0 can use additional local sockets to reach the same registered peer addresses. Retired sockets only listen. You do not need to enter a port range. Reduce retries if your router struggles with many simultaneous mappings. Relay-only, TCP-only and fixed UDP settings disable temporary sockets.</li>
+<li>Under <strong>IPv4 打洞失败后重试次数</strong>, choose up to four retries. The default is two retries after the initial attempt. Each retry requests a fresh grant and verifies current bindings. Some sockets stay open briefly for replies. In a local simulation with all direct paths blocked, fallback took about 12 seconds at the default and 4 seconds with retries off. Network conditions affect these times. If an app times out sooner, tap Connect in AwaConnect first.</li>
+<li><strong>重试 1/2</strong> means the first of two extra attempts. The panel times the latest attempt only. <strong>候选到达</strong> shows when the center supplied the candidate list for a round. <strong>交叉配对</strong> shows checks that used a second combination of the same observed ports. The pair totals already include these checks. The center may ask both clients to wait up to four seconds. This wait does not use a retry. A local receive count of zero can still result in a reverse connection. Check the authenticated path and the last access. Each application stream requires its own authorization even on a reused connection.</li>
+<li>If the connection used a relay, consider enabling automatic router mapping on a network you administer. A first-hop lease means there is another NAT upstream. It does not guarantee public reachability.</li>
+</ol>
+<p>An optional one-time comparison asks <a href="https://developers.cloudflare.com/realtime/turn/">Cloudflare STUN</a> for the mapping of the same socket. Cloudflare sees the public IP and UDP port. The candidate expires within 55 seconds. Observing two ports on one center IP alone cannot determine how the mapping varies across different IPs. In the CLI use <code>awaconnect nat --json</code> to inspect the latest attempt or <code>awaconnect nat --compare --json</code> to request the comparison.</p>
+<h2 id="independent-pairs-after-a-network-change">Independent pairs after a network change</h2>
+<p>Select the peer's name, then <strong>网络诊断</strong> (network diagnostics). A website can show the IPv4 address used to access that website. QUIC also needs a reachable UDP port. A router or carrier may allocate different ports for different destinations.</p>
+<figure><img src="images/ipv4-path.png" loading="lazy" alt="Update an existing pairing's address or open discovery settings" /></figure>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No public IPv4 for the peer</td>
+<td>While a direct IPv6 or LAN path still works, choose <strong>② 独立寻址设置</strong> to prepare a backup.</td>
+</tr>
+<tr>
+<td>Local address found but both devices have lost contact</td>
+<td>On each new network use <strong>① 更新连接地址</strong>. Privately exchange and import both signed address codes. A valid pairing keeps its original identity and grants.</td>
+</tr>
+<tr>
+<td>STUN unavailable, DNS failed or private address only</td>
+<td>Check proxy and UDP rules. Try a trusted custom server or a helper. QR codes can still carry local and IPv6 addresses.</td>
+</tr>
+<tr>
+<td>曾验证可达</td>
+<td>A path was verified within the last 24 hours. A network change or expired mapping can invalidate it. Check <strong>当前路径</strong> during an application transfer for the current path.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="a-cross-network-qr-request-times-out">A cross-network QR request times out</h3>
+<p>If both devices use automatic IPv4 discovery, use a reply QR code or file. Aim to return the reply within 30 seconds. Temporary addresses expire after at most 90 seconds. If both devices moved, generate one address code on each device and import the other device’s code. An active share for that device can use the new addresses immediately. Open the saved app entry without recreating the share or pairing. If neither device can reach the other or deliver fresh addresses, use a shared helper.</p>
+<h3 id="prepare-a-backup-while-connected">Prepare a backup while connected</h3>
+<figure><img src="images/ipv4-options.png" loading="lazy" alt="Select automatic discovery and save on each device, or create a helper command" /></figure>
+<p>Update both clients and allow direct QUIC. Under <strong>设置 → 独立寻址</strong>, choose <strong>① 自动</strong> and <strong>② 保存探测设置</strong> on both devices. Discovery is off by default. Automatic mode uses <a href="https://developers.cloudflare.com/realtime/turn/">Cloudflare STUN</a>, which can see your public IP and UDP port. To use a server you trust instead, choose <strong>自建</strong>, enter its IPv4 endpoint and enable automatic probing.</p>
+<p>Open the peer's shared services and leave the connection open for a few seconds. The devices use their existing encrypted QUIC channel to exchange candidates and verify a backup. STUN alone cannot introduce two disconnected devices.</p>
+<h3 id="use-a-shared-helper-when-both-endpoints-move">Use a shared helper when both endpoints move</h3>
+<p>Choose <strong>③ 生成辅助节点部署命令</strong> in the preceding screenshot. If you already have a trusted helper card, scan or paste it on both devices.</p>
+<figure><img src="images/ipv4-helper.png" loading="lazy" alt="Enter the host address, select a paired peer and copy the helper command" /></figure>
+<ol>
+<li>Enter <strong>① the public IPv4 address</strong> of a reachable Linux host. The address shown is an example. Put the <code>awaconnect</code> client binary on that machine and allow TCP and UDP on port 7460.</li>
+<li>Select <strong>② paired devices</strong> to include. The current device is included automatically. The command contains public device IDs. Keep all required IDs when updating the list.</li>
+<li>Choose <strong>③ 复制部署命令</strong> and run it in the binary's directory on the server. Keep the process running and reuse the same <code>awa-helper</code> directory on restart. Scan or paste the same helper card on both endpoints and verify its fingerprint over a trusted channel.</li>
+</ol>
+<p>The helper coordinates mutually authorized peers. Application data stays off the helper by default. A restricted endpoint can try a reverse QUIC connection to a reachable initiator. If both networks strictly filter incoming traffic or block UDP, a relay may still be necessary. Helper relay requires the server's <code>--relay</code> flag, both devices' consent and a transport policy permitting relay.</p>
+<h3 id="does-the-helper-carry-my-stream">Does the helper carry my stream?</h3>
+<p>While the application is sending traffic, check <strong>网络诊断 → 当前路径</strong> (current path). Both examples use a helper for discovery. Only the session on the right sends application traffic through it. These screenshots show isolated lab networks, so the displayed latency does not predict mobile performance.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Direct path, helper for discovery</th>
+<th>Relay path, helper for discovery and traffic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="images/ipv4-reverse.png" loading="lazy" alt="Helper address with a direct IPv4 QUIC session" /></td>
+<td><img src="images/ipv4-relay.png" loading="lazy" alt="Helper address with an independent relay session" /></td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</h2>
+<p>If both devices allow TCP and simultaneous open, a compatible independent helper can exchange observed TCP endpoints. A file-only exchange needs automatic discovery using a custom STUN service that also supports TCP on the configured port. Local port sharing is available on Linux, Android, macOS and OpenWrt. You can still enter a reachable TCP address manually.</p>
 <p><strong>Allowing TCP makes the peer listen. The other device still needs the correct reachable IP and TCP port.</strong> A working UDP address is insufficient. Update both agents and restart the background services. A paired client can exchange listener information over an existing or temporary authenticated QUIC control channel. Pinning TCP keeps the application's data on TCP. If both peers allow simultaneous open, they can also try dialing each other.</p>
 <ol>
 <li>On the same trusted LAN allow LAN rediscovery on both sides. Reopen the catalog. Check for guest isolation and host firewall restrictions.</li>
@@ -102,5 +174,5 @@
 </article><div class="pager"><div><small>Previous</small><a href="updates.html"><span>11</span>Themes &amp; updates</a></div>
 <div><small>Next →</small><a href="downloads.html"><span>13</span>Downloads</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
-<aside><h4>On this page</h4><a href="#what-does-the-status-mean">What does the status mean?</a><a href="#both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</a><a href="#other-frequent-issues">Other frequent issues</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Markdown ↗</a></aside></div>
+<aside><h4>On this page</h4><a href="#the-new-computer-is-waiting-for-approval">The new computer is waiting for approval</a><a href="#what-does-the-status-mean">What does the status mean?</a><a href="#inspect-a-coordinated-ipv4-connection">Inspect a coordinated IPv4 connection</a><a href="#independent-pairs-after-a-network-change">Independent pairs after a network change</a><a href="#both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</a><a href="#other-frequent-issues">Other frequent issues</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

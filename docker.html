@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html" aria-current="page"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 03</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 03</div>
 <h1>Run the center in Docker</h1><p>One Linux x64 or ARM64 host can coordinate your home computer and phone. For a new installation, choose one path below. If you already have a center, skip to <strong>Upgrades</strong> and keep its original state.</p>
 <div class="matrix"><table>
 <thead>
@@ -51,7 +51,7 @@ docker compose ps
 <p>The installer selects the Linux archive for this CPU, checks it against a SHA-256 digest embedded in the installer, then builds locally. Trust the script's source before running it. For offline installation <a href="updates.html">verify</a> and extract a Linux server archive yourself. Run <code>sh start.sh connect.example.org</code> from its top directory and stay in that directory for the following commands. This build requires no base image download.</p>
 <ul>
 <li>For a local trial, substitute <code>127.0.0.1</code>. To change ports on a fresh install use <code>sh install.sh connect.example.org 8443 8450</code>. The last two arguments are the device and local admin ports respectively.</li>
-<li>For remote access the script publishes <strong>TCP and UDP 7443</strong> on all IPv4 interfaces. Allow or forward those ports at your host, cloud firewall and router as needed. <strong>TCP 7450</strong> is published on the host's loopback interface only. The admin service listens on the container bridge. Keep untrusted containers off that network.</li>
+<li>For remote access the updated script publishes <strong>TCP 7443</strong>, <strong>UDP 7443</strong> and <strong>UDP 7444</strong> on all IPv4 interfaces. Allow or forward those ports at your host, cloud firewall and router as needed. <strong>TCP 7450</strong> is published on the host's loopback interface only. The admin service listens on the container bridge. Keep untrusted containers off that network.</li>
 <li><code>healthy</code> in <code>docker compose ps</code> means the center passed its local TLS and device API check. Test a second connection over mobile data to confirm the external path.</li>
 </ul>
 <h2 id="2-sign-in-and-add-devices">2. Sign in and add devices</h2>
@@ -187,7 +187,11 @@ docker compose up -d --no-build --wait
 </tr>
 <tr>
 <td><code>AWA_QUIC_PORT</code></td>
-<td>Off by default. <code>quic.yaml</code> uses UDP 7444. Enable relaying and use a different UDP port from STUN</td>
+<td>UDP 7444 for fresh installs with relay enabled. Leave unset for console control. A value pins the listener and matching Compose mapping. Keep it separate from both UDP discovery ports. Use <code>no-quic.yaml</code> to disable it.</td>
+</tr>
+<tr>
+<td><code>AWA_STUN_ALT_PORT</code></td>
+<td>Dedicated port off by default. <code>stun-alt.yaml</code> uses UDP 7445. Enable the primary STUN listener and choose a port distinct from both STUN and QUIC relay</td>
 </tr>
 <tr>
 <td><code>AWA_DATABASE_CA</code></td>
@@ -218,26 +222,33 @@ AWA_DATABASE_CA=/run/db/ca.crt
 <p>Include the same file on every recreation. Database connection settings persist in the private state directory. Back up the external database along with the center's keys, certificates and configuration.</p>
 <h2 id="6-options-and-daily-operations">6. Options and daily operations</h2>
 <p>Use the overlays you need from the extracted directory and keep the same combination on each <code>up</code>. With multiple <code>!override</code> lists the last one replaces earlier port lists. Review the resulting mappings before starting.</p>
-<pre><code class="language-sh">docker compose -f compose.yaml -f quic.yaml up -d --build --wait
+<p>Packages with <code>no-quic.yaml</code> publish UDP 7444 by default. Upgrades retain existing settings. Enable <strong>实例设置 → QUIC 中继 → 设置端口</strong> and allow that UDP port through host and cloud firewalls. Match the published port to the listener. Console changes cannot edit Docker mappings. For a new install on UDP 8444 run <code>sh start.sh connect.example.org 7443 7450 8444</code>. For an existing deployment set <code>AWA_QUIC_PORT=8444</code> in <code>.env</code> and recreate with <code>docker compose up -d --wait</code>.</p>
+<p>To remove the QUIC listener and mapping while keeping the other relay transports, use this overlay.</p>
+<pre><code class="language-sh">docker compose -f compose.yaml -f no-quic.yaml up -d --build --wait
 docker compose exec -T center /opt/awaconnect/awaconnect-server health
 docker compose exec -T center /opt/awaconnect/awaconnect-server info
 docker compose logs --tail 50 center
 </code></pre>
 <ul>
 <li><code>headless.yaml</code> disables admin access and its port. <code>admin.yaml</code> offers local setup and admin via a private Unix socket. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">admin access and reverse proxy</a>.</li>
-<li><code>no-stun.yaml</code> disables UDP discovery on first installation, which may reduce direct connectivity. <code>quic.yaml</code> publishes a separate UDP relay port. Allow only the ports you use.</li>
+<li><code>no-stun.yaml</code> disables UDP discovery on first installation, which may reduce direct connectivity. <code>quic.yaml</code> remains available to pin the port for an older instance. Omit it on a new install. Avoid port 0 in the base Compose <code>.env</code>.</li>
 <li>If login fails check that you used the administrator password. To recover access run <code>docker compose exec -T center /opt/awaconnect/awaconnect-server admin-code</code> privately on the host, then change your password.</li>
 </ul>
+<p>With primary STUN and QUIC relay enabled, updated clients can compare IPv4 mappings on the two UDP ports already published. No extra port or third-party service is required. Direct traffic still travels between devices. If only one observation arrives, clients continue with the information they have.</p>
+<p>To run without QUIC relay or separate the two services, add <code>stun-alt.yaml</code>. The dedicated observer takes precedence and defaults to UDP 7445. In either setup, these observations show what happens when the destination port changes on the same IP. They cannot predict the result for a different destination IP.</p>
+<pre><code class="language-sh">docker compose -f compose.yaml -f stun-alt.yaml up -d --build --wait
+</code></pre>
+<p>Keep any other overlays you already use. Allow the selected UDP port in your host and cloud firewalls and keep the external and internal port numbers identical. To disable it, remove the overlay, recreate the container and remove the corresponding firewall rule.</p>
 <h2 id="7-docker-engine-only">7. Docker Engine only</h2>
 <p>From the extracted Linux archive use Bash to supply a temporary password for initialization. Create a separate device account after signing in.</p>
-<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.1.2 .
+<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.2.0 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.1.2 bootstrap
+  awaconnect-server:0.2.0 bootstrap
 unset AWA_ADMIN_PASSWORD
 </code></pre>
 <p>After successful initialization, start the service. Standalone Docker defaults to no admin listener. These flags explicitly publish the console to loopback.</p>
@@ -245,10 +256,10 @@ unset AWA_ADMIN_PASSWORD
   --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
   --cap-drop ALL --security-opt no-new-privileges=true \
   -v awa-state:/state -e AWA_SETUP=false \
-  -p 7443:7443/tcp -p 7443:7443/udp \
+  -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.1.2
+  awaconnect-server:0.2.0
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 </code></pre>
 <h2 id="8-upgrades-and-troubleshooting">8. Upgrades and troubleshooting</h2>

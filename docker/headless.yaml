@@ -8,3 +8,4 @@ services:
     ports: !override
       - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
       - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}/udp"
+      - "${AWA_BIND:-127.0.0.1}:${AWA_QUIC_PORT:-7444}:${AWA_QUIC_PORT:-7444}/udp"

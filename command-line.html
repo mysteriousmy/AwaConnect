@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html" aria-current="page"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 08</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 08</div>
 <h1>Use AwaConnect from a terminal</h1><p><a href="android.html">Android walkthrough →</a></p><p>The standalone <code>cli-*</code> archive contains the command-line client and background service. In a desktop package the same executable lives in <code>agent/</code>, or in <code>AwaConnect.app/Contents/Helpers/</code> on macOS. Add its directory to PATH. On OpenWrt use <code>awactl</code> for client commands and procd to manage the service.</p>
 <h2 id="pc-terminal-to-phone-ui">PC terminal to phone UI</h2>
 <p>Run these commands as the same OS user. <code>start</code> reuses an existing service. It sets a name only on first initialization. A desktop with the same data directory can join the running agent later.</p>
@@ -20,7 +20,8 @@
 awaconnect pair
 </code></pre>
 <p>If the terminal is too narrow use <code>awaconnect pair --png invite.png --out desk.awapair</code> <strong>instead</strong>. Keep invitations private. The invitation lasts ten minutes. <code>pair --days 7</code> sets the resulting pairing lifetime, with 1, 7 and 30 as choices.</p>
-<p>On the phone follow <a href="first-connection.html">the illustrated scanner steps</a>. Send a request. Back on the computer read the current pairing code.</p>
+<p>On the phone follow <a href="first-connection.html">the illustrated scanner steps</a>. On IPv4, return the response file privately. Use <code>awaconnect pair-inspect --file reply.awapair</code>, compare the full response fingerprint with the phone, then use <code>awaconnect pair-import --file reply.awapair --fingerprint &quot;$checked_fingerprint&quot;</code>. This completes manual pairing.</p>
+<p>For direct delivery on the same trusted Wi-Fi choose <strong>尝试直接发送</strong>. Send a request. Back on the computer read the current pairing code.</p>
 <pre><code class="language-bash">awaconnect ls
 </code></pre>
 <p>Compare all eight hexadecimal characters with the other screen. Run <code>awaconnect accept &lt;matching-code&gt;</code> with the actual code. Use <code>cancel-pair</code> for an unexpected device. Then share a running application, replacing Phone with the device's real name.</p>
@@ -54,7 +55,8 @@ awaconnect close Notes
 # Alternatively
 awaconnect auth https://panel.example.org home
 </code></pre>
-<p>Approve the first device in the center. A new device can run <code>awaconnect qr approval --png request.png</code>. A manager may compare that application with <code>ls</code> and run <code>awaconnect approve Phone</code>, entering the decimal code from the requesting device. Use <code>deny Phone</code> for an unfamiliar request. A manager may also preview the PNG with <code>scan</code> before deliberately using <code>--apply</code>.</p>
+<p>Approve the first device in the center. A manager may compare that application with <code>ls</code> and run <code>awaconnect approve Phone</code>, entering the decimal code from the requesting device. Use <code>deny Phone</code> for an unfamiliar request. A manager may also preview the PNG with <code>scan</code> before deliberately using <code>--apply</code>.</p>
+<p><strong>CLI computer and Android manager.</strong> On the new computer run <code>awaconnect qr approval --png request.png</code> while login is pending. Display the PNG, then <a href="personal-mode.html">scan it with your management phone</a> or read it from Photos. Confirm only after checking the device. Remove the image when finished.</p>
 <h2 id="advanced-controls">Advanced controls</h2>
 <div class="matrix"><table>
 <thead>
@@ -79,6 +81,10 @@ awaconnect auth https://panel.example.org home
 <tr>
 <td>Generate a QR</td>
 <td><code>qr me</code>, <code>qr share Moonlight</code>, <code>qr login</code>, <code>qr approval</code>, <code>qr invite FILE</code>, <code>qr pair FILE</code> or <code>qr helper</code>. Add <code>--png FILE</code>.</td>
+</tr>
+<tr>
+<td>Automatic IPv4 retries</td>
+<td><code>awaconnect paths --traversal-retries 2</code> on the initiating device, for a center or a compatible independent helper. Choose 0–4 retries after the first attempt. Inspect the result with <code>awaconnect nat --json</code>.</td>
 </tr>
 <tr>
 <td>Direct protocol</td>

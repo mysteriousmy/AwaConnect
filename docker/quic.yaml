@@ -1,4 +1,5 @@
-# Enable the optional Quinn relay and publish its separate UDP port together.
+# Compatibility overlay for explicitly enabling QUIC on an existing instance.
+# New installs already publish this port without an overlay.
 services:
   center:
     environment:

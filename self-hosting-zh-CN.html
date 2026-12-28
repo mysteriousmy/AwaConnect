@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html" aria-current="page"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 02</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 02</div>
 <h1>从零部署中心服务</h1><p>多台设备长期使用、统一审批、直连困难时需要中继，可自建中心。使用独立配对可以跳过本章。希望自动初始化可选 <a href="docker-zh-CN.html">Docker 与 Compose</a>。原生运行请先下载并<a href="updates-zh-CN.html">校验</a>与主机架构匹配的<strong>服务端包</strong>。</p>
 <h2 id="1-选一个能长期保存数据的目录">1. 选一个能长期保存数据的目录</h2>
 <h3 id="windows-11-或-windows-server-2022-及以上">Windows 11 或 Windows Server 2022 及以上</h3>
@@ -64,7 +64,12 @@ cd &quot;$HOME/awa-center&quot;
 <tr>
 <td>UDP 7443</td>
 <td>地址探测</td>
-<td>启用时放行。可选 QUIC 中继另有监听配置</td>
+<td>启用时放行。与中继使用独立的 UDP 端口</td>
+</tr>
+<tr>
+<td>UDP 7444</td>
+<td>QUIC 中继</td>
+<td>新版官方包新装且允许中继时默认开启。云安全组、防火墙和容器都要允许同号 UDP 端口</td>
 </tr>
 <tr>
 <td>TCP 7450</td>
@@ -73,6 +78,9 @@ cd &quot;$HOME/awa-center&quot;
 </tr>
 </tbody>
 </table></div>
+<p>在「实例设置」或「中继服务」找到 <strong>QUIC 中继 → 设置端口</strong>。老实例保留原配置，打开后填 7444 或其他空闲端口。等 QUIC 中继连接结束再改端口。若保存的端口在重启后被占用，可在此重试或更换。使用 <code>--quic-port</code> 或 <code>AWA_QUIC_PORT</code> 时由启动配置控制，改配置后重启。容器还要<a href="docker-zh-CN.html">同步更改映射</a>。</p>
+<figure><img src="images/admin-quic.png" loading="lazy" alt="开启 QUIC 中继、核对端口并保存" /></figure>
+<p>在 <strong>①</strong> 开启 QUIC 中继，<strong>②</strong> 填实际要放行的 UDP 端口，点 <strong>③</strong> 保存。防火墙和容器映射要使用同一个端口。UDP 不通时，自动模式可退回设备 TCP 端口上的 HTTP/2 中继。</p>
 <p>完成初始化后可以使用 Nginx 或 OpenResty 反代管理页。建议单独域名，校验回源证书，按部署说明设置正确的 Host 和 Origin。设备入口保留实际可达的地址和端口。普通 HTTP 代理无法代替 UDP 探测。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">部署说明</a>和<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">中心后台</a>。</p>
 <h2 id="3-按需选择数据库">3. 按需选择数据库</h2>
 <figure><img src="images/center-storage.png" loading="lazy" alt="SQLite、PostgreSQL 和继续按钮" /></figure>
@@ -82,7 +90,7 @@ cd &quot;$HOME/awa-center&quot;
 <p>① 填管理员账号。② 设置 15 至 128 个字符的独立密码，用密码管理器保存。再次输入密码，点 <strong>③ 完成初始化</strong>。也能在这一步勾选同时设置个人设备账号。日常客户端使用设备账号。</p>
 <h2 id="5-加入第一台设备">5. 加入第一台设备</h2>
 <figure><img src="images/center-empty.png" loading="lazy" alt="个人模式管理首页的设置设备账号和高级模式" /></figure>
-<p>登录后台，点 <strong>① 设置设备账号</strong>。② 是高级管理入口。下一章讲<a href="personal-mode-zh-CN.html">首台设备审批</a>。需要开机自动运行时按 <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd 或容器部署</a>操作，指定刚刚初始化的同一份数据目录。</p>
+<p>登录后台，点 <strong>① 设置设备账号</strong>。② 是高级管理入口。推荐先添加自己的手机，勾选「允许这台设备确认以后的加入申请」。以后电脑登录，<a href="personal-mode-zh-CN.html">管理手机扫码即可批准</a>。需要开机自动运行时按 <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">systemd 或容器部署</a>操作，指定刚刚初始化的同一份数据目录。</p>
 </article><div class="pager"><div><small>上一篇</small><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a></div>
 <div><small>下一篇 →</small><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Self-hosting-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>

@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html" aria-current="page"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 07</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 07</div>
 <h1>高级模式、虚拟组网和点对网</h1><p>需要来宾接入、逐台互信、自定义端口或细粒度组网时使用高级模式。设置中的「个人模式」开关改变操作界面并保留原有授权。「切换网络」会换用另一套身份，当前连接会关闭。</p>
 <h2 id="1-邀请一台来宾设备">1. 邀请一台来宾设备</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="中心的邀请、查看中继和系统设置入口" /></figure>
@@ -32,15 +32,86 @@
 <p>访问端选 <strong>① 连接此设备</strong> 或「查看共享」。</p>
 <figure><img src="images/advanced-catalog.png" loading="lazy" alt="根据服务清单一键建立入口" /></figure>
 <p>点 <strong>① 一键连接</strong> 后查看本机入口的实际地址。端口冲突时，单个服务或远程桌面可改本机端口。固定多端口的应用也可以改走虚拟组网。</p>
-<h2 id="3-三台设备组网">3. 三台设备组网</h2>
-<p>在家中电脑的个人模式选择「共享此设备 → 虚拟组网」，选中办公室电脑和手机。在两个访问端分别添加网络。每一端都要检查本机网卡计划再启动。一台设备可以在同一张网卡上按目的地址选择对端。允许办公室电脑和手机访问家中电脑，不会额外赋予办公室电脑和手机互访的权限。按授权方向逐个测试实际应用。</p>
-<p>Linux 使用 TUN，Windows 需要随包的 Wintun 和 UAC，macOS 使用 utun，Android 使用系统 VPN 授权。先处理已有 VPN 冲突。若应用只绑定回环地址，虚拟 IP 不能直接访问它，可改用应用映射。</p>
-<h2 id="4-只访问-nas">4. 只访问 NAS</h2>
-<figure><img src="images/advanced-network.png" loading="lazy" alt="填写家庭局域网中要开放的精确网段" /></figure>
-<p>在直连家庭内网的 Linux 或 OpenWrt 网关上选「点对网访问」。如果 NAS 地址是 <code>192.168.50.20</code>，在 <strong>①</strong> 填 <code>192.168.50.20/32</code>。该授权也会开放网关的虚拟地址。填整个 <code>/24</code> 会包含更多主机。先确认访问端没有重叠路由。网关需具备 TUN、IPv4 转发和 nftables。核对网卡计划并启动，网关到 NAS 的最后一段仍需依靠应用自身的加密。</p>
-<p>撤销时移除对应设备的授权，检查相关路由消失、其他设备仍能访问。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">逐平台命令、检查和回退步骤</a>。</p>
+<h2 id="3-一台电脑和两部手机谁能访问谁">3. 一台电脑和两部手机，谁能访问谁</h2>
+<figure><img src="images/family-isolation.png" loading="lazy" alt="选中办公室笔记本和手机，允许成员互访开关默认关闭" /></figure>
+<p>在家中电脑的个人模式点「共享此设备 → 虚拟组网」，勾选两台已确认的设备。图中以 <strong>① 办公室笔记本</strong>、<strong>② 我的手机</strong> 为例，换成两部手机操作相同。选够两台后才会出现 <strong>③ 允许成员互访</strong>。</p>
+<figure><img src="images/family-forward.png" loading="lazy" alt="开启成员互访，展开高级选项可选直连，保存并检查网卡" /></figure>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>想达到的效果</th>
+<th>电脑上的操作</th>
+<th>数据走哪条路</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两台设备只访问家中电脑</td>
+<td>保持 <strong>① 允许成员互访</strong> 关闭</td>
+<td>各自与电脑通信，彼此隔离</td>
+</tr>
+<tr>
+<td>让三台设备互相访问</td>
+<td>打开 <strong>①</strong>，其余用默认值</td>
+<td>成员之间的单播由电脑转发</td>
+</tr>
+<tr>
+<td>想让两台成员尽量直连</td>
+<td>打开 <strong>①</strong>，展开「高级选项」，打开 <strong>② 优先直连</strong></td>
+<td>电脑协调 QUIC 直连，失败或路径失效时恢复转发</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>家中电脑点 <strong>③ 保存并检查网卡</strong>。核对计划，再同意启动。添加成员会开放其虚拟地址上的服务，只选可信设备。</li>
+<li>两个访问端分别点家中电脑旁的「连接」，找到该网络，添加后检查路由并启动网卡或系统 VPN。成员之间不需要再配对或逐个批准彼此。</li>
+<li>在共享详情查看各设备的<strong>虚拟 IP</strong>。在手机上用笔记本的虚拟 IP 连接一项已开启的服务，反向也可单独验证。切换转发与直连时沿用相同地址。协调主机要保持在线。直连时成员会知道彼此的连接地址。</li>
+</ol>
+<p>Linux 使用 TUN，Windows 使用 Wintun 并需要 UAC 确认，macOS 使用 utun，Android 使用系统 VPN。先处理其他 VPN 的冲突。应用只监听 <code>127.0.0.1</code> 时，改用应用映射。只用 Moonlight 串流可直接看<a href="remote-access-zh-CN.html">远程应用</a>。</p>
+<h2 id="4-手机访问家庭-nas-或另一个内网">4. 手机访问家庭 NAS 或另一个内网</h2>
+<figure><img src="images/advanced-network.png" loading="lazy" alt="指定要开放的地址或网段" /></figure>
+<p>在 Linux 或 OpenWrt 网关上，个人模式选「共享此设备 → 家庭内网」，高级模式选「添加映射 → 点对网访问」。发布端要能访问目标，且具备 TUN、IPv4 转发和 nftables。</p>
+<ul>
+<li><strong>只给一台 NAS</strong>。在图中 <strong>①</strong> 填 <code>192.168.5.20/32</code>，只允许自己的手机。核对两端计划，启动后访问 NAS 原地址 <code>192.168.5.20</code>。网关至 NAS 这段请继续用应用本身的加密。</li>
+<li><strong>开放一个路由可达的网段</strong>。电脑是 <code>192.168.10.20</code> 时，先确认有经 <code>192.168.10.1</code> 到达 <code>192.168.5.0/24</code> 的明确路由，再分享 <code>192.168.5.0/24</code>。只有默认路由不够。手机所在 Wi-Fi 不能有重叠网段，目标主机仍要允许访问。</li>
+<li><strong>确认授权范围</strong>。「家庭内网」不开放网关本机的服务。高级模式的双机点对网还可访问对端虚拟地址。撤销后检查相关路由已移除。</li>
+</ul>
+<h2 id="5-双栈局域网发现和出口">5. 双栈、局域网发现和出口</h2>
+<figure><img src="images/advanced-stack.png" loading="lazy" alt="高级组网的双栈、双栈与发现和自定义 MTU" /></figure>
+<p>两端升级后，在高级模式选「添加映射 → 家庭网络」或「双机组网」，展开「高级选项」。默认 IPv4 已足够时无需改动。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>适合的场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>① 双栈</strong></td>
+<td>除虚拟 IPv4 外，增加到获准设备的 IPv6 主机路由。和底层走公网 IPv6 直连是两个独立选择</td>
+</tr>
+<tr>
+<td><strong>② 双栈与发现</strong></td>
+<td>允许范围内的 UDP 广播、mDNS 和部分组播。自动发现失败时先手填虚拟 IP</td>
+</tr>
+<tr>
+<td><strong>③ MTU</strong></td>
+<td>默认 1420，允许 1280 至 1500。同一张网卡取最小值</td>
+</tr>
+<tr>
+<td>隔离网桥</td>
+<td>两台 Linux 或 OpenWrt 设备之间的专用 TAP 网桥。仅传递限定流量，请勿接入物理 LAN</td>
+</tr>
+<tr>
+<td>公网出口</td>
+<td>Linux 或 OpenWrt 提供出口。Android 系统 VPN 或 Linux 指定的独立非 root 用户使用该公网 IPv4。需在本地单独确认</td>
+</tr>
+</tbody>
+</table></div>
+<p>公网出口不接管 IPv6 或 DNS 设置，断开后恢复原出口，没有断网保护。开启前请阅读<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/verification/virtual-networks.md">路由范围、命令和退出步骤</a>以及<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">网卡操作说明</a>。</p>
 </article><div class="pager"><div><small>上一篇</small><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a></div>
 <div><small>下一篇 →</small><a href="command-line-zh-CN.html"><span>08</span>命令行</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#1-邀请一台来宾设备">1. 邀请一台来宾设备</a><a href="#2-发布或连接一款应用">2. 发布或连接一款应用</a><a href="#3-三台设备组网">3. 三台设备组网</a><a href="#4-只访问-nas">4. 只访问 NAS</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">Markdown ↗</a></aside></div>
+<aside><h4>本页目录</h4><a href="#1-邀请一台来宾设备">1. 邀请一台来宾设备</a><a href="#2-发布或连接一款应用">2. 发布或连接一款应用</a><a href="#3-一台电脑和两部手机谁能访问谁">3. 一台电脑和两部手机，谁能访问谁</a><a href="#4-手机访问家庭-nas-或另一个内网">4. 手机访问家庭 NAS 或另一个内网</a><a href="#5-双栈局域网发现和出口">5. 双栈、局域网发现和出口</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

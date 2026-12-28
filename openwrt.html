@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html" aria-current="page"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 09</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 09</div>
 <h1>Use LuCI and the local web console on OpenWrt</h1><p>You can share one application on a home NAS through the router. The NAS does not need AwaConnect. This walkthrough uses a router at <code>10.42.0.15</code>, a NAS listening on <code>10.42.0.20:8080</code> and a remote client named <code>Laptop</code>. Substitute your own addresses and names. <strong>Test at home before switching to an outside network.</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -72,7 +72,7 @@ free
 </table></div>
 <p>Stop if the firmware only has <code>opkg</code> or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires <code>luci-base</code> and <code>rpcd</code>. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.</p>
 <ol>
-<li><a href="updates.html">Verify</a> <code>AwaConnect-0.1.2-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.1.2-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
+<li><a href="updates.html">Verify</a> <code>AwaConnect-0.2.0-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.2.0-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
 <li>Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or <code>scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/</code> in another terminal.</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -90,7 +90,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.1.2-r1.apk ./luci-app-awaconnect-0.1.2-r1.apk ./awaconnect-web-0.1.2-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.0-r1.apk ./luci-app-awaconnect-0.2.0-r1.apk ./awaconnect-web-0.2.0-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -104,7 +104,7 @@ apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&
 <p>① Check the name, version and running state. ② Use <strong>Pair a device</strong> for a two-device setup. For an existing account or several devices, ③ enable the console and follow section 6 and <a href="personal-mode.html">Personal mode</a>. The initial invitation button disappears after pairing.</p>
 <h2 id="3-pair-with-a-phone">3. Pair with a phone</h2>
 <figure><img src="images/luci-invite.png" loading="lazy" alt="Set the lifetime and generate a QR invitation" /></figure>
-<p>① Choose how long the pairing should last. ② Generate the QR code. On the same trusted LAN, open Devices on the phone, scan, verify the device name and fingerprint and send a request. The private invitation expires in ten minutes. You can read the full router ID with <code>awactl status | jsonfilter -e '@.data.id'</code>.</p>
+<p>① Choose how long the pairing should last. ② Generate the QR code. On the same trusted LAN, open Devices on the phone, scan, verify the device name and fingerprint and send a request. If the IPv4 screen offers a QR response first, use <strong>同一 Wi-Fi 或有公网入口？尝试直接发送</strong> on that trusted LAN. The private invitation expires in ten minutes. You can read the full router ID with <code>awactl status | jsonfilter -e '@.data.id'</code>.</p>
 <figure><img src="images/luci-request.png" loading="lazy" alt="Confirm only the request you initiated" /></figure>
 <p>The QR dialog switches to a confirmation prompt. If you closed it, select <strong>Review request</strong>. Check the device name. ① Type the <strong>eight characters shown on the other device</strong> and ② click <strong>Pair device</strong>. Choose ③ <strong>Reject</strong> for an unfamiliar request or mismatched code. Pairing authenticates the device. Each service still needs a separate grant.</p>
 <h2 id="4-review-the-firewall-only-if-connections-are-blocked">4. Review the firewall only if connections are blocked</h2>

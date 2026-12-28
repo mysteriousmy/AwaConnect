@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html" aria-current="page"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 11</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 11</div>
 <h1>Themes, package verification and upgrades</h1><h2 id="appearance">Appearance</h2>
 <figure><img src="images/appearance.png" loading="lazy" alt="Dark mode, accent palette and reduced motion" /></figure>
 <p>Open <strong>设置</strong> or <strong>偏好设置</strong>. In <strong>外观</strong> use <strong>① 深色模式</strong> for light or dark, <strong>②</strong> for the accent color and <strong>③ 减少动效</strong> to skip effects such as the network transition. Preferences are stored on the device. They do not alter your connections or grants.</p>
@@ -22,10 +22,10 @@
 <p>On a terminal with the agent running, <code>awaconnect updates</code> shows the latest stable release. To fetch a Linux x64 CLI archive to a new file use <code>awaconnect download --target linux-x64-cli.tar.gz --out update.tar.gz</code>. It checks the size and GitHub asset SHA-256. The following independent verification is recommended before running downloads.</p>
 <p>On Arch, set <code>--target linux-x64.pkg.tar.zst</code> or <code>--target linux-arm64.pkg.tar.zst</code>. When upgrading from a version that uses the old filenames, use the <a href="downloads.html">download page</a> if the app has no matching link.</p>
 <h2 id="verify-a-package">Verify a package</h2>
-<p>Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.1.2 has SHA-256 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>. Download the archive, its matching <code>.minisig</code> and the verified <code>awaconnect.pub</code>.</p>
+<p>Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.0 has SHA-256 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>. Download the archive, its matching <code>.minisig</code> and the verified <code>awaconnect.pub</code>.</p>
 <p>Use Minisign 2 with SLH-DSA support (tested with 2.0.1). Pass the downloaded signature explicitly with <code>-x</code>.</p>
 <pre><code class="language-bash">sha256sum awaconnect.pub
-file=AwaConnect-0.1.2-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quot;
 </code></pre>
 <p>Check the trusted comment, exact filename and intended version. Use the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/release.md">stateful verifier</a> for rollback protection. The stable manifest uses serial 102 and is valid for 90 days from signing. Check for a newer authenticated release if the manifest has expired. The SHA-256 digest of the Android signing certificate is <code>7f0cef0ac24f618c576f2f327c75702f5ba5f192792a413a1e3dd12e0ef6d040</code>. Inspect an APK with <code>apksigner verify --print-certs FILE.apk</code>.</p>

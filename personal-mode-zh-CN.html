@@ -12,22 +12,62 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html" aria-current="page"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 04</div>
-<h1>用同一个设备账号连接个人设备</h1><p>先<a href="self-hosting-zh-CN.html">完成中心初始化</a>。不想部署中心时可直接看<a href="first-connection-zh-CN.html">独立配对</a>。</p>
-<h2 id="1-确认新设备">1. 确认新设备</h2>
-<figure><img src="images/center-add.png" loading="lazy" alt="生成登录二维码、复制中心名片和命令行说明" /></figure>
-<p>个人后台点「添加设备」。选 <strong>① 显示二维码</strong>，在新设备扫码，核对中心地址和指纹，输入<strong>设备密码</strong>，为这台设备取一个容易辨认的名字。登录码会填好中心和账号，密码仍由你输入。② 可以复制中心名片，③ 展开命令行添加方法。</p>
-<figure><img src="images/center-approve.png" loading="lazy" alt="输入确认码、从图片识别、设置管理设备和确认" /></figure>
-<p>第一台设备由后台确认。核对设备名称和指纹，10 分钟内在 <strong>①</strong> 填入新设备显示的八位数字。也可点 <strong>②</strong> 选择新设备的确认码 PNG，图片在当前浏览器识别。<strong>③</strong> 勾选后这台设备能批准后续加入申请，只给自己控制的设备。核对无误点 <strong>④ 确认加入</strong>。后续也可以在管理设备上直接扫新设备的确认码。</p>
-<p>从高级模式迁入已有设备时，在个人后台为自己的旧设备选「迁入」。这一次由中心出示迁入码、旧设备扫码。来宾设备留在高级模式。</p>
-<h2 id="2-从家中电脑共享应用">2. 从家中电脑共享应用</h2>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 04</div>
+<h1>用同一个设备账号连接个人设备</h1><p>先<a href="self-hosting-zh-CN.html">初始化中心并设置设备账号</a>。建议把常用的 Android 手机设为<strong>管理设备</strong>。以后新电脑登录后，拿手机扫一下电脑上的确认二维码，再点一次「确认加入」，就能省去手输 8 位数字。没有中心时请看<a href="first-connection-zh-CN.html">独立配对</a>。</p>
+<h2 id="1-先把手机设为管理设备">1. 先把手机设为管理设备</h2>
+<h3 id="从第一台设备开始">从第一台设备开始</h3>
+<figure><img src="images/center-add.png" loading="lazy" alt="添加设备弹窗中的登录二维码、中心名片和命令行入口" /></figure>
+<ol>
+<li>在管理后台的个人模式点「添加设备 → <strong>① 显示二维码</strong>」。用手机 AwaConnect 首页右上角的「扫一扫」识别。核对中心、指纹和账号，输入<strong>设备密码</strong>，本机名称填「我的手机」，点「登录」。登录二维码会带入中心和账号，里面没有密码。也可以使用 <strong>②</strong> 中心名片或 <strong>③</strong> 命令行说明。</li>
+<li>回到后台的「确认设备」。核对你刚发起的申请和手机「核对完整指纹」里的设备公钥指纹。管理员登录密码只用于后台。</li>
+</ol>
+<figure><img src="images/center-approve.png" loading="lazy" alt="核对第一台手机，勾选允许以后确认设备，再批准" /></figure>
+<ol start="3">
+<li>在 <strong>①</strong> 输入手机显示的 8 位确认码，或用 <strong>② 从图片识别确认二维码</strong> 选择手机保存的确认码 PNG。<strong>勾选 ③「允许这台设备确认以后的加入申请」</strong>，再点 <strong>④ 确认加入</strong>。手机首页显示「管理设备」就设好了。</li>
+</ol>
+<h3 id="手机已经在设备列表里">手机已经在设备列表里</h3>
+<figure><img src="images/manager-change.png" loading="lazy" alt="从已加入的手机详情将它设为管理设备" /></figure>
+<p>在管理后台的个人模式点「我的设备 → 我的手机 → <strong>① 设为管理设备</strong>」，核对后点「确认变更」。<strong>无需解绑、重置或重新登录。</strong> 同一账号只保留一台管理设备，原来那台失去审批权限。手机丢失时，从后台找到旧手机，撤销它的设备访问，再选新的管理设备。</p>
+<h2 id="2-以后添加电脑用手机扫电脑">2. 以后添加电脑，用手机扫电脑</h2>
+<figure><img src="images/center-confirm-code.png" loading="lazy" alt="办公室笔记本申请加入后显示确认二维码与核对完整指纹的入口" /></figure>
+<p><strong>新电脑</strong>打开「个人登录」，填写可信中心网址或名片、同一个设备账号和设备密码。本机名称填「办公室笔记本」。登录后在等待确认的卡片点 <strong>① 显示确认二维码</strong>。点 <strong>② 核对完整指纹</strong> 可以查看电脑的设备公钥指纹。</p>
+<figure><img src="images/manager-scan.png" loading="lazy" alt="管理手机打开办公室笔记本的申请，扫一扫或从相册识别" /></figure>
+<p><strong>管理手机</strong>打开「我的设备」，点「新设备申请」里的 <strong>① 办公室笔记本</strong>，选 <strong>② 扫一扫</strong> 对准电脑。也可以在首页右上角直接扫码。两机不在身边时，私下传送新电脑的确认二维码图片，手机点 <strong>③ 从相册识别</strong>。</p>
+<figure><img src="images/manager-done.png" loading="lazy" alt="识别后检查申请、指纹并确认，新电脑出现在设备列表" /></figure>
+<p>识别后确认码会自动填好。核对名称和 <strong>① 设备公钥指纹</strong>，点 <strong>② 确认加入</strong>。在 <strong>③</strong> 看到电脑「在线」表示已加入中心。接下来还要选择共享的应用和允许访问的设备。<strong>加入设备本身不会开放远程桌面或整个内网。</strong></p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>什么时候扫码</th>
+<th>谁出示</th>
+<th>谁识别</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>填写登录信息</td>
+<td>后台或已加入的设备点「添加设备二维码」</td>
+<td>新设备，之后仍要输入设备密码</td>
+</tr>
+<tr>
+<td>批准新设备</td>
+<td>新电脑点「显示确认二维码」</td>
+<td>管理手机，核对后点「确认加入」</td>
+</tr>
+</tbody>
+</table></div>
+<p>确认码 10 分钟内有效。过期后在申请端重新登录。如果没看到申请，确认两端都在同一中心、使用同一设备账号，手机在线且显示「管理设备」。也可以在后台完成确认。只批准自己刚发起的申请，别在公共群或直播中展示二维码。示例来自隔离测试，图中码已失效。</p>
+<p>已经用高级模式登记自己的电脑时，从个人后台选择「迁入已登记的设备」，由后台出示迁入码、旧设备扫码。来宾设备留在高级模式。</p>
+<h2 id="3-从家中电脑共享应用">3. 从家中电脑共享应用</h2>
 <figure><img src="images/personal-home.png" loading="lazy" alt="共享此设备、对端设备和实时流量" /></figure>
 <p>家中电脑选 <strong>① 共享此设备 → 应用共享</strong>。② 是账号下的另一台设备。③ 可以看本机最近 60 秒的上传和下载。以下示例要求家中电脑本身已经可以接受远程桌面连接。</p>
+<figure><img src="images/traffic-peers.png" loading="lazy" alt="两台设备分别显示实时流量" /></figure>
+<p>「实时流量」合计本机业务。① Android 和 ② Windows 各自显示下载 ↓ 和上传 ↑，方向以本机为准。点设备名称看单独的 60 秒曲线。示例使用独立配对，中心账号下的设备也一样。</p>
 <figure><img src="images/personal-share.png" loading="lazy" alt="选远程桌面、允许的设备、离线期限和开始共享" /></figure>
 <p>点 <strong>① 远程桌面</strong>。只允许 <strong>②</strong> 所示的办公室笔记本。没有离线使用需求时将 <strong>③</strong> 留在关闭。点 <strong>④ 开始共享</strong>。也可选 SSH、VNC 或 Moonlight。</p>
 <figure><img src="images/shared-device.png" loading="lazy" alt="访问端收到共享后的一键连接入口" /></figure>
 <p>访问端会自动打开「可用服务」。如果正在编辑其他设置，处理完当前弹窗再看。点 <strong>① 一键连接</strong>，在这台电脑的远程桌面客户端输入 <code>127.0.0.1:23389</code>。登录时使用家中电脑的系统账号。</p>
-<h2 id="3-撤销访问">3. 撤销访问</h2>
+<h2 id="4-撤销访问">4. 撤销访问</h2>
 <figure><img src="images/center-devices.png" loading="lazy" alt="个人后台的添加设备、高级模式和停止共享" /></figure>
 <p>① 用于继续添加设备，② 可以切换高级管理。点 <strong>③ 停止共享</strong>，也可以直接在家中电脑停用或删除共享。接收端成功核对完整目录后会自动移除已撤回的入口，并释放相应监听。离线设备要等重新连上后才能同步。如果只想停止本机访问，在访问端移除对应入口即可。</p>
 <h2 id="中心临时关机怎么办">中心临时关机怎么办</h2>
@@ -41,5 +81,5 @@
 </article><div class="pager"><div><small>上一篇</small><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a></div>
 <div><small>下一篇 →</small><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#1-确认新设备">1. 确认新设备</a><a href="#2-从家中电脑共享应用">2. 从家中电脑共享应用</a><a href="#3-撤销访问">3. 撤销访问</a><a href="#中心临时关机怎么办">中心临时关机怎么办</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode-zh-CN.md">Markdown ↗</a></aside></div>
+<aside><h4>本页目录</h4><a href="#1-先把手机设为管理设备">1. 先把手机设为管理设备</a><a href="#2-以后添加电脑用手机扫电脑">2. 以后添加电脑，用手机扫电脑</a><a href="#3-从家中电脑共享应用">3. 从家中电脑共享应用</a><a href="#4-撤销访问">4. 撤销访问</a><a href="#中心临时关机怎么办">中心临时关机怎么办</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Personal-mode-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

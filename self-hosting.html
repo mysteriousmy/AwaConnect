@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 02</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 02</div>
 <h1>Set up your own center</h1><p>Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. For automatic setup see <a href="docker.html">Docker and Compose</a>. For native setup, download and <a href="updates.html">verify</a> the <strong>server</strong> archive matching the host.</p>
 <h2 id="1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</h2>
 <h3 id="windows-11-or-windows-server-2022-and-later">Windows 11 or Windows Server 2022 and later</h3>
@@ -64,7 +64,12 @@ cd &quot;$HOME/awa-center&quot;
 <tr>
 <td>UDP 7443</td>
 <td>Address discovery</td>
-<td>Allow when enabled. This is separate from an optional QUIC relay listener.</td>
+<td>Allow when enabled. Keep it separate from QUIC relay.</td>
+</tr>
+<tr>
+<td>UDP 7444</td>
+<td>QUIC relay</td>
+<td>On for new installations of the updated release with relay enabled. Publish this UDP port through the host, cloud firewall and container.</td>
 </tr>
 <tr>
 <td>TCP 7450</td>
@@ -73,6 +78,9 @@ cd &quot;$HOME/awa-center&quot;
 </tr>
 </tbody>
 </table></div>
+<p>Use <strong>实例设置</strong> or <strong>中继服务 → QUIC 中继 → 设置端口</strong> to enable QUIC for an existing instance, retry a failed bind or choose another port. Wait until active QUIC relays finish first. An explicit <code>--quic-port</code> or <code>AWA_QUIC_PORT</code> locks the control until you change the startup configuration and restart. Update <a href="docker.html">container mappings</a> to match.</p>
+<figure><img src="images/admin-quic.png" loading="lazy" alt="Enable QUIC relay, check the UDP port and save" /></figure>
+<p>Check <strong>①</strong> to enable QUIC relay, enter its UDP port at <strong>②</strong> and save with <strong>③</strong>. Publish that same port on your host. If UDP is unavailable, automatic mode can fall back to HTTP/2 over the device TCP port.</p>
 <p>A TLS reverse proxy for the management page is an option after setup. Use a separate hostname, valid origin certificate, and the documented host and origin handling. Keep all device connections on the actual device endpoint. An HTTP proxy alone cannot forward UDP. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/deployment.md">deployment options</a> and <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/center-admin.md">admin access</a>.</p>
 <h2 id="3-pick-storage-if-needed">3. Pick storage if needed</h2>
 <figure><img src="images/center-storage.png" loading="lazy" alt="SQLite or PostgreSQL and the continue action" /></figure>

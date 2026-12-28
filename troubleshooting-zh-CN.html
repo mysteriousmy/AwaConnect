@@ -12,8 +12,10 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html" aria-current="page"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.1.2 <span>/</span> 12</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 12</div>
 <h1>按连接顺序排查问题</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>先从真实应用发一次请求，再按下面的顺序找第一个失败的步骤。先别重装或重置，避免丢掉本机身份和有用的排查信息。</p>
+<h2 id="新电脑登录后一直等确认">新电脑登录后一直等确认</h2>
+<p>在中心个人后台查看手机是否标为「管理设备」。需要时点手机卡片的「设为管理设备 → 确认变更」。新电脑点「显示确认二维码」，管理手机扫描它再点「确认加入」。误扫「添加设备二维码」只会填写登录信息。确认码过期后在电脑重新登录。<a href="personal-mode-zh-CN.html">查看两端截图</a>。</p>
 <h2 id="看懂设备列表和本机入口">看懂设备列表和本机入口</h2>
 <div class="matrix"><table>
 <thead>
@@ -51,7 +53,77 @@
 </table></div>
 <figure><img src="images/punching.png" loading="lazy" alt="连接进度、重试轮次和取消按钮" /></figure>
 <p><strong>① 取消连接</strong> 结束当前尝试。换网后原有地址或 NAT 映射可能失效。第二次很快可能是复用了刚学到的地址或仍然有效的映射。成功一次无法保证以后永远秒连。</p>
+<h2 id="查看中心模式的打洞过程">查看中心模式的打洞过程</h2>
+<ol>
+<li>初次使用时，在手机「我的设备」点电脑旁的「连接」，选择 Moonlight 并添加本机入口。以后可以直接打开 Moonlight。中心在线、双方支持且没有可复用的通道时，自动模式下的本机回环入口会协调直连。并发的 TCP、UDP 入口共用同一次准备。打开入口详情，看到「47989 已响应」表示主机控制接口可达。请用「最近访问」确认路径，视频流畅度还需实际串流验证。</li>
+<li>在「设置 → 连接与发现 → 连接方式 → 设置」向下看「最近一次打洞」。主端口没有回应时，两端可请求中心协调最多两轮。通常首轮最多登记 8 个 IPv4 UDP 端口，第二轮最多登记 24 个。任一端的映射发生变化时，兼容设备可从 24 个开始。若两端都被改写，新版 64 位设备在资源允许时每轮最多登记 41 个端口，含主端口。完整尝试后仍无回应时，还可增加本机端口，继续尝试本轮已登记的对端候选。旧端口只等回包。无需填写端口范围。家用网关负载较高时，可以减少重试次数。只选 TCP、只用中继或指定固定 UDP 端口时不会启用临时端口池。</li>
+<li>同一页可设置「IPv4 打洞失败后重试次数」。默认在首次尝试后最多换两组端口，每组都需要新的中心授权。设为「关」仅尝试首次，最多可选 4 次。在本地持续阻断直连的模拟中，默认约 12 秒后转中继，关闭重试约 4 秒。实际耗时视网络而定。若应用先超时，可先在 AwaConnect 点「连接」。</li>
+<li>「重试 1/2」表示正在或刚刚进行第一次额外尝试。耗时只统计当前这一组。「候选到达」显示中心返回这轮端口列表的用时。「交叉配对」表示在同一批已登记的端口中换了组合，次数已包含在配对探测统计中。中心要求等待时，双方会在本次连接里等候，最多 4 秒，不扣重试次数。「收」只统计本端收到的匹配探测包，对端也可能主动连回来。以验证后的路径和「最近访问」为准。双方可复用已验证的通道，应用每次访问仍需授权。</li>
+<li>「已使用中继」表示本次未建立直连。可在自己管理的家庭网授权「路由器自动映射」。显示「首层已映射」时，上级路由器或运营商仍有 NAT，首层租约不能保证打通。</li>
+</ol>
+<p>「单次对照检测」可对比中心和 <a href="https://developers.cloudflare.com/realtime/turn/">Cloudflare STUN</a> 看到的 IPv4 映射，后者会看到你的公网 IP 和 UDP 端口。只在你点按时执行，候选最多使用 55 秒。只有同一 IP 上两个端口的结果时，无法判定换目标 IP 是否会改变映射。对照结果反映这次采样，不能预言下一次能否直连。<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E6%9F%A5%E7%9C%8B%E4%B8%AD%E5%BF%83%E6%A8%A1%E5%BC%8F%E7%9A%84-ipv4-%E6%89%93%E6%B4%9E%E8%BF%87%E7%A8%8B">命令行说明</a></p>
+<h2 id="独立配对换网后连不上">独立配对换网后连不上</h2>
+<p>先点对端设备名称，再点「网络诊断」。网页查到的 IPv4 通常是访问该网页时的出口地址。QUIC 还需要一个能回到这台设备的 UDP 端口。家用路由器或运营商可能把同一台设备访问不同目标的流量分配到不同端口。</p>
+<figure><img src="images/ipv4-path.png" loading="lazy" alt="在网络诊断页更新已有配对地址，或打开独立寻址设置" /></figure>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>看到的结果</th>
+<th>可以怎么做</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本机探测未开启，对端暂无公网 IPv4</td>
+<td>仍能走 IPv6 或局域网时，选 <strong>② 独立寻址设置</strong>，提前准备备用地址。</td>
+</tr>
+<tr>
+<td>本机已获取公网地址，对端暂无公网 IPv4</td>
+<td>检查对端设置。双方都失联时，在两个新网络中各自生成 <strong>① 更新连接地址</strong> 的地址码，私下交叉导入。配对仍有效时不用重配。</td>
+</tr>
+<tr>
+<td>探测服务未响应、无法解析或只得到内网地址</td>
+<td>检查所选 STUN 的可达性、代理及 UDP 策略。可以改用自己的探测服务或辅助节点。二维码仍可带有局域网、固定入口或 IPv6 地址。</td>
+</tr>
+<tr>
+<td>对端曾验证可达</td>
+<td>过去 24 小时内曾验证这条路径。换网、路由器重启、端口到期都可能让它失效。要确认实际路径，请在应用传输时看「当前路径」。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="跨网扫码未收到确认">跨网扫码未收到确认</h3>
+<p>已启用自动探测时，在另一台设备上也开启该功能。扫码失败可切换到应答二维码或文件。生成应答后尽快交回，建议在 30 秒内完成。临时地址最多有效 90 秒。已配对设备都换网时，各自生成一张新的地址码并互扫。如果电脑上的共享仍授权给这台手机，可直接打开手机原来的应用入口，无需重新配对或重新启用共享。如果仅有一张旧二维码，两端最新地址都无法送达，应用仍可能需要辅助节点。</p>
+<h3 id="还能直连时提前准备备用地址">还能直连时，提前准备备用地址</h3>
+<figure><img src="images/ipv4-options.png" loading="lazy" alt="在两端选择自动并保存，或生成辅助节点部署命令" /></figure>
+<p>两端都更新客户端，连接方式选择「自动选择」或「仅 QUIC 直连」。在「设置 → 独立寻址」点 <strong>① 自动</strong>，再点 <strong>② 保存探测设置</strong>。默认关闭。自动模式使用 <a href="https://developers.cloudflare.com/realtime/turn/">Cloudflare STUN</a>，它能看到公网 IP 和 UDP 端口。也可以选择「自建」，指定可信服务并打开「自动探测 IPv4」。</p>
+<p>让两端打开一次共享列表，保留几秒钟的直连。它们通过已有加密 QUIC 通道交换地址，在后台验证 IPv4。单靠 STUN 无法把两个已失联的设备介绍给对方。</p>
+<h3 id="经常两边换网配置同一个辅助节点">经常两边换网，配置同一个辅助节点</h3>
+<p>点上图 <strong>③ 生成辅助节点部署命令</strong>。如果已有可信节点名片，直接在两端扫码或粘贴即可。</p>
+<figure><img src="images/ipv4-helper.png" loading="lazy" alt="填写公网主机地址、选择配对设备并复制命令" /></figure>
+<ol>
+<li>在 <strong>① 服务器公网 IPv4</strong> 填写自有 Linux 主机的可达地址。截图中的地址仅作示例。主机需具备 <code>awaconnect</code> 客户端程序，TCP 和 UDP 的 7460 端口都应可达。</li>
+<li>勾选 <strong>② 已配对设备</strong>。本机自动加入名单。部署命令包含公开设备 ID。以后增加设备时要保留原来仍需使用节点的 ID。</li>
+<li>点 <strong>③ 复制部署命令</strong>，在服务器的程序目录中运行并保持进程运行。重启时沿用原来的 <code>awa-helper</code> 目录。两端扫码或粘贴节点名片，在可信渠道核对节点指纹后连接。</li>
+</ol>
+<p>节点只能向互相授权的设备提供地址和协调信息，默认不转发应用流量。若公网一侧可以接收入站连接，网络限制更严格的一侧可以尝试反向建立 QUIC。若双方都严格过滤、按目标分配端口或 UDP 被禁，仍可能需要中继。辅助进程加 <code>--relay</code>、两端允许独立中继，并选择允许中继的连接方式，才可使用该备用路径。</p>
+<h3 id="辅助节点会消耗串流带宽吗">辅助节点会消耗串流带宽吗</h3>
+<p>打开应用产生流量，再看「网络诊断 → 当前路径」。下面两次都由辅助节点提供地址，只有右侧的串流流量会经过节点。截图来自两组隔离的实验网络，往返时间仅供辨认界面。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>直连，节点只负责寻址</th>
+<th>中继，节点也转发应用数据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="images/ipv4-reverse.png" loading="lazy" alt="辅助节点提供地址，当前路径为 IPv4 QUIC 直连" /></td>
+<td><img src="images/ipv4-relay.png" loading="lazy" alt="同样通过节点寻址，当前路径为独立中继" /></td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="两边都开了-tcp为什么还说没有-tcp-地址">两边都开了 TCP，为什么还说没有 TCP 地址</h2>
+<p>双方都选择自动、允许 TCP 和双向尝试后，新版独立辅助节点还可以转交实际观察到的 TCP 地址。仅交换文件时，双方都需要使用支持同端口 TCP STUN 的自建自动探测服务。此功能需要本机支持复用监听端口，当前适用于 Linux、Android、macOS 及 OpenWrt。普通 TCP 直连和手动填写地址仍可用。</p>
 <p><strong>允许 TCP 使本机开始监听。对端还要知道当前可达的 IP 和 TCP 端口。</strong> 已有 UDP 地址不足以推算出 TCP 端口。先更新两边的后台并重启。已配对设备可以利用已有或临时建立的认证 QUIC 控制通道同步监听信息。固定 TCP 时，应用数据仍走 TCP。双方允许同时打开时还可尝试双向拨号。</p>
 <ol>
 <li>在同一可信网络里，两端打开「局域网自动重连」，再打开共享目录。检查访客隔离和主机防火墙。</li>
@@ -102,5 +174,5 @@
 </article><div class="pager"><div><small>上一篇</small><a href="updates-zh-CN.html"><span>11</span>主题与更新</a></div>
 <div><small>下一篇 →</small><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#看懂设备列表和本机入口">看懂设备列表和本机入口</a><a href="#两边都开了-tcp为什么还说没有-tcp-地址">两边都开了 TCP，为什么还说没有 TCP 地址</a><a href="#其他常见问题">其他常见问题</a><a href="#在终端生成邀请">在终端生成邀请</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting-zh-CN.md">Markdown ↗</a></aside></div>
+<aside><h4>本页目录</h4><a href="#新电脑登录后一直等确认">新电脑登录后一直等确认</a><a href="#看懂设备列表和本机入口">看懂设备列表和本机入口</a><a href="#查看中心模式的打洞过程">查看中心模式的打洞过程</a><a href="#独立配对换网后连不上">独立配对换网后连不上</a><a href="#两边都开了-tcp为什么还说没有-tcp-地址">两边都开了 TCP，为什么还说没有 TCP 地址</a><a href="#其他常见问题">其他常见问题</a><a href="#在终端生成邀请">在终端生成邀请</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>
