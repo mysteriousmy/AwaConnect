@@ -709,4 +709,7 @@ tests/ui/pairing.mjs
 tests/ui/personal.mjs
 tests/ui/render.sh
 tests/ui/setup.mjs
+tests/windows/Startup.cs
+tests/windows/Startup.csproj
+tests/windows/packages.lock.json
 tests/windows/verify-wine.sh

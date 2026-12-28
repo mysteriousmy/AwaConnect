@@ -36,3 +36,17 @@ foreach ($file in 'agent/awaconnect.exe', 'desktop/AwaConnect.exe') {
     & $dest --version
 }
 Copy-Item -Recurse 'artifacts/win-x64/desktop/fonts' "$output/desktop"
+
+# Exercise the desktop transport from an isolated portable installation.
+$test = Join-Path ([IO.Path]::GetTempPath()) ("AwaConnect IPC " + [guid]::NewGuid())
+$profileDir = Join-Path $test 'fresh profile'
+dotnet build tests/windows/Startup.csproj -c Release -p:RestoreLockedMode=true -o $test
+Copy-Item -Recurse "$output/agent" "$test/agent"
+try {
+    dotnet "$test/Startup.dll" $profileDir
+}
+finally {
+    if (Test-Path "$profileDir/ipc.dpapi") {
+        & "$test/agent/awaconnect.exe" --data $profileDir --json stop | Out-Null
+    }
+}

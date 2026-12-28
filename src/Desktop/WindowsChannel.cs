@@ -34,11 +34,19 @@ internal static partial class WindowsChannel
         handler.ConnectCallback = async (_, token) =>
         {
             var pipe = new NamedPipeClientStream(".", "awaconnect-" + name, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
+                PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
             try
             {
                 await pipe.ConnectAsync(1000, token).ConfigureAwait(false);
                 if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var pid) || pid != ipc.Pid)
+                    throw new UnauthorizedAccessException();
+                // The agent sets the owner to TokenUser. CurrentUserOnly compares
+                // against TokenOwner, which can be the Administrators group on an
+                // elevated token. Verify the account SID on this same handle before
+                // letting HttpClient send the bearer token.
+                using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
+                if (identity.User is not { } user ||
+                    !user.Equals(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier))))
                     throw new UnauthorizedAccessException();
                 return pipe;
             }
