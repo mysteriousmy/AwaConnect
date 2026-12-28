@@ -17,6 +17,8 @@ use url::Url;
 const ALPN: &[u8] = b"awaconnect-data/2";
 const NETWORK_ALPN: &[u8] = b"awaconnect-data/3";
 const GROUP_ALPN: &[u8] = b"awaconnect-data/4";
+const RECEIPT_ALPN: &[u8] = b"awaconnect-data/5";
+const STARTUP_ALPN: &[u8] = b"awaconnect-data/6";
 
 /// A v2 peer rejects unknown fields even inside a single network offer. Only
 /// advertise those offers on a mutually negotiated v3 (or new mux) channel.
@@ -25,6 +27,8 @@ pub enum PeerProtocol {
     Legacy,
     Networks,
     Groups,
+    Receipts,
+    Startup,
     Multiplex,
 }
 
@@ -34,12 +38,23 @@ impl PeerProtocol {
             Some(ALPN) => Ok(Self::Legacy),
             Some(NETWORK_ALPN) => Ok(Self::Networks),
             Some(GROUP_ALPN) => Ok(Self::Groups),
+            Some(RECEIPT_ALPN) => Ok(Self::Receipts),
+            Some(STARTUP_ALPN) => Ok(Self::Startup),
             Some(crate::tcp::mux::ALPN) if mux => Ok(Self::Multiplex),
             _ => anyhow::bail!("peer_protocol"),
         }
     }
     pub fn groups(self) -> bool {
-        matches!(self, Self::Groups | Self::Multiplex)
+        matches!(
+            self,
+            Self::Groups | Self::Receipts | Self::Startup | Self::Multiplex
+        )
+    }
+    pub fn receipts(self) -> bool {
+        matches!(self, Self::Receipts | Self::Startup)
+    }
+    pub fn startup(self) -> bool {
+        self == Self::Startup
     }
     pub fn extended(self) -> bool {
         self != Self::Legacy
@@ -291,7 +306,13 @@ impl Identity {
         let protocols = if members {
             vec![b"awaconnect-members/1".to_vec()]
         } else {
-            vec![GROUP_ALPN.to_vec(), NETWORK_ALPN.to_vec(), ALPN.to_vec()]
+            vec![
+                STARTUP_ALPN.to_vec(),
+                RECEIPT_ALPN.to_vec(),
+                GROUP_ALPN.to_vec(),
+                NETWORK_ALPN.to_vec(),
+                ALPN.to_vec(),
+            ]
         };
         let provider = Arc::new(default_provider());
         let base = ClientConfig::builder_with_provider(provider.clone())

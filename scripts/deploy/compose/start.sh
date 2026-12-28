@@ -7,14 +7,16 @@ die() { echo "$*" >&2; exit 1; }
 host=${1:-}
 port=${2:-7443}
 admin=${3:-7450}
+quic=${4:-7444}
 case "$host" in
-    ''|*[!a-zA-Z0-9.-]*|-*|.*|*..*|*.) die "Usage: sh start.sh DEVICE_DNS_OR_IPV4 [DEVICE_PORT [ADMIN_PORT]]" ;;
+    ''|*[!a-zA-Z0-9.-]*|-*|.*|*..*|*.) die "Usage: sh start.sh DEVICE_DNS_OR_IPV4 [DEVICE_PORT [ADMIN_PORT [QUIC_PORT]]]" ;;
     0.0.0.0) die "Use the reachable device hostname or IP, not a wildcard" ;;
     127.*|localhost) bind=127.0.0.1 ;;
     *) bind=0.0.0.0 ;;
 esac
-[ "$#" -le 3 ] && [ "$port" != "$admin" ] || die "Use separate device and admin ports"
-for number in "$port" "$admin"; do
+[ "$#" -le 4 ] && [ "$port" != "$admin" ] || die "Use separate device and admin ports"
+[ "$port" != "$quic" ] || die "Pass a separate QUIC UDP port as the fourth argument"
+for number in "$port" "$admin" "$quic"; do
     case "$number" in ''|0*|*[!0-9]*) die "Invalid port" ;; esac
     [ "$number" -ge 1024 ] && [ "$number" -le 65535 ] || die "Expected a port from 1024 to 65535"
 done
@@ -49,10 +51,12 @@ unset secret
 set -C
 printf 'AWA_HOST=%s\nAWA_PORT=%s\nAWA_BIND=%s\nAWA_ADMIN_PORT=%s\nAWA_SETUP=false\n' "$host" "$port" "$bind" "$admin" > .env
 set +C
+if [ "$#" -eq 4 ]; then printf 'AWA_QUIC_PORT=%s\n' "$quic" >> .env; fi
 docker compose -f compose.yaml -f secrets.yaml run --rm -T --no-deps center bootstrap
 protect_passwords
 trap - EXIT
 docker compose -f compose.yaml up -d --no-build --wait --wait-timeout 90
 printf '%s\n' "Admin: http://127.0.0.1:$admin/  (admin, .secrets/admin)" \
     "Devices: https://$host:$port  (devices, .secrets/personal)" \
+    "QUIC relay: UDP $quic  (check firewall and cloud rules)" \
     'Move the two passwords to your password manager. They are not needed on restart.'

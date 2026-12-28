@@ -5,10 +5,11 @@ use serde_json::{Value, json};
 use std::{sync::OnceLock, time::Instant};
 
 pub struct Attempt {
+    pub stop: tokio_util::sync::CancellationToken,
     at: u64,
     start: Instant,
     granted: OnceLock<u64>,
-    channel: OnceLock<(&'static str, u64)>,
+    channel: OnceLock<(&'static str, u64, &'static str)>,
     ready: OnceLock<u64>,
     reply: OnceLock<u64>,
     ended: OnceLock<Option<&'static str>>,
@@ -21,7 +22,7 @@ fn only_retry_unopened_catalog_transports() {
     attempt.finish(Some("direct_unreachable"));
     assert_eq!(attempt.discovery_error(), "direct_unreachable");
     let opened = Attempt::new();
-    opened.encrypted(true);
+    opened.encrypted(true, "quic");
     opened.finish(Some("path_timeout"));
     assert_eq!(opened.discovery_error(), "discovery_failed");
     for error in ["identity_mismatch", "peer_tls", "revoked", "forbidden"] {
@@ -34,6 +35,7 @@ fn only_retry_unopened_catalog_transports() {
 impl Attempt {
     pub fn new() -> Self {
         Self {
+            stop: tokio_util::sync::CancellationToken::new(),
             at: now(),
             start: Instant::now(),
             granted: OnceLock::new(),
@@ -56,9 +58,14 @@ impl Attempt {
         self.granted.get().copied()
     }
 
-    pub fn encrypted(&self, direct: bool) {
-        self.channel
-            .get_or_init(|| (if direct { "direct" } else { "relay" }, self.elapsed()));
+    pub fn encrypted(&self, direct: bool, carrier: &'static str) {
+        self.channel.get_or_init(|| {
+            (
+                if direct { "direct" } else { "relay" },
+                self.elapsed(),
+                carrier,
+            )
+        });
     }
 
     pub fn ready(&self) {
@@ -82,7 +89,7 @@ impl Attempt {
         match self.ended.get().copied().flatten() {
             Some(
                 e @ ("direct_unreachable" | "peer_unreachable" | "relay_unreachable"
-                | "path_timeout"),
+                | "path_timeout" | "retry_traversal" | "app_fallback"),
             ) if self.channel.get().is_none() => e,
             Some(
                 e @ ("forbidden" | "peer_tls" | "identity_mismatch" | "peer_protocol" | "expired"
@@ -103,6 +110,7 @@ impl Attempt {
         json!({
             "route": route, "at": self.at, "grantUs": self.granted.get(),
             "path": channel.map(|v| v.0), "channelUs": channel.map(|v| v.1),
+            "carrier": channel.map(|v| v.2),
             "targetUs": ready, "replyUs": reply,
             "finished": ended.is_some(), "error": ended.copied().flatten()
         })

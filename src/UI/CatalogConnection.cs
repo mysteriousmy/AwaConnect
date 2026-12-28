@@ -12,6 +12,7 @@ public sealed partial class Dashboard
     private double discoveryStart, nextCatalogRead;
     private int discoveryRound;
     private bool quickConnect, catalogStale, discoveryNetworkFailure;
+    private string? catalogPath;
     private bool pendingChange;
     private readonly Dictionary<string,double> pendingCatalogs=[];
     private double lastAutomaticCatalog=double.NegativeInfinity;
@@ -47,8 +48,14 @@ public sealed partial class Dashboard
             var label=known!=null&&state.LinkTo(known).Connected?"正在读取共享列表":
                 ShowDiscovery(peer) && state.Personal.Helper is {Connected:true,Coordinated:true}
                     ?"正在通过辅助节点协调直连":ConnectionStage;
-            form.Children.Add(ConnectionProgress(label,discoveryRound,remaining));
-            form.Children.Add(T("切换网络后，找到可用地址可能需要一点时间。将自动重试，无需反复点击。","paragraph"));
+            int round=discoveryRound;
+            if(state.Nat?.Traversal is {Outgoing:true,Retry:true,PreparingApp:false,DurationMs:null} retry)
+            {
+                label=retry.RetryLimit>0?$"正在更换端口 · 重试 {retry.RetryIndex}/{retry.RetryLimit}":"正在更换端口，重新尝试直连";
+                round+=Math.Max(1,retry.RetryIndex);
+            }
+            form.Children.Add(ConnectionProgress(label,round,remaining));
+            form.Children.Add(T("切换网络后，找到可用地址可能需要一点时间。无需反复点击。","paragraph"));
             form.Children.Add(Button("取消连接",CloseSheet));
         }
         else
@@ -71,15 +78,19 @@ public sealed partial class Dashboard
         StopCatalogRead();
         pendingChange=false;
         catalogStale=false;
+        catalogPath=null;
     }
 
-    private static Offering[]? ReadOfferings(Reply reply,string peer)
+    private static Offering[]? ReadOfferings(Reply reply,string peer,out string? path)
     {
+        path=null;
         if(!reply.Ok)return null;
         try
         {
-            var list=reply.Data.Deserialize(AgentJson.Default.Catalog)?.Items;
-            return list!=null&&list.All(o=>o!=null&&o.Peer==peer)?list:null;
+            var catalog=reply.Data.Deserialize(AgentJson.Default.Catalog);
+            if(catalog?.Items is not { } list || !list.All(o=>o!=null&&o.Peer==peer))return null;
+            if(catalog.Path is "direct" or "relay")path=Labels.Transport(catalog.Path,catalog.Carrier);
+            return list;
         }
         catch(JsonException){return null;}
     }
@@ -115,7 +126,12 @@ public sealed partial class Dashboard
 
     private async Task RunDiscovery(string peer,int request,CancellationToken token)
     {
-        var command=new Request("discover"){Id=peer};
+        // Request the extra effort only for an explicit connection.
+        // Background catalog refreshes and older agents keep their behavior.
+        bool retry=state.Personal.Transport=="auto" && (state.Nat?.Profile is {CanRetry:true}
+            || state.Personal.Helper is {Connected:true,Checks:true});
+        bool managed=retry && state.Personal.TraversalRetries!=null;
+        var command=new Request("discover"){Id=peer,Retry=retry?true:null};
         Reply response;
         Snapshot? refreshed=null;
         try
@@ -125,7 +141,7 @@ public sealed partial class Dashboard
                 token.ThrowIfCancellationRequested();
                 response=await client.SendAsync(command,token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                if(response.Ok||!RetryDiscovery(response.Error))break;
+                if(response.Ok||!RetryDiscovery(response.Error)||managed)break;
                 await Task.Delay(Math.Min(300*round,1200),token).ConfigureAwait(false);
                 int next=round+1;
                 Ui(()=>{if(request==operation&&discovery!=null){discoveryRound=next;Invalidate();}});
@@ -133,7 +149,7 @@ public sealed partial class Dashboard
             if(response.Ok)refreshed=(await client.GetStatusAsync(token).ConfigureAwait(false)).Data;
         }
         catch(OperationCanceledException){response=Reply.Fail("connection_timeout");}
-        var items=ReadOfferings(response,peer);
+        var items=ReadOfferings(response,peer,out var path);
         Ui(()=>{
             if(request!=operation||discovery==null)return;
             if(refreshed!=null && refreshed.Id==state.Id)Update(refreshed,null);
@@ -158,6 +174,7 @@ public sealed partial class Dashboard
             }
             Open(Sheet.Catalog,peer);
             offered=items;
+            catalogPath=path;
             catalogStale=changed;
             nextCatalogRead=changed?0:clock.Elapsed.TotalSeconds+20;
             if(!changed&&quick&&items is [var only])QuickConnect(peer,only);
@@ -246,7 +263,7 @@ public sealed partial class Dashboard
     private async Task RefreshCatalog(string peer,CancellationTokenSource owner,CancellationToken token)
     {
         var reply=await client.SendAsync(new("discover"){Id=peer},token).ConfigureAwait(false);
-        var items=ReadOfferings(reply,peer);
+        var items=ReadOfferings(reply,peer,out var path);
         Ui(()=>{
             if(catalogRead!=owner||sheet!=Sheet.Catalog||selected!=peer)return;
             StopCatalogRead();
@@ -256,6 +273,7 @@ public sealed partial class Dashboard
                 if(!catalogStale&&!items.Select(o=>o.Code).SequenceEqual(offered.Select(o=>o.Code)))
                     Notify(state.NameOf(peer)+" 的共享列表已更新");
                 offered=items;
+                catalogPath=path;
                 catalogStale=false;
                 issue=null;
             }

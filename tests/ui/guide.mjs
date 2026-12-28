@@ -18,7 +18,7 @@ export async function guide(page,key,targets=[],full=false) {
     const loc=typeof selector==='object'&&'evaluate' in selector?selector:
       role==='caption'?page.getByText(selector,{exact:true}):
       role==='label'?page.getByLabel(selector,{exact:true}):
-      page.getByRole(role,{name:selector,exact:typeof selector==='string'})
+      (role==='textbox'?page.locator('[data-awaui-a11y]'):page).getByRole(role,{name:selector,exact:typeof selector==='string'})
     const el=loc.first()
     await el.waitFor({state:'attached',timeout:4500})
     const box=await el.evaluate(node=>{

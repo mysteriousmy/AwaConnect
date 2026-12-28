@@ -92,7 +92,9 @@ public sealed class BrokerTests : IAsyncLifetime
         }
     }
 
-    private ChannelSocket Connect(string? existing = null, long? expires = null, string? run = null)
+    private ChannelSocket Connect(string? existing = null, long? expires = null, string? run = null, bool traversal = false, bool wide = false,
+        bool reciprocal = false, bool adaptive = false, bool rotating = false, bool single = false, bool expanded = false,
+        bool sharedObserver = false)
     {
         if (existing == null)
         {
@@ -105,7 +107,12 @@ public sealed class BrokerTests : IAsyncLifetime
             existing = device.Id;
         }
         var socket = new ChannelSocket { Controller = null!, Completion = Task.CompletedTask };
-        var controller = new Control(existing, socket, expires ?? Wire.Now + 3600, run);
+        var controller = new Control(existing, socket, expires ?? Wire.Now + 3600, run)
+        {
+            Traversal = traversal, WideTraversal = wide, ReciprocalV2 = reciprocal, AdaptiveChecks = adaptive,
+            RotatingChecks = rotating, SingleObserverChecks = single, ExpandedChecks = expanded,
+            SharedObserver = sharedObserver, Extended = expanded || sharedObserver
+        };
         socket.Controller = controller;
         sockets.Add(socket);
         broker.Add(controller);
@@ -121,6 +128,414 @@ public sealed class BrokerTests : IAsyncLifetime
     {
         Sid = Sid, Candidates = ["192.0.2.3:55001", "[2001:db8::3]:59000"], Relay = true
     };
+
+    [Fact]
+    public async Task TraversalUsesOnlyObservedPortsOfTheGrantedPair()
+    {
+        var source = Connect(traversal: true);
+        var target = Connect(traversal: true);
+        var other = Connect(traversal: true);
+        broker.AlternatePort = 7445;
+        var a = IPAddress.Parse("192.0.2.7");
+        var b = IPAddress.Parse("198.51.100.16");
+        Assert.True(broker.Observe(source.Controller.Probe, new(a, 49001)));
+        Assert.True(broker.Observe(source.Controller.Probe, new(a, 49023), true));
+        Assert.True(broker.Observe(target.Controller.Probe, new(b, 49003)));
+        Assert.True(broker.Observe(target.Controller.Probe, new(b, 49003), true));
+        var request = new Signal("traverse") { Sid = Sid, Round = 1 };
+        broker.Receive(source.Controller, Open(target) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["10.0.0.3:45000"]
+        });
+        broker.Receive(source.Controller, request);
+        Assert.Equal(["observed", "observedAlt", "offer"], (await target.DrainAsync(broker)).Select(m => m.Op));
+        broker.Receive(target.Controller, Accept() with { Traversal = 1 });
+        broker.Receive(other.Controller, request);
+        broker.Receive(target.Controller, request);
+        broker.Receive(source.Controller, request with { Round = 2 });
+        var ready = await source.DrainAsync(broker);
+        Assert.Equal(["observed", "observedAlt", "grant", "ready"], ready.Select(m => m.Op));
+        Assert.Equal(1, ready[^1].Traversal);
+        Assert.Equal(["grant", "punch"], (await target.DrainAsync(broker)).Select(m => m.Op));
+        broker.Receive(source.Controller, request);
+        broker.Receive(source.Controller, request);
+        var s = Assert.Single(await source.DrainAsync(broker));
+        var t = Assert.Single(await target.DrainAsync(broker));
+        Assert.Equal("checkRound", s.Op);
+        Assert.Equal("checkRound", t.Op);
+        Assert.Equal(s.Nonce, t.Nonce);
+        Assert.Equal("same", s.NatProfile);
+        Assert.Equal("changed", t.NatProfile);
+        Assert.Equal(["198.51.100.16:49003"], Assert.IsType<string[]>(s.Candidates));
+        Assert.Equal(["192.0.2.7:49001"], Assert.IsType<string[]>(t.Candidates));
+        Assert.Equal(7, s.Nonces!.Length);
+        Assert.Equal(7, t.Nonces!.Length);
+        Assert.Equal(14, s.Nonces.Concat(t.Nonces).Distinct().Count());
+        Assert.False(broker.Observe(s.Nonces[0], new(b, 55000)));
+        Assert.False(broker.Observe(s.Nonces[0], new(a, 55000), true));
+        Assert.False(broker.Observe(s.Nonces[0], new(a, 52)));
+        Assert.False(broker.Observe(s.Nonces[0], new(a, 49001)));
+        for (int i = 6; i >= 0; i--)
+        {
+            Assert.True(broker.Observe(s.Nonces[i], new(a, 55000+i)));
+            Assert.False(broker.Observe(s.Nonces[i], new(a, 56000+i)));
+            Assert.True(broker.Observe(t.Nonces[i], new(b, 57000+i)));
+        }
+        var first = Assert.Single(await source.DrainAsync(broker));
+        Assert.Equal("checkPeers", first.Op);
+        Assert.Equal(s.Nonce, first.Nonce);
+        Assert.Equal(Enumerable.Range(55000, 7).Select(n => (ushort)n), first.Ports);
+        Assert.Equal(7, first.Candidates!.Length);
+        Assert.All(first.Candidates, addr => Assert.StartsWith("198.51.100.16:",addr));
+        Assert.Empty(await other.DrainAsync(broker));
+    }
+
+    [Theory]
+    [InlineData("both-rewritten", true)]
+    [InlineData("one-rewritten", true)]
+    [InlineData("both-preserved", false)]
+    [InlineData("ambiguous", false)]
+    [InlineData("missing", false)]
+    [InlineData("different-witness", false)]
+    [InlineData("old", false)]
+    [InlineData("small", false)]
+    [InlineData("alternate-unreachable", false)]
+    [InlineData("updated", false)]
+    public async Task SingleObserverNeverInventsMappingEvidence(string scenario, bool paced)
+    {
+        if (scenario == "alternate-unreachable") broker.AlternatePort = 7445;
+        var a = Connect(traversal: true, wide: true, reciprocal: true, adaptive: true, rotating: true, single: true);
+        var b = Connect(traversal: true, wide: scenario != "small", reciprocal: true, adaptive: true,
+            rotating: true, single: scenario != "old");
+        Assert.True(broker.Observe(a.Controller.Probe, new(IPAddress.Parse("192.0.2.5"), 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(IPAddress.Parse("198.51.100.7"), 41003)));
+        string left = scenario == "both-preserved" ? "10.0.0.5:41001" : "10.0.0.5:51001";
+        string[] right = scenario switch
+        {
+            "missing" => ["198.51.100.7:41003"],
+            "ambiguous" => ["198.51.100.7:41003", "192.168.1.5:51003", "192.168.1.6:52003"],
+            "different-witness" => ["198.51.100.8:41003", "10.0.0.7:51003"],
+            "one-rewritten" or "both-preserved" => ["198.51.100.7:41003", "172.16.0.3:41003"],
+            _ => ["198.51.100.7:41003", "192.168.1.5:51003"]
+        };
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001", left]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1, Candidates = right });
+        if (scenario == "updated") a.Controller.Observed[0] = "192.0.2.5:44001";
+        broker.Receive(a.Controller, new Signal("traverse") { Sid = Sid, Round = 1 });
+        var caller = Assert.Single(await a.DrainAsync(broker), x => x.Op == "checkRound");
+        var peer = Assert.Single(await b.DrainAsync(broker), x => x.Op == "checkRound");
+        Assert.Equal(paced ? 6 : 2, caller.Traversal);
+        Assert.Equal(caller.Traversal, peer.Traversal);
+        Assert.Equal(paced ? 23 : 7, caller.Nonces!.Length);
+        Assert.Equal(caller.Nonces.Length, peer.Nonces!.Length);
+        Assert.Null(caller.NatProfile);
+        Assert.Null(peer.NatProfile);
+        Assert.Equal(b.Controller.Observed[0], Assert.Single(caller.Candidates!));
+        Assert.Equal(a.Controller.Observed[0], Assert.Single(peer.Candidates!));
+    }
+
+    [Theory]
+    [InlineData(true, true, 0, 7, 40)]
+    [InlineData(false, true, 0, 4, 23)]
+    [InlineData(true, false, 0, 4, 23)]
+    [InlineData(true, true, 6, 4, 23)]
+    public async Task ExpandedChecksRequireBothOptInsAndBothBudgets(
+        bool callerEnabled, bool peerEnabled, int prior, int plan, int count)
+    {
+        broker.AlternatePort = 7445;
+        var a = Connect(traversal: true, wide: true, reciprocal: true, adaptive: true, rotating: true, expanded: callerEnabled);
+        var b = Connect(traversal: true, wide: true, reciprocal: true, adaptive: true, rotating: true, expanded: peerEnabled);
+        long now = Environment.TickCount64;
+        for (int i = 0; i < prior; i++) b.Controller.RecordExpansion(now);
+        var left = IPAddress.Parse("192.0.2.5");
+        var right = IPAddress.Parse("198.51.100.7");
+        Assert.True(broker.Observe(a.Controller.Probe, new(left, 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(right, 41003)));
+        Assert.True(broker.Observe(a.Controller.Probe, new(left, 42001), true));
+        Assert.True(broker.Observe(b.Controller.Probe, new(right, 42003), true));
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1 });
+        broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 1 });
+        var caller = Assert.Single(await a.DrainAsync(broker), x => x.Op == "checkRound");
+        var peer = Assert.Single(await b.DrainAsync(broker), x => x.Op == "checkRound");
+        Assert.Equal(plan, caller.Traversal);
+        Assert.Equal(plan, peer.Traversal);
+        Assert.Equal(count, caller.Nonces!.Length);
+        Assert.Equal(count, peer.Nonces!.Length);
+        Assert.Equal(2 * count, caller.Nonces.Concat(peer.Nonces).Distinct().Count());
+        for (int i = 0; i < count; i++)
+        {
+            Assert.False(broker.Observe(caller.Nonces[i], new(right, 45000 + i)));
+            Assert.True(broker.Observe(caller.Nonces[i], new(left, 45000 + i)));
+            Assert.False(broker.Observe(caller.Nonces[i], new(left, 46000 + i)));
+            Assert.True(broker.Observe(peer.Nonces[i], new(right, 47000 + i)));
+        }
+        var received = Assert.Single(await a.DrainAsync(broker), m => m.Op == "checkPeers");
+        Assert.Equal(Enumerable.Range(47000, count).Select(p => $"{right}:{p}"), received.Candidates);
+        Assert.Equal(Enumerable.Range(45000, count).Select(p => (ushort)p), received.Ports);
+        if (prior == 6)
+        {
+            Assert.False(b.Controller.CanExpand(now + 29_999));
+            Assert.True(b.Controller.CanExpand(now + 30_000));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SharedObserverAcceptsOnlyThePublishedListenerAndClearsOldEvidence(
+        bool expanded, bool sharedObserver)
+    {
+        var current = Connect(traversal: true, expanded: expanded, sharedObserver: sharedObserver);
+        var old = Connect(traversal: true);
+        var c = current.Controller;
+        Assert.Equal(expanded, c.CanExpand(Environment.TickCount64));
+        var endpoint = new IPEndPoint(IPAddress.Parse("192.0.2.9"), 42314);
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7444));
+        Assert.True(broker.PublishQuic(7444, persist: false));
+        var config = Assert.Single(await current.DrainAsync(broker), s => s.Op == "relayConfig");
+        Assert.Equal(7444, config.StunAltPort);
+        Assert.False(broker.Observe(c.Probe, endpoint, false, 7444));
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7445));
+        Assert.False(broker.Observe(old.Controller.Probe, endpoint, true, 7444));
+        Assert.False(broker.Observe("ffffffffffffffffffffffff", endpoint, true, 7444));
+        Assert.True(broker.Observe(c.Probe, endpoint, true, 7444));
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7444));
+        Assert.Equal(endpoint.ToString(), c.AltObserved);
+        Assert.True(broker.PublishQuic(7446, persist: false));
+        Assert.Null(c.AltObserved);
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7444));
+        Assert.True(broker.Observe(c.Probe, endpoint, true, 7446));
+        Assert.True(broker.PublishQuic(0, persist: false));
+        Assert.Null(c.AltObserved);
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7446));
+        broker.AlternatePort = 7445;
+        Assert.True(broker.PublishQuic(7444, persist: false));
+        Assert.False(broker.Observe(c.Probe, endpoint, true, 7444));
+        Assert.True(broker.Observe(c.Probe, endpoint, true));
+        Assert.True(broker.PublishQuic(0, persist: false));
+        Assert.Equal(endpoint.ToString(), c.AltObserved);
+    }
+
+    [Theory]
+    [InlineData("asymmetric", true)]
+    [InlineData("both-stable", false)]
+    [InlineData("both-changing", false)]
+    [InlineData("new-both", true)]
+    [InlineData("new-one", true)]
+    [InlineData("old-initiator", false)]
+    [InlineData("missing", false)]
+    [InlineData("old", false)]
+    [InlineData("small", false)]
+    [InlineData("stale", false)]
+    [InlineData("other-exit", false)]
+    public async Task LargerFirstCheckRequiresACompatiblePairAndFreshEvidence(string scenario, bool wide)
+    {
+        broker.AlternatePort = 7445;
+        var a = Connect(traversal: true, wide: true, reciprocal: true, adaptive: true, rotating: scenario != "old-initiator");
+        var b = Connect(traversal: true, wide: scenario != "small", reciprocal: true, adaptive: scenario != "old",
+            rotating: scenario is not ("both-changing" or "asymmetric"));
+        var left = IPAddress.Parse("192.0.2.5");
+        var right = IPAddress.Parse("198.51.100.7");
+        Assert.True(broker.Observe(a.Controller.Probe, new(left, 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(right, 41003)));
+        Assert.True(broker.Observe(a.Controller.Probe, new(left, scenario == "both-stable" ? 41001 : 42001), true));
+        if (scenario != "missing")
+            Assert.True(broker.Observe(b.Controller.Probe, new(right, scenario is "both-changing" or "new-both" or "old-initiator" ? 42003 : 41003), true));
+        if (scenario == "stale") b.Controller.AltAt -= 40000;
+        if (scenario == "other-exit") a.Controller.AltObserved = "192.0.2.9:42001";
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1 });
+        broker.Receive(a.Controller, new Signal("traverse") { Sid = Sid, Round = 1 });
+        var caller = Assert.Single(await a.DrainAsync(broker), x => x.Op == "checkRound");
+        var peer = Assert.Single(await b.DrainAsync(broker), x => x.Op == "checkRound");
+        Assert.Equal(caller.Nonce, peer.Nonce);
+        Assert.Equal(scenario switch { "new-both" => 4, "new-one" => 5, _ => wide ? 3 : 2 }, caller.Traversal);
+        Assert.Equal(caller.Traversal, peer.Traversal);
+        Assert.Equal(wide ? 23 : 7, caller.Nonces!.Length);
+        Assert.Equal(caller.Nonces.Length, peer.Nonces!.Length);
+        Assert.Empty(caller.Nonces.Intersect(peer.Nonces));
+        if (wide)
+        {
+            Assert.Equal(scenario == "new-both" ? "changed" : "same", caller.NatProfile);
+            Assert.Equal("changed", peer.NatProfile);
+        }
+        if (scenario == "other-exit") Assert.Null(peer.NatProfile);
+        if (scenario is "new-both" or "new-one" or "asymmetric")
+        {
+            for (int i = 0; i < caller.Nonces.Length; ++i)
+            {
+                Assert.True(broker.Observe(caller.Nonces[i], new(left, 49000 + i)));
+                Assert.True(broker.Observe(peer.Nonces[i], new(right, 50000 + i)));
+            }
+            await Task.Delay(900);
+            broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 2 });
+            var again = Assert.Single(await a.DrainAsync(broker), f => f.Op == "checkRound");
+            var partner = Assert.Single(await b.DrainAsync(broker), f => f.Op == "checkRound");
+            Assert.Equal(scenario switch { "new-both" => 4, "new-one" => 5, _ => 3 }, again.Traversal);
+            Assert.Equal(again.Traversal, partner.Traversal);
+            Assert.NotEqual(again.Nonce, caller.Nonce);
+            Assert.Equal(23, again.Nonces!.Length);
+            Assert.Empty(again.Nonces.Intersect(caller.Nonces));
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task CheckCooldownIsBoundedAndOnlySentToCompatibleDevices(bool callerV2, bool peerV2)
+    {
+        var a = Connect(traversal: true, reciprocal: callerV2);
+        var b = Connect(traversal: true, reciprocal: peerV2);
+        Assert.True(broker.Observe(a.Controller.Probe, new(IPAddress.Parse("192.0.2.5"), 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(IPAddress.Parse("198.51.100.7"), 41003)));
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1 });
+        await a.DrainAsync(broker);
+        await b.DrainAsync(broker);
+        long start = Environment.TickCount64;
+        a.Controller.NextCheck = start + 500;
+        b.Controller.NextCheck = start + 3100;
+        var request = new Signal("traverse") { Sid = Sid, Round = 1 };
+        broker.Receive(a.Controller, request);
+        broker.Receive(a.Controller, request);
+        bool enabled = callerV2 && peerV2;
+        foreach (var client in new[] { a, b })
+        {
+            var frames = await client.DrainAsync(broker);
+            if (!enabled) { Assert.Empty(frames); continue; }
+            var wait = Assert.Single(frames);
+            Assert.Equal("checkWait", wait.Op);
+            Assert.Equal(Sid, wait.Sid);
+            Assert.Equal(1, wait.Round);
+            Assert.InRange(wait.RetryAfterMs!.Value, 1, 3100);
+            Assert.True(wait.RetryAfterMs >= b.Controller.NextCheck - Environment.TickCount64);
+            Assert.Null(wait.Nonces);
+            Assert.Null(wait.Candidates);
+        }
+        Assert.Equal(start + 500, a.Controller.NextCheck);
+        Assert.Equal(start + 3100, b.Controller.NextCheck);
+        // Let the larger of the two cooldowns expire without sleeping.
+        a.Controller.NextCheck = b.Controller.NextCheck = Environment.TickCount64 - 1;
+        broker.Receive(a.Controller, request);
+        foreach (var client in new[] { a, b })
+        {
+            var grant = Assert.Single(await client.DrainAsync(broker));
+            Assert.Equal("checkRound", grant.Op);
+            Assert.Equal(enabled ? 2 : (int?)null, grant.Traversal);
+            Assert.Null(grant.RetryAfterMs);
+            Assert.Equal(7, grant.Nonces!.Length);
+        }
+    }
+
+    [Fact]
+    public async Task PartialObservationsAreExchangedWithoutARegistryPoll()
+    {
+        // This fixture does not start the roster worker.
+        var a = Connect(traversal: true);
+        var b = Connect(traversal: true);
+        var first = IPAddress.Parse("192.0.2.5");
+        var other = IPAddress.Parse("198.51.100.7");
+        Assert.True(broker.Observe(a.Controller.Probe, new(first, 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(other, 41003)));
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1 });
+        broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 1 });
+        var source = Assert.Single(await a.DrainAsync(broker), m => m.Op == "checkRound");
+        var target = Assert.Single(await b.DrainAsync(broker), m => m.Op == "checkRound");
+        Assert.True(broker.Observe(source.Nonces![2], new(first, 49000)));
+        Assert.True(broker.Observe(target.Nonces![4], new(other, 49010)));
+        await Task.Delay(540);
+        var received = Assert.Single(await a.DrainAsync(broker));
+        Assert.Equal("checkPeers", received.Op);
+        Assert.Equal(new ushort[] {0, 0, 49000, 0, 0, 0, 0}, received.Ports);
+        Assert.Equal("198.51.100.7:49010", Assert.Single(received.Candidates!));
+        Assert.Equal("192.0.2.5:49000", Assert.Single(Assert.Single(await b.DrainAsync(broker)).Candidates!));
+        Assert.False(broker.Observe(source.Nonces![0], new(first, 49001)));
+    }
+
+    [Theory]
+    [InlineData(false, true, 7)]
+    [InlineData(true, false, 7)]
+    [InlineData(true, true, 23)]
+    public async Task SecondRoundRespectsBothSocketLimits(bool callerWide, bool peerWide, int extra)
+    {
+        var a = Connect(traversal: true, wide: callerWide);
+        var b = Connect(traversal: true, wide: peerWide);
+        var first = IPAddress.Parse("192.0.2.5");
+        var other = IPAddress.Parse("198.51.100.7");
+        Assert.True(broker.Observe(a.Controller.Probe, new(first, 41001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(other, 41003)));
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.5:41001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = 1 });
+        broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 1 });
+        var s = Assert.Single(await a.DrainAsync(broker), x => x.Op == "checkRound");
+        var t = Assert.Single(await b.DrainAsync(broker), x => x.Op == "checkRound");
+        Assert.Equal(7, s.Nonces!.Length);
+        Assert.Equal(7, t.Nonces!.Length);
+        for (int i = 0; i < 7; i++)
+        {
+            Assert.True(broker.Observe(s.Nonces[i], new(first, 49000 + i)));
+            Assert.True(broker.Observe(t.Nonces[i], new(other, 49010 + i)));
+        }
+        await Task.Delay(900);
+        broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 2 });
+        var next = Assert.Single(await a.DrainAsync(broker), x => x.Op == "checkRound");
+        var peer = Assert.Single(await b.DrainAsync(broker), x => x.Op == "checkRound");
+        Assert.Equal(extra, next.Nonces!.Length);
+        Assert.Equal(extra, peer.Nonces!.Length);
+        Assert.NotEqual(s.Nonce, next.Nonce);
+        Assert.Equal(next.Nonce, peer.Nonce);
+        Assert.Empty(s.Nonces.Concat(t.Nonces).Intersect(next.Nonces.Concat(peer.Nonces)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacyOrFinishedSessionsCannotSupplyMorePorts(bool capable)
+    {
+        var a = Connect(traversal: true);
+        var b = Connect(traversal: capable);
+        var first = IPAddress.Parse("192.0.2.3");
+        Assert.True(broker.Observe(a.Controller.Probe, new(first, 58001)));
+        Assert.True(broker.Observe(b.Controller.Probe, new(IPAddress.Parse("192.0.2.4"), 48002)));
+        broker.Receive(a.Controller, Open(b) with
+        {
+            Protocol = "catalog", Revision = 1, Traversal = 1, Candidates = ["192.0.2.3:58001"]
+        });
+        broker.Receive(b.Controller, Accept() with { Traversal = capable ? 1 : null });
+        broker.Receive(a.Controller, new("traverse") { Sid = Sid, Round = 1 });
+        var frames = await a.DrainAsync(broker);
+        if (!capable)
+        {
+            Assert.Null(Assert.Single(frames, m => m.Op == "ready").Traversal);
+            Assert.DoesNotContain(frames, m => m.Op == "checkRound");
+            return;
+        }
+        var key = Assert.Single(frames, m => m.Op == "checkRound").Nonces![0];
+        broker.Receive(a.Controller, new("close") { Sid = Sid });
+        Assert.False(broker.Observe(key, new(first, 58022)));
+    }
 
     [Fact]
     public async Task SharedRostersPreserveEachPresenceChangeInOrder()

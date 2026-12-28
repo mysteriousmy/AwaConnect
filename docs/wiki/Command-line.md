@@ -15,7 +15,9 @@ awaconnect pair
 
 If the terminal is too narrow use `awaconnect pair --png invite.png --out desk.awapair` **instead**. Keep invitations private. The invitation lasts ten minutes. `pair --days 7` sets the resulting pairing lifetime, with 1, 7 and 30 as choices.
 
-On the phone follow [the illustrated scanner steps](First-connection.md). Send a request. Back on the computer read the current pairing code.
+On the phone follow [the illustrated scanner steps](First-connection.md). On IPv4, return the response file privately. Use `awaconnect pair-inspect --file reply.awapair`, compare the full response fingerprint with the phone, then use `awaconnect pair-import --file reply.awapair --fingerprint "$checked_fingerprint"`. This completes manual pairing.
+
+For direct delivery on the same trusted Wi-Fi choose **尝试直接发送**. Send a request. Back on the computer read the current pairing code.
 
 ```bash
 awaconnect ls
@@ -68,7 +70,9 @@ awaconnect auth login.png
 awaconnect auth https://panel.example.org home
 ```
 
-Approve the first device in the center. A new device can run `awaconnect qr approval --png request.png`. A manager may compare that application with `ls` and run `awaconnect approve Phone`, entering the decimal code from the requesting device. Use `deny Phone` for an unfamiliar request. A manager may also preview the PNG with `scan` before deliberately using `--apply`.
+Approve the first device in the center. A manager may compare that application with `ls` and run `awaconnect approve Phone`, entering the decimal code from the requesting device. Use `deny Phone` for an unfamiliar request. A manager may also preview the PNG with `scan` before deliberately using `--apply`.
+
+**CLI computer and Android manager.** On the new computer run `awaconnect qr approval --png request.png` while login is pending. Display the PNG, then [scan it with your management phone](Personal-mode.md) or read it from Photos. Confirm only after checking the device. Remove the image when finished.
 
 ## Advanced controls
 
@@ -78,6 +82,7 @@ Approve the first device in the center. A new device can run `awaconnect qr appr
 | Opt in to offline access | `share ssh --to Laptop --offline-days 1` in center mode. Both peers need to sync. |
 | App list | `ssh`, `rdp`, `moonlight`, `http`, `https`, `vnc`, `smb`, `minecraft`, `tcp://IP:port` or `udp://IP:port` |
 | Generate a QR | `qr me`, `qr share Moonlight`, `qr login`, `qr approval`, `qr invite FILE`, `qr pair FILE` or `qr helper`. Add `--png FILE`. |
+| Automatic IPv4 retries | `awaconnect paths --traversal-retries 2` on the initiating device, for a center or a compatible independent helper. Choose 0–4 retries after the first attempt. Inspect the result with `awaconnect nat --json`. |
 | Direct protocol | `paths --transport tcp --punch true` or `paths --transport quic`. Use `paths --transport auto --tcp true` to restore fallback. |
 | Relay only | `paths --transport relay --carrier h2`, subject to relay permissions |
 | Network | `publish-network`, `publish-mesh`, `network-plan`, `adapter` and `network-down`. Check the complete adapter plan before elevation. |

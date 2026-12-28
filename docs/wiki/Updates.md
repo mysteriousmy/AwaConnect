@@ -20,13 +20,13 @@ On Arch, set `--target linux-x64.pkg.tar.zst` or `--target linux-arm64.pkg.tar.z
 
 ## Verify a package
 
-Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.1.2 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
+Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.0 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
 
 Use Minisign 2 with SLH-DSA support (tested with 2.0.1). Pass the downloaded signature explicitly with `-x`.
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.1.2-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 

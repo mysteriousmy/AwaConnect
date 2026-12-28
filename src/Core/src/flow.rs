@@ -30,6 +30,9 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
+mod preparation;
+pub(crate) use preparation::Preparations;
+
 pub const HEADER_LEN: usize = 41;
 
 // Both carriers use exactly the same header. The two IDs have already
@@ -164,6 +167,9 @@ pub struct Session {
     reversed: Mutex<Option<quinn::Connection>>,
     wake: tokio::sync::Notify,
     reverse_started: AtomicBool,
+    pub(crate) search: crate::catalog::Search,
+    pub(crate) rounds: std::sync::OnceLock<crate::direct::traversal::Rounds>,
+    pub(crate) traversal: Mutex<Option<Arc<crate::direct::traversal::Report>>>,
     draining: AtomicBool,
     autonomous: AtomicBool,
     tcp_reverse: Mutex<Option<Link>>,
@@ -202,11 +208,21 @@ impl Session {
             peer: signal.peer,
             generation: st.generation,
             outgoing: matches!(request, Request::Connect(..)),
+            search: match &request {
+                Request::Connect(
+                    Port::Catalog(Some(crate::catalog::Response::List(_, search))),
+                    _,
+                ) => *search,
+                _ => crate::catalog::Search::default(),
+            },
             attempt: match &request {
                 Request::Connect(_, attempt) => Some(attempt.clone()),
                 Request::Forward(_) => None,
             },
-            stop: CancellationToken::new(),
+            stop: match &request {
+                Request::Connect(_, attempt) => attempt.stop.clone(),
+                Request::Forward(_) => CancellationToken::new(),
+            },
             protocol: share.protocol,
             video: share.bundle.as_ref().is_some_and(|b| {
                 b.app == crate::catalog::Preset::Moonlight
@@ -249,6 +265,8 @@ impl Session {
             reversed: Mutex::new(None),
             wake: tokio::sync::Notify::new(),
             reverse_started: AtomicBool::new(false),
+            rounds: Default::default(),
+            traversal: Mutex::default(),
             draining: AtomicBool::new(false),
             autonomous: AtomicBool::new(false),
             tcp_reverse: Mutex::new(None),
@@ -308,7 +326,7 @@ impl Session {
             });
         let until = self.granted.lock().unwrap().until;
         let drops = self.video_drops.load(Relaxed);
-        let video_drops = (self.video && quic.is_some() && drops != u64::MAX).then_some(drops);
+        let video_drops = (self.video && drops != u64::MAX).then_some(drops);
         let sending_video = self.video
             && self.streaming_until.load(Relaxed) > self.start.elapsed().as_millis() as u64;
         json!({"id":self.sid,"route":self.route,"peer":self.peer,"protocol":self.protocol,
@@ -324,6 +342,57 @@ impl Session {
             head[..4].copy_from_slice(b"AWAO");
         }
         head
+    }
+    // Only the preparatory directory request can ask for a fresh grant.
+    // Never replay a target connection, notification, or application data.
+    pub(crate) fn retry_traversal(&self) -> bool {
+        self.search.index < self.search.limit
+            && self.protocol == Protocol::Catalog
+            && !self.is_notice()
+            && self.mode == Mode::Auto
+            && !self.is_offline()
+            && self.valid()
+            && self
+                .traversal
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|t| t.used_second_pool())
+    }
+    // Only an interactive directory read or a device-local listener may
+    // spend the configured retry budget. A helper must have negotiated
+    // the checks protocol, and must be present before the first attempt.
+    pub(crate) fn assisted_limit(&self, st: &State) -> u8 {
+        if !self.outgoing
+            || !self.is_offline()
+            || self.is_notice()
+            || self.mode == Mode::Relay
+            || !self.transport.quic()
+            || !st.profile.personal.transport.quic()
+            || !st.helper.checks
+            || !st.helper.connected
+            || st.profile.personal.helper.is_none()
+            || st.profile.personal.paired(&self.peer).is_none()
+            || !self.usable_path(st)
+        {
+            return 0;
+        }
+        if self.protocol == Protocol::Catalog {
+            return self.search.limit.min(st.profile.personal.retry_limit());
+        }
+        if self.protocol.port()
+            && st.profile.accesses.iter().any(|a| {
+                a.id == self.route
+                    && a.enabled
+                    && a.listen.ip().is_loopback()
+                    && a.source.is_none()
+                    && a.share.peer == self.peer
+                    && a.share.revision == self.revision
+            })
+        {
+            return st.profile.personal.retry_limit();
+        }
+        0
     }
     pub fn awaiting_direct(&self) -> bool {
         self.mode != Mode::Relay
@@ -632,6 +701,7 @@ impl Session {
         messages: &mut mpsc::Receiver<Message>,
         step: RelayStep,
     ) -> Result<Link> {
+        let network = crate::connectivity::generation();
         let (endpoint, wanted, available) = {
             let st = node.state();
             ensure!(
@@ -649,7 +719,7 @@ impl Session {
                     .endpoint
                     .clone(),
                 self.relay_carrier,
-                st.carriers,
+                st.carriers.for_attempt(self.relay_carrier, network),
             )
         };
         let identity = node.identity.get().context("not_ready")?;
@@ -676,7 +746,13 @@ impl Session {
         // For relay-only links or after the direct path has actually failed,
         // overlap the outer TLS handshake with the remaining control round trip.
         // Both futures belong to this session. No detached socket pool or 0-RTT.
-        let dial = crate::carriers::prepare(&identity, &endpoint, wanted, available);
+        let dial = crate::carriers::prepare(
+            &identity,
+            &endpoint,
+            wanted,
+            available,
+            self.video && !self.outgoing,
+        );
         let carrier = if step != RelayStep::Selected
             && let Ok(_slot) = node.relay_preflights.try_acquire()
         {
@@ -691,6 +767,12 @@ impl Session {
         let (wire, carrier, protocol) = carrier
             .secure(&identity, &self.sid, &self.peer, self.outgoing)
             .await?;
+        if available.quic.is_some() {
+            let mut st = node.state();
+            if st.generation == self.generation && network == crate::connectivity::generation() {
+                st.carriers.completed(available, wanted, carrier, network);
+            }
+        }
         Ok(Link {
             protocol,
             wire,
@@ -729,7 +811,14 @@ impl Session {
         let answer = async {
             if self.is_offline() {
                 let st = node.state();
-                let hints = st.hints_for(&self.peer);
+                let mut hints = st.hints_for(&self.peer);
+                if !self.is_notice()
+                    && let Some(addr) = crate::tcp::independent_endpoint(&st, &self.peer)
+                {
+                    hints.tcp.retain(|a| *a != addr);
+                    hints.tcp.insert(0, addr);
+                    hints.tcp.truncate(8);
+                }
                 return Ok(Signal {
                     peer: self.peer.clone(),
                     candidates: hints.udp,
@@ -748,6 +837,14 @@ impl Session {
                 crate::offline::Hints::new(ready.candidates.clone(), ready.tcp.clone()),
             );
         }
+        if self.is_offline()
+            && !self.is_notice()
+            && matches!(self.transport, Outbound::Tcp | Outbound::Auto)
+            && cached.as_ref().is_none_or(Result::is_err)
+            && let Some(link) = crate::tcp::mux::resume(node, self).await?
+        {
+            return Ok(link);
+        }
         // A pinned TCP connection must not even probe an old QUIC path or
         // wait for the automatic mode's QUIC head start.
         if self.transport == Outbound::Tcp {
@@ -762,6 +859,7 @@ impl Session {
             && !ready.tcp.is_empty()
             && node.state().profile.personal.tcp;
         let quic = async {
+            let initial_network = crate::connectivity::generation();
             if let Some(direct) = node.direct.get() {
                 let result = match cached {
                     Some(Ok((link, at)))
@@ -789,7 +887,16 @@ impl Session {
                     Ok(link) => return Ok(link),
                     Err(e)
                         if reason(&e) == "direct_unreachable"
-                            && self.protocol == Protocol::Catalog
+                            && (self.protocol == Protocol::Catalog
+                                && !self
+                                    .traversal
+                                    .lock()
+                                    .unwrap()
+                                    .as_ref()
+                                    .is_some_and(|r| r.used_second_pool())
+                                || (self.protocol.port()
+                                    || self.protocol == Protocol::Catalog)
+                                    && initial_network != crate::connectivity::generation())
                             && !self.is_notice()
                             && self.is_offline()
                             && !tcp_possible
@@ -797,7 +904,8 @@ impl Session {
                     {
                         // During a handover a new route or a verified peer
                         // address may arrive just after the first dial.
-                        // One bounded retry for a user-requested directory only.
+                        // A listener may also redial once on a real handover.
+                        // No application stream header has been sent yet.
                         tokio::time::sleep(Duration::from_millis(220)).await;
                         let candidates = {
                             let st = node.state();
@@ -812,12 +920,56 @@ impl Session {
             }
             bail!("direct_unreachable")
         };
+        let mut tried = None;
         let result = if tcp_possible {
+            let (warm, defer, lan, paired_tcp) = {
+                let st = node.state();
+                let warm = crate::tcp::warm(&st, self, &ready.tcp);
+                if !warm
+                    && !self.is_offline()
+                    && self.mode == Mode::Auto
+                    && ready.relay == Some(true)
+                {
+                    let route = crate::tcp::Route::new(node, &st, &ready.tcp);
+                    let defer = st.defer_tcp(&self.peer, &route);
+                    let lan = route.local_only();
+                    if !defer {
+                        tried = Some(route);
+                    }
+                    (false, defer, lan, false)
+                } else {
+                    (
+                        warm,
+                        false,
+                        false,
+                        self.is_offline()
+                            && ((st.helper.endpoint().is_some()
+                                && st.helper.streams.endpoint(&st, &self.peer).is_some())
+                                || crate::tcp::files::parallel_udp(&st, &self.peer)),
+                    )
+                }
+            };
             let tcp = async {
-                let warm = crate::tcp::warm(&node.state(), self, &ready.tcp);
-                tokio::time::sleep(Duration::from_millis(if warm { 35 } else { 320 })).await;
+                ensure!(!defer, "direct_unreachable");
+                // Let QUIC finish its first coordinated checks. An
+                // already authenticated TCP path still gets a fast start.
+                tokio::time::sleep(Duration::from_millis(if warm {
+                    35
+                } else if paired_tcp {
+                    2900
+                } else {
+                    320
+                }))
+                .await;
                 let hosts = crate::coord::prepare(node, self, ready.tcp).await?;
-                crate::tcp::dial(node, self, &hosts).await
+                let dial = crate::tcp::dial(node, self, &hosts);
+                if lan {
+                    timeout(Duration::from_millis(650), dial)
+                        .await
+                        .context("direct_unreachable")?
+                } else {
+                    dial.await
+                }
             };
             tokio::pin!(quic, tcp);
             tokio::select! {
@@ -844,8 +996,23 @@ impl Session {
         }
         ensure!(self.mode != Mode::Direct, "direct_unreachable");
         ensure!(ready.relay == Some(true), "relay_disabled");
-        self.via_relay(node, messages, RelayStep::AwaitSelection)
-            .await
+        if self.retry_traversal() {
+            ensure!(self.authorized(&node.state()), "forbidden");
+            bail!("retry_traversal");
+        }
+        if self.search.preparing_app {
+            // The app requests its own relay if needed. Do not create
+            // another relay solely to retrieve an unused directory.
+            ensure!(self.authorized(&node.state()), "forbidden");
+            bail!("app_fallback");
+        }
+        let link = self
+            .via_relay(node, messages, RelayStep::AwaitSelection)
+            .await?;
+        if let Some(route) = tried {
+            node.state().tcp_missed(&self.peer, route);
+        }
+        Ok(link)
     }
 
     async fn setup(
@@ -858,7 +1025,7 @@ impl Session {
             Request::Connect(port, attempt) => {
                 let mut link = self.connect(node, messages).await?;
                 ensure!(self.authorized(&node.state()), "forbidden");
-                attempt.encrypted(link.direct);
+                attempt.encrypted(link.direct, link.carrier);
                 self.reserve_datagrams(&link);
                 pump::begin(node, self, &port, &mut link)
                     .await
@@ -961,8 +1128,13 @@ impl Session {
         mut messages: mpsc::Receiver<Message>,
         request: Request,
     ) -> Result<()> {
+        let extra = if self.is_offline() && self.outgoing {
+            self.assisted_limit(&node.state())
+        } else {
+            0
+        };
         let (mut port, link) = timeout(
-            Duration::from_secs(10),
+            Duration::from_secs((10 + 5 * u64::from(extra)).min(28)),
             self.setup(node, &mut messages, request),
         )
         .await
@@ -993,9 +1165,41 @@ impl Session {
             counter.fetch_add(1, Relaxed);
         }
         *self.path.lock().unwrap() = path;
+        let coordinated = self
+            .traversal
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|trace| trace.connected(link.quic.is_some(), link.direct));
         {
             let mut state = node.state();
-            state.connected(&self.peer, path, &link);
+            let independent = self.is_offline()
+                && link.direct
+                && link.quic.as_ref().is_some_and(|conn| {
+                    let Some(check) = state
+                        .independent_paths
+                        .get(&conn.stable_id())
+                        .map(|p| p.trace.clone())
+                    else {
+                        return false;
+                    };
+                    if !check.matches_offline(&state, &self.peer) {
+                        return false;
+                    }
+                    // This is the first point where a successful path means
+                    // that the peer also authorized an actual application.
+                    if check.connected_offline() {
+                        state.last_traversal = Some(check);
+                    }
+                    true
+                });
+            state.connected(&self.peer, path, &link, coordinated || independent);
+            if !self.outgoing
+                && self.rounds.get().is_some()
+                && let (Some(conn), Some(direct)) = (&link.quic, node.direct.get())
+            {
+                direct.remember_incoming(&state, self, conn);
+            }
             if application {
                 state.event(path, Some(&self.route));
             }
@@ -1021,7 +1225,7 @@ fn launch(node: Arc<Engine>, job: Job) {
             result=s.run(&node,messages,request)=>result,
         };
         let mut state = node.state();
-        state.sessions.remove(&s.sid);
+        state.retire(&s);
         let why = result.as_ref().err().map(reason);
         if let Some(attempt) = &s.attempt {
             attempt.finish(why);
@@ -1039,7 +1243,9 @@ fn launch(node: Arc<Engine>, job: Job) {
         {
             state.recheck_access(&s.peer, s.mode, s.handshake.load(Relaxed) != 0);
         }
-        if let Some(code) = why.filter(|c| *c != "canceled" && !s.is_notice()) {
+        if let Some(code) = why.filter(|c| {
+            !matches!(*c, "canceled" | "retry_traversal" | "app_fallback") && !s.is_notice()
+        }) {
             if s.outgoing && *s.path.lock().unwrap() == "opening" {
                 state.connection_failed(&s.peer, code);
             }
@@ -1070,11 +1276,14 @@ pub(crate) fn start_local(
     port: Port,
 ) -> Result<CancellationToken> {
     let attempt = Arc::new(Attempt::new());
+    if let Some(waiting) = preparation::begin(node, access, &attempt)? {
+        return Ok(waiting.launch(node.clone(), access.clone(), port, attempt));
+    }
     let opened = open_local(node, access, port, &attempt);
     if let Err(error) = &opened {
         attempt.finish(Some(reason(error)));
     }
-    opened
+    opened.map(|session| session.stop.clone())
 }
 
 pub(crate) fn open_local(
@@ -1082,8 +1291,21 @@ pub(crate) fn open_local(
     access: &Access,
     port: Port,
     attempt: &Arc<Attempt>,
-) -> Result<CancellationToken> {
+) -> Result<Arc<Session>> {
+    open_checked(node, access, port, attempt, None)
+}
+
+fn open_checked(
+    node: &Arc<Engine>,
+    access: &Access,
+    port: Port,
+    attempt: &Arc<Attempt>,
+    prepared: Option<&preparation::Waiting>,
+) -> Result<Arc<Session>> {
     let mut st = node.state();
+    if let Some(waiting) = prepared {
+        ensure!(waiting.current(&st, access), "canceled");
+    }
     let access = match &port {
         Port::Catalog(Some(_)) if access.share.protocol == Protocol::Catalog => access.clone(),
         _ => {
@@ -1176,6 +1398,12 @@ pub(crate) fn open_local(
         })
     {
         msg.candidates = direct.candidates(&st, &node.opts.advertise);
+        if share.protocol == Protocol::Catalog
+            && share.revision == 1
+            && crate::direct::traversal::supported(node, &st)
+        {
+            msg.traversal = Some(1);
+        }
     }
     if mode != Mode::Relay && transport != Outbound::Quic && !st.proof_key.is_empty() {
         msg.tcp = crate::tcp::candidates(&st, &node.opts.advertise);
@@ -1201,11 +1429,14 @@ pub(crate) fn open_local(
     if autonomous {
         ensure!(job.session.activate_offline(&st), "offline_denied");
     }
-    let stop = job.session.stop.clone();
-    st.sessions.insert(sid, job.session.clone());
+    if let Some(trace) = prepared.and_then(|p| p.fallback.as_ref()) {
+        *job.session.traversal.lock().unwrap() = Some(trace.clone());
+    }
+    let session = job.session.clone();
+    st.sessions.insert(sid, session.clone());
     drop(st);
     launch(node.clone(), job);
-    Ok(stop)
+    Ok(session)
 }
 
 // Preflight a request to race an independent TCP simultaneous open. No
@@ -1243,6 +1474,30 @@ pub(crate) fn can_coordinate(st: &State, peer: &str, header: &[u8; HEADER_LEN]) 
     })
 }
 
+// A negotiated return stream is still a new grant. It cannot create
+// an autonomous session or survive a change of controller generation.
+// The receiver waits for its independent grant before touching the target.
+pub(crate) fn accept_return(
+    node: &Engine,
+    peer: &str,
+    generation: u64,
+    header: [u8; HEADER_LEN],
+    link: Link,
+) -> Result<()> {
+    let st = node.state();
+    ensure!(
+        st.generation == generation
+            && st.approved(peer)
+            && link.quic.is_some()
+            && &header[..4] == b"AWA1",
+        "forbidden"
+    );
+    let sid = hex::encode(&header[4..20]);
+    let s = st.sessions.get(&sid).context("forbidden")?;
+    ensure!(s.generation == generation && !s.is_offline(), "forbidden");
+    deliver_direct(s, peer, header, link)
+}
+
 pub(crate) fn accept_direct(
     node: &Arc<Engine>,
     peer: &str,
@@ -1278,6 +1533,10 @@ pub(crate) fn accept_direct(
         accept(node, &mut st, msg, true)?;
     }
     let s = st.sessions.get(&sid).context("forbidden")?;
+    deliver_direct(s, peer, header, link)
+}
+
+fn deliver_direct(s: &Session, peer: &str, header: [u8; HEADER_LEN], link: Link) -> Result<()> {
     ensure!(
         s.peer == peer && !s.outgoing && s.header() == header,
         "forbidden"
@@ -1346,6 +1605,12 @@ fn accept(node: &Arc<Engine>, st: &mut State, msg: Signal, autonomous: bool) -> 
         && let Some(direct) = node.direct.get()
     {
         response.candidates = direct.candidates(st, &node.opts.advertise);
+        if route.protocol == Protocol::Catalog
+            && route.revision == 1
+            && crate::direct::traversal::supported(node, st)
+        {
+            response.traversal = Some(1);
+        }
     }
     if mode != Mode::Relay && !st.proof_key.is_empty() {
         response.tcp = crate::tcp::candidates(st, &node.opts.advertise);
@@ -1412,10 +1677,33 @@ pub fn receive(node: &Arc<Engine>, msg: Signal) {
         "grant" => {
             s.grant(msg.until.unwrap_or_default());
         }
+        "checkRound" | "checkPeers" | "checkWait"
+            if s.valid() && s.awaiting_direct() && st.approved(&s.peer) =>
+        {
+            if let Some(rounds) = s.rounds.get() {
+                rounds.receive(msg);
+            }
+        }
         "ready" if s.outgoing && s.valid() => {
+            if msg.traversal == Some(1)
+                && s.protocol == Protocol::Catalog
+                && !s.is_notice()
+                && s.transport.quic()
+                && s.awaiting_direct()
+                && crate::direct::traversal::supported(node, &st)
+            {
+                s.rounds.get_or_init(crate::direct::traversal::Rounds::new);
+            }
             let _ = s.inbox.try_send(Message::Ready(Box::new(msg)));
         }
         "punch" if !s.outgoing && s.valid() && s.awaiting_direct() => {
+            if msg.traversal == Some(1)
+                && s.protocol == Protocol::Catalog
+                && !s.is_notice()
+                && crate::direct::traversal::supported(node, &st)
+            {
+                s.rounds.get_or_init(crate::direct::traversal::Rounds::new);
+            }
             st.remember_path(
                 &s.peer,
                 crate::offline::Hints::new(msg.candidates.clone(), msg.tcp.clone()),
@@ -1423,16 +1711,16 @@ pub fn receive(node: &Arc<Engine>, msg: Signal) {
             if st.profile.personal.tcp && st.profile.personal.punch {
                 crate::tcp::reverse(node.clone(), s.clone(), msg.tcp);
             }
-            if let Some(d) = node.direct.get() {
-                d.punch(&msg.candidates, [st.local, st.alternate]);
-                if !s.reverse_started.swap(true, Relaxed) {
-                    crate::direct::reverse_dial(
-                        node.clone(),
-                        s.clone(),
-                        msg.candidates,
-                        [st.local, st.alternate],
-                    );
-                }
+            if !msg.candidates.is_empty()
+                && node.direct.get().is_some()
+                && !s.reverse_started.swap(true, Relaxed)
+            {
+                crate::direct::reverse_dial(
+                    node.clone(),
+                    s.clone(),
+                    msg.candidates,
+                    [st.local, st.alternate],
+                );
             }
         }
         "relay" if s.mode != Mode::Direct && s.valid() && !s.selected.swap(true, Relaxed) => {

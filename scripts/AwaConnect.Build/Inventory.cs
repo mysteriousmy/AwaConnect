@@ -10,8 +10,8 @@ internal sealed class Inventory
         ? Combine(Root, ".dotnet") : Env("DOTNET_ROOT") ?? "/usr/share/dotnet";
     private static readonly string Nuget = Env("NUGET_PACKAGES") ?? Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-    private const string PinnedUi = "97c0563566af760ae4b8235b219be437059cfdeb";
-    private const string PinnedArc = "87e8422c032a2b6ece6f183567565a683ff30902";
+    private const string PinnedUi = "78be1fc0097afdde847508f731ac90a6a637555c";
+    private const string PinnedArc = "7ea57ed2a768c471603a44ec62519c1b2a040cc7";
     private static readonly string[] Legal = ["LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE", "THIRD-PARTY-NOTICES"];
     private readonly SortedSet<string> names = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SortedSet<string>> notices = [];

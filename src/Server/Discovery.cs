@@ -7,7 +7,14 @@ namespace AwaConnect.Server;
 // Single-attribute RFC 8489 binding. Only transaction IDs issued over mTLS are served.
 internal sealed class Discovery(Registry registry, Broker broker) : BackgroundService
 {
-    private UdpClient? listener;
+    private UdpClient? listener, secondary;
+
+    internal static void ValidatePort(int alternate, Instance config, int quic)
+    {
+        if (alternate != 0 && (alternate is < 1024 or > 65535 ||
+            config.StunPort == 0 || alternate == config.StunPort || alternate == quic))
+            throw new CommandError("备用 STUN 需要已启用的主观察点，且 UDP 端口须与主观察点和 QUIC 中继不同");
+    }
 
     // Bind before ApplicationStarted so the firewall view only lists ports
     // the center actually acquired. A bind error fails startup synchronously.
@@ -16,12 +23,22 @@ internal sealed class Discovery(Registry registry, Broker broker) : BackgroundSe
         var settings = registry.Config;
         if (settings.StunPort == 0) return base.StartAsync(cancellationToken);
         var bind = IPAddress.Parse(settings.Listen);
-        var udp = listener = new UdpClient(bind.AddressFamily);
-        // Only the explicit IPv6 wildcard requests both families, matching
-        // Kestrel's TCP listener. A specific bind never widens its scope.
-        if (bind.Equals(IPAddress.IPv6Any) && Socket.OSSupportsIPv4)
-            udp.Client.DualMode = true;
-        udp.Client.Bind(new IPEndPoint(bind, settings.StunPort));
+        listener = Listen(settings.StunPort);
+        if (broker.AlternatePort != 0) secondary = Listen(broker.AlternatePort);
+
+        UdpClient Listen(int port)
+        {
+            var udp = new UdpClient(bind.AddressFamily);
+            try
+            {
+                // A specific bind never widens its scope.
+                if (bind.Equals(IPAddress.IPv6Any) && Socket.OSSupportsIPv4)
+                    udp.Client.DualMode = true;
+                udp.Client.Bind(new IPEndPoint(bind, port));
+                return udp;
+            }
+            catch { udp.Dispose(); throw; }
+        }
         return base.StartAsync(cancellationToken);
     }
 
@@ -29,11 +46,18 @@ internal sealed class Discovery(Registry registry, Broker broker) : BackgroundSe
     {
         base.Dispose();
         listener?.Dispose();
+        secondary?.Dispose();
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (listener is not { } udp) return;
+        if (listener is not { } udp) return Task.CompletedTask;
+        var primary = Receive(udp, false, stoppingToken);
+        return secondary == null ? primary : Task.WhenAll(primary, Receive(secondary, true, stoppingToken));
+    }
+
+    private async Task Receive(UdpClient udp, bool alternate, CancellationToken stoppingToken)
+    {
         while (!stoppingToken.IsCancellationRequested)
         {
             var request = await udp.ReceiveAsync(stoppingToken);
@@ -43,7 +67,7 @@ internal sealed class Discovery(Registry registry, Broker broker) : BackgroundSe
             var key = Convert.ToHexStringLower(data.AsSpan(8));
             var remote = request.RemoteEndPoint;
             var observed = remote.Address.IsIPv4MappedToIPv6 ? new IPEndPoint(remote.Address.MapToIPv4(),remote.Port) : remote;
-            if (!broker.Observe(key, observed)) continue;
+            if (!broker.Observe(key, observed, alternate)) continue;
             try { await udp.SendAsync(Binding(data, observed), remote, stoppingToken); }
             catch (SocketException) { /* UDP errors do not affect established data paths. */ }
         }

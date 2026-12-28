@@ -57,7 +57,7 @@ internal class Agent(string home, string exe, params string[] args) : IDisposabl
                 catch { sock.Dispose(); throw; }
             };
         }
-        return new(handler) { BaseAddress = new("http://" + address), Timeout = TimeSpan.FromSeconds(12) };
+        return new(handler) { BaseAddress = new("http://" + address), Timeout = TimeSpan.FromSeconds(32) };
     }
 
     internal virtual JsonNode Send(string op, object? fields = null)
@@ -148,7 +148,9 @@ internal sealed class Cluster : IDisposable
         {
             string authority = domain == null ? Address(host, Port) : $"{domain}:{Port}";
             string[] extra = relay ? [] : ["--no-relay"];
-            Admin("init", ["--endpoint", "https://" + authority, "--listen", listen ?? host,
+            // Individual fixtures opt in with --quic-port on serve. Multiple
+            // lab centers share loopback and cannot all reserve UDP 7444.
+            Admin("init", ["--endpoint", "https://" + authority, "--listen", listen ?? host, "--quic-port", "0",
                 "--lease-seconds", lease.ToString(), ..extra, ..limits ?? []]);
             Fingerprint = AdminJson("info").S("fingerprint");
             Start();

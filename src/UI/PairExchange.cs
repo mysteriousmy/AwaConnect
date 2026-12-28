@@ -6,7 +6,7 @@ namespace AwaConnect.UI;
 public sealed partial class Dashboard
 {
     private string exchangeTicket="", originalOfferHash="";
-    private bool manualReply;
+    private bool manualReply,preferReply;
     private PairExchange? LiveExchange => exchangeTicket.Length>0 && state.PairExchange is { } current &&
         current.Ticket==exchangeTicket ? current : null;
     private PairExchange? IncomingPair => pairType=="offer" && LiveExchange is {Phase:"incoming", Fingerprint:{Length:64}} request
@@ -17,7 +17,7 @@ public sealed partial class Dashboard
         if(exchangeTicket.Length>0 && !lifetime.IsCancellationRequested)
             _=client.SendAsync(new("pairCancel"){Ticket=exchangeTicket},lifetime.Token);
         exchangeTicket=originalOfferHash="";
-        manualReply=false;
+        manualReply=preferReply=false;
     }
 
     private void UpdateExchange(Snapshot previous)

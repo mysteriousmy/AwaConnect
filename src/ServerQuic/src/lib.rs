@@ -2,6 +2,7 @@
 //! connection becomes a private socket pair: leaf length (u16 BE), DER leaf,
 //! 16-byte SID, opaque payload. Only the broker can acknowledge a reservation.
 #![cfg(any(target_os = "linux", windows))]
+mod observation;
 use anyhow::{Context, Result, ensure};
 use quinn::{Endpoint, Incoming, ServerConfig, TransportConfig, crypto::rustls::QuicServerConfig};
 use rustls::{
@@ -77,6 +78,7 @@ fn configuration(leaf: &[u8], key: &[u8], issuer: &[u8]) -> Result<ServerConfig>
         .datagram_receive_buffer_size(None)
         .datagram_send_buffer_size(0)
         .max_idle_timeout(Some(Duration::from_secs(35).try_into()?))
+        .congestion_controller_factory(Arc::new(quinn::congestion::BbrConfig::default()))
         .send_window(2 * 1024 * 1024)
         .receive_window((2u32 * 1024 * 1024).into());
     config
@@ -122,6 +124,7 @@ fn launch(
     bind: SocketAddr,
     config: ServerConfig,
     dispatch: Dispatch,
+    observe: Option<observation::Observe>,
     ctx: usize,
 ) -> Result<Service> {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -129,7 +132,20 @@ fn launch(
         .build()?;
     let endpoint = {
         let _guard = runtime.enter();
-        Endpoint::server(config, bind)?
+        if let Some(callback) = observe {
+            use quinn::Runtime;
+            let io = Arc::new(quinn::TokioRuntime);
+            let socket = io.wrap_udp_socket(std::net::UdpSocket::bind(bind)?)?;
+            let shared = observation::Shared::new(socket, callback, ctx);
+            Endpoint::new_with_abstract_socket(
+                Default::default(),
+                Some(config),
+                Arc::new(shared),
+                io,
+            )?
+        } else {
+            Endpoint::server(config, bind)?
+        }
     };
     let (stop, mut cancel) = oneshot::channel();
     let thread=thread::Builder::new().name("awa-relay".into()).spawn(move||{
@@ -156,10 +172,11 @@ fn launch(
 }
 
 /// # Safety
-/// All spans are borrowed only until return. The dispatch callback and opaque
-/// context stay valid until stop returns. Dispatch consumes its file descriptor.
+/// All spans are borrowed only until return. Both callbacks and the opaque
+/// context stay valid until stop joins the runtime and its blocking workers.
+/// Dispatch consumes its descriptor. Observe borrows 12 bytes for the call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn awa_quic_start_v1(
+pub unsafe extern "C" fn awa_quic_start_v2(
     bind: *const u8,
     bind_len: usize,
     leaf: *const u8,
@@ -169,6 +186,7 @@ pub unsafe extern "C" fn awa_quic_start_v1(
     issuer: *const u8,
     issuer_len: usize,
     dispatch: Dispatch,
+    observe: Option<observation::Observe>,
     ctx: usize,
 ) -> *mut Service {
     let result = std::panic::catch_unwind(|| -> Result<Service> {
@@ -183,7 +201,7 @@ pub unsafe extern "C" fn awa_quic_start_v1(
             span(key, key_len)?,
             span(issuer, issuer_len)?,
         )?;
-        launch(bind, config, dispatch, ctx)
+        launch(bind, config, dispatch, observe, ctx)
     });
     match result {
         Ok(Ok(s)) => Box::into_raw(Box::new(s)),

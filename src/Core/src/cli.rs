@@ -497,9 +497,7 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
     } else {
         None
     };
-    let mut reply = tokio::time::timeout(Duration::from_secs(15), local::request(&root, &action))
-        .await
-        .context("agent_unavailable")??;
+    let mut reply = easy::request(&root, &action).await?;
     if reply["ok"] == true && matches!(action, Action::Stop {}) {
         wait_stopped(&root).await?;
     }

@@ -2,6 +2,8 @@
 mod adapter;
 #[cfg(any(target_os = "android", test))]
 mod android_key;
+#[cfg(any(target_os = "android", test))]
+mod android_web;
 mod api;
 mod attempt;
 mod carriers;

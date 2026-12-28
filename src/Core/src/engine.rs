@@ -103,6 +103,22 @@ pub struct Listener {
     pub latest: Option<Arc<crate::attempt::Attempt>>,
 }
 
+// Total application payload per peer, regardless of the carrier. Move
+// completed streams into this accumulator under the existing session lock.
+// No new atomic increments, lookups or locks on the per-packet path.
+#[derive(Default, Clone, Copy, Serialize)]
+struct PeerBytes {
+    sent: u64,
+    received: u64,
+}
+
+impl PeerBytes {
+    fn include(&mut self, session: &Session) {
+        self.sent = self.sent.saturating_add(session.sent.load(Relaxed));
+        self.received = self.received.saturating_add(session.received.load(Relaxed));
+    }
+}
+
 // Volatile, per trusted key. A roster heartbeat, a bound listener and a
 // successful TLS handshake alone are not evidence of a usable peer channel.
 // Never hold a Connection here: observing a link must not keep it alive.
@@ -111,16 +127,32 @@ struct PeerContact {
     at: u64,
     path: &'static str,
     carrier: &'static str,
+    verified: Option<VerifiedRelay>,
+    completed: PeerBytes,
     // Stable connection ID -> whether this path has stopped responding.
     quic: HashMap<usize, bool>,
+    // Only the last difficult direct path per peer may stay warm longer.
+    // Remember IDs, never an extra strong reference to its UDP endpoint.
+    coordinated: Option<(usize, u64, usize)>,
     failure: Option<&'static str>,
     received: Option<crate::catalog::Notice>,
+    tcp_miss: Option<(crate::tcp::Route, Instant)>,
     reconcile: u8,
     reconcile_mode: Mode,
     probe_after: u64,
     retry_after: u64,
     checking: bool,
     pending: Option<(crate::catalog::Notice, u8)>,
+}
+
+// Proof that a directory transaction completed. This is deliberately
+// neither an active application stream nor a reason to keep a grant alive.
+struct VerifiedRelay {
+    at: Instant,
+    generation: u64,
+    network: usize,
+    transport: crate::offline::Outbound,
+    carrier: crate::offline::Carrier,
 }
 
 impl PeerContact {
@@ -164,6 +196,11 @@ pub struct State {
     pub preferences: crate::updates::Preferences,
     pub nat: crate::stun::behavior::State,
     pub ipv4: crate::stun::refresh::State,
+    pub(crate) file_checks: crate::direct::traversal::files::FileChecks,
+    // QUIC id, valid only while this exact bidirectional accept loop runs.
+    pub(crate) independent_paths: HashMap<usize, crate::direct::traversal::IndependentPath>,
+    pub(crate) last_traversal: Option<Arc<crate::direct::traversal::Report>>,
+    pub(crate) preparing: crate::flow::Preparations,
     pub offline: crate::offline::Cache,
     pub helper: crate::helper::Status,
     pub personal_status: crate::personal::Status,
@@ -193,6 +230,8 @@ pub struct State {
     pub generation: u64,
     pub sender: Option<mpsc::Sender<Signal>>,
     pub observed: [Option<SocketAddr>; 2],
+    pub(crate) observer: Option<crate::stun::profile::NatProfile>,
+    pub comparison: crate::stun::refresh::Comparison,
     pub alternate: Option<IpAddr>,
     pub local: Option<IpAddr>,
     pub carriers: crate::carriers::Available,
@@ -206,15 +245,27 @@ pub struct State {
 }
 
 impl State {
-    pub fn connected(&mut self, peer: &str, path: &'static str, link: &crate::flow::Link) {
+    pub fn connected(
+        &mut self,
+        peer: &str,
+        path: &'static str,
+        link: &crate::flow::Link,
+        coordinated: bool,
+    ) {
         if !self.profile.trusted.contains_key(peer) {
             return;
         }
         let contact = self.contacts.entry(peer.to_owned()).or_default();
+        if path != contact.path || link.carrier != contact.carrier {
+            contact.verified = None;
+        }
         contact.at = now();
         contact.path = path;
         contact.carrier = link.carrier;
         contact.failure = None;
+        if link.direct {
+            contact.tcp_miss = None;
+        }
         // A peer can open links in both directions. Closing an old one must
         // never clear a newer one or another concurrent usable path.
         if link.direct
@@ -222,6 +273,13 @@ impl State {
             && c.close_reason().is_none()
         {
             contact.quic.insert(c.stable_id(), false);
+            if coordinated {
+                contact.coordinated = Some((
+                    c.stable_id(),
+                    self.generation,
+                    crate::connectivity::generation(),
+                ));
+            }
         }
     }
 
@@ -233,6 +291,23 @@ impl State {
             if !interrupted {
                 contact.failure = None;
             }
+        }
+    }
+
+    pub(crate) fn defer_tcp(&self, peer: &str, route: &crate::tcp::Route) -> bool {
+        self.contacts.get(peer).is_some_and(|c| {
+            c.path == "relay"
+                && c.failure.is_none()
+                && c.tcp_miss.as_ref().is_some_and(|(old, at)| {
+                    old == route && at.elapsed() < std::time::Duration::from_secs(15)
+                })
+        })
+    }
+
+    pub(crate) fn tcp_missed(&mut self, peer: &str, route: crate::tcp::Route) {
+        if self.approved(peer) {
+            self.contacts.entry(peer.to_owned()).or_default().tcp_miss =
+                Some((route, Instant::now()));
         }
     }
 
@@ -250,6 +325,35 @@ impl State {
             .get(peer)
             .and_then(|c| c.quic.get(&connection))
             == Some(&false)
+    }
+
+    pub fn keep_coordinated(&self, peer: &str, connection: usize) -> bool {
+        self.contacts.get(peer).and_then(|c| c.coordinated)
+            == Some((
+                connection,
+                self.generation,
+                crate::connectivity::generation(),
+            ))
+            && self.profile.personal.transport.quic()
+            && self.live_quic(peer, connection)
+            && (self.approved(peer)
+                || self
+                    .independent_paths
+                    .get(&connection)
+                    .is_some_and(|r| r.trace.matches_offline(self, peer)))
+    }
+
+    // A simultaneous outgoing notification may have held the peer slot
+    // when the incoming application completed its grant. Pick it up here
+    // on demand, without retaining the socket or waiting on a lock.
+    pub(crate) fn independent_return(&self, peer: &str) -> Option<quinn::Connection> {
+        let id = self.contacts.get(peer)?.coordinated?.0;
+        let registered = self.independent_paths.get(&id)?;
+        if !self.keep_coordinated(peer, id) || !registered.trace.matches_offline(self, peer) {
+            return None;
+        }
+        let conn = registered.transport.upgrade()?;
+        (conn.close_reason().is_none()).then(|| (*conn).clone())
     }
 
     pub fn path_interrupted(&self, peer: &str, connection: usize) -> bool {
@@ -354,7 +458,7 @@ impl State {
             let node = node.clone();
             let peer = peer.clone();
             tokio::spawn(async move {
-                let ok = crate::catalog::discover(&node, peer.clone(), mode)
+                let ok = crate::catalog::discover(&node, peer.clone(), mode, false)
                     .await
                     .is_ok();
                 if let Some(contact) = node.state().contacts.get_mut(&peer) {
@@ -384,11 +488,17 @@ impl State {
     }
 
     pub fn quic_closed(&mut self, peer: &str, connection: usize) {
-        if let Some(contact) = self.contacts.get_mut(peer)
-            && contact.quic.remove(&connection) == Some(true)
-            && contact.quic.is_empty()
-        {
-            contact.failure = Some("connection_lost");
+        self.independent_paths.remove(&connection);
+        if let Some(contact) = self.contacts.get_mut(peer) {
+            if contact
+                .coordinated
+                .is_some_and(|(id, _, _)| id == connection)
+            {
+                contact.coordinated = None;
+            }
+            if contact.quic.remove(&connection) == Some(true) && contact.quic.is_empty() {
+                contact.failure = Some("connection_lost");
+            }
         }
     }
 
@@ -403,20 +513,86 @@ impl State {
                     | "discovery_failed"
             )
         {
-            self.contacts.entry(peer.to_owned()).or_default().failure = Some(code);
+            let c = self.contacts.entry(peer.to_owned()).or_default();
+            c.verified = None;
+            c.failure = Some(code);
         }
     }
 
-    fn contact(&self, peer: &str, allowed: bool) -> Option<Value> {
+    pub fn set_relay_endpoint(&mut self, address: Option<SocketAddr>) {
+        if self.carriers.quic != address {
+            self.carriers = crate::carriers::Available::new(self.carriers.extended, address);
+            for c in self.contacts.values_mut() {
+                if c.carrier == "quic" {
+                    c.verified = None;
+                }
+            }
+        }
+    }
+
+    pub fn relay_verified(&mut self, peer: &str, carrier: &str, generation: u64, network: usize) {
+        if self.generation == generation
+            && self.approved(peer)
+            && let Some(c) = self.contacts.get_mut(peer)
+            && c.path == "relay"
+            && c.carrier == carrier
+            && c.failure.is_none()
+        {
+            c.verified = Some(VerifiedRelay {
+                at: Instant::now(),
+                generation,
+                network,
+                transport: self.profile.personal.transport,
+                carrier: self.profile.personal.carrier,
+            });
+        }
+    }
+
+    pub fn retire(&mut self, session: &Session) {
+        if self.sessions.remove(&session.sid).is_some()
+            && session.protocol != Protocol::Catalog
+            && let Some(contact) = self.contacts.get_mut(&session.peer)
+        {
+            contact.completed.include(session);
+        }
+    }
+
+    fn contact(
+        &self,
+        peer: &str,
+        allowed: bool,
+        traffic: &HashMap<&str, PeerBytes>,
+    ) -> Option<Value> {
         let c = self.contacts.get(peer)?;
         let open = allowed && c.quic.values().any(|interrupted| !*interrupted);
+        let verified = allowed
+            && self.relay
+            && self.phase == "online"
+            && c.failure.is_none()
+            && c.verified.as_ref().is_some_and(|v| {
+                v.generation == self.generation
+                    && v.network == crate::connectivity::generation()
+                    && v.transport == self.profile.personal.transport
+                    && v.carrier == self.profile.personal.carrier
+                    && v.at.elapsed().as_secs() < 60
+            });
         Some(json!({"at":c.at, "path":c.path, "carrier":c.carrier,
+            "traffic":traffic.get(peer).unwrap_or(&c.completed),
+            "relayVerified":verified,
             "catalog":if allowed {c.received.map(|n|n.view())} else {None},
             "quicOpen":open, "interrupted":allowed && !open && !c.quic.is_empty(), "failure":c.failure}))
     }
 
     pub fn retain_contacts(&mut self) {
-        self.contacts.retain(|k, _| self.members.contains_key(k));
+        self.contacts.retain(|k, c| {
+            let Some(member) = self.members.get(k) else {
+                return false;
+            };
+            if !member.online {
+                c.verified = None;
+            }
+            true
+        });
         self.tcp_paths
             .retain(|k, _| self.members.get(k).is_some_and(|m| m.online));
     }
@@ -568,6 +744,7 @@ pub struct Engine {
     pub changed: Notify,
     pub refresh_helper: Notify,
     pub address_arrived: Notify,
+    pub paired_addresses: Notify,
     pub operations: tokio::sync::Mutex<()>,
     pub update_lock: tokio::sync::Mutex<()>,
     pub reopen: OnceLock<()>,
@@ -602,6 +779,7 @@ impl Engine {
             changed: Notify::new(),
             refresh_helper: Notify::new(),
             address_arrived: Notify::new(),
+            paired_addresses: Notify::new(),
             operations: tokio::sync::Mutex::new(()),
             update_lock: tokio::sync::Mutex::new(()),
             reopen: OnceLock::new(),
@@ -612,6 +790,10 @@ impl Engine {
                 preferences,
                 nat: Default::default(),
                 ipv4: Default::default(),
+                file_checks: Default::default(),
+                independent_paths: Default::default(),
+                last_traversal: None,
+                preparing: Default::default(),
                 offline,
                 helper: Default::default(),
                 personal_status: Default::default(),
@@ -640,6 +822,8 @@ impl Engine {
                 sender: None,
                 local: None,
                 observed: [None; 2],
+                observer: None,
+                comparison: Default::default(),
                 alternate: None,
                 carriers: Default::default(),
                 relay: false,
@@ -670,6 +854,9 @@ impl Engine {
     }
 
     pub fn status(&self) -> Value {
+        let web_available = self.opts.web_root.is_some();
+        #[cfg(target_os = "android")]
+        let web_available = web_available || crate::android_web::available();
         let state = self.state();
         let p = &state.profile;
         let t = &self.totals;
@@ -681,6 +868,19 @@ impl Engine {
             .get()
             .map(Direct::capabilities)
             .unwrap_or_default();
+        let mut traffic = HashMap::new();
+        for s in state
+            .sessions
+            .values()
+            .filter(|s| s.protocol != Protocol::Catalog)
+        {
+            if let Some(contact) = state.contacts.get(&s.peer) {
+                traffic
+                    .entry(s.peer.as_str())
+                    .or_insert(contact.completed)
+                    .include(s);
+            }
+        }
         let mut devices: Vec<_> = state
             .members
             .values()
@@ -689,7 +889,7 @@ impl Engine {
                 let offline = state.offline_peer(&m.id);
                 json!({"id":m.id,"name":m.name,"online":online&&m.online,
                 "trusted":p.trusted.contains_key(&m.id),"offline":offline,"approved":true,"lastSeen":m.last_seen,
-                "contact":state.contact(&m.id, offline || online && m.online)})
+                "contact":state.contact(&m.id, offline || online && m.online, &traffic)})
             })
             .collect();
         for (key, name) in &p.trusted {
@@ -697,7 +897,7 @@ impl Engine {
                 let offline = state.offline_peer(key);
                 devices.push(json!({"id":key,"name":name,"online":false,
                 "trusted":true,"offline":offline,"approved":false,"lastSeen":null,"pairUntil":p.personal.paired(key).map(|g|g.until),
-                "contact":state.contact(key, offline)}));
+                "contact":state.contact(key, offline, &traffic)}));
             }
         }
         let accesses:Vec<_>=p.accesses.iter().map(|a|{
@@ -734,7 +934,7 @@ impl Engine {
             "directIpv4":ipv4,"directIpv6":ipv6,"portableUdp":portable,
             "controlFamily":state.local.map(crate::dial::family),
             "observedFamilies":state.observed.iter().flatten().map(|a|crate::dial::family(a.ip())).collect::<Vec<_>>(),
-            "web":state.web,"webAvailable":self.opts.web_root.is_some(),"pingUs":state.ping,"lastSync":state.last_sync,
+            "web":state.web,"webAvailable":web_available,"pingUs":state.ping,"lastSync":state.last_sync,
             "adapters":state.adapters.iter().filter_map(|(id,a)|a.ready().then_some(id)).collect::<Vec<_>>(),"adapterAvailable":state.adapter_socket.is_some(),
             "gatewayAvailable":cfg!(target_os="linux"),
             "devices":devices,"services":p.services,"accesses":accesses,"sessions":sessions,"attempts":attempts,
@@ -748,6 +948,12 @@ impl Engine {
         // remote candidates, NAT advertisements, or ports from a share offer.
         let mut udp_ports = self.direct.get().map(Direct::ports).unwrap_or_default();
         status["discoveryPort"] = json!(state.discovery_port);
+        if online && state.relay {
+            status["relayQuicPort"] = json!(state.carriers.quic.map_or(0, |a| a.port()));
+            if state.carriers.deferred(crate::connectivity::generation()) {
+                status["relayQuicDeferred"] = json!(true);
+            }
+        }
         status["preferences"] = json!(state.preferences);
         status["networkKind"] = json!(self.store.network(p));
         status["networkSeparated"] = json!(self.store.separated());
@@ -842,6 +1048,9 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "confirmation_required",
         "service_installed",
         "no_listeners",
+        "moonlight_listener",
+        "moonlight_unreachable",
+        "moonlight_response",
         "login_unavailable",
         "offline_expired",
         "offline_denied",
@@ -884,6 +1093,8 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "exit_uid_required",
         "invalid_bridge",
         "discovery_failed",
+        "retry_traversal",
+        "app_fallback",
         "invalid_preset",
         "driver_missing",
         "network_changed",

@@ -258,7 +258,7 @@ function Entry() {
   if (!site) return <main className="entry"><div className="stack"><Brand/>
     {failure && <><Notice text={failure}/><Button onClick={() => window.location.reload()}>重新连接</Button></>}
   </div></main>
-  return site.setup ? <Setup artwork={<Circuit/>} ready={info=>{setInstalled(true);setSite(info)}}/> :
+  return site.setup ? <Setup site={site} artwork={<Circuit/>} ready={info=>{setInstalled(true);setSite(info)}}/> :
     <SignIn site={site} installed={installed}/>
 }
 

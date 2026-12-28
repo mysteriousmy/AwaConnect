@@ -23,6 +23,7 @@ internal sealed partial class Registry : IDisposable
     internal static Uri Validate(Instance settings)
     {
         var uri = EndpointOrigin(settings.Endpoint);
+        QuicRelay.ValidatePort(settings.QuicPort, settings);
         if (!System.Net.IPAddress.TryParse(settings.Listen, out _) || settings.StunPort is < 0 or > 65535 ||
             settings.LeaseSeconds is < 5 or > 300)
             throw new ArgumentException("需要 HTTPS 根地址、有效监听 IP 与端口，许可时长范围为 5 至 300 秒");
@@ -41,9 +42,13 @@ internal sealed partial class Registry : IDisposable
     }
 
     // Called with the service lock already held by the running broker or offline CLI.
-    internal void ApplyLimits(Instance changes)
+    internal void ApplyLimits(Instance changes) =>
+        SaveSettings(Config with { MaxRelays = changes.MaxRelays, RelayMbps = changes.RelayMbps, RelayBytes = changes.RelayBytes });
+
+    internal void ApplyQuicPort(int port) => SaveSettings(Config with { QuicPort = port });
+
+    private void SaveSettings(Instance updated)
     {
-        var updated = Config with { MaxRelays = changes.MaxRelays, RelayMbps = changes.RelayMbps, RelayBytes = changes.RelayBytes };
         Validate(updated);
         var file = Path.Combine(Home, "instance.json");
         var current = JsonSerializer.Deserialize(File.ReadAllBytes(file), Wire.Context.Instance);

@@ -1,8 +1,8 @@
-# Virtual networking on the local preview branch
+# Virtual networking in v0.2.0
 
 [简体中文](virtual-networks.md) · [Advanced mode](../wiki/Advanced-mode.md) · [NAT lab results](connectivity-lab.md)
 
-The following features are local to `lab/connectivity`. **The public v0.1.2 packages do not include them.** Update the device service and UI on both ends. Back up state before switching builds. Older services cannot load a profile containing extended network settings. Restore the matching backup when rolling back.
+These features ship in v0.2.0. Update the device service and UI on both ends. Back up state before switching builds. Older services cannot load a profile containing extended network settings. Restore the matching backup when rolling back.
 
 ## Recover a paired device after both addresses change
 

@@ -3,8 +3,8 @@
 # release. The container image is built offline, using only its server binary.
 set -eu
 umask 077
-[ "$#" -ge 1 ] && [ "$#" -le 3 ] || {
-    echo "Usage: sh install.sh DEVICE_DNS_OR_IPV4 [DEVICE_PORT [ADMIN_PORT]]" >&2
+[ "$#" -ge 1 ] && [ "$#" -le 4 ] || {
+    echo "Usage: sh install.sh DEVICE_DNS_OR_IPV4 [DEVICE_PORT [ADMIN_PORT [QUIC_PORT]]]" >&2
     exit 1
 }
 [ ! -e awaconnect-center ] && [ ! -L awaconnect-center ] || {

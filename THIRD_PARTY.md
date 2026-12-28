@@ -10,9 +10,9 @@ AwaConnect 自有代码和资料使用 [MITNC 1.0](LICENSE)。第三方代码、
 | --- | --- | --- |
 | 中心、设备宿主、界面 | .NET 11.0.1、ASP.NET Core、Microsoft.Data.Sqlite 11.0.1、SQLitePCLRaw 3.0.5 | [中心项目](src/Server/AwaConnect.Server.csproj)与各项目的 `packages*.lock.json` |
 | 直连、加密和异步 I/O | Quinn 0.11.12、rustls 0.23.49、aws-lc-rs 1.20.0、Tokio 1.55.0 | [Cargo.lock](Cargo.lock)与 [Agent 清单](src/Core/Cargo.toml) |
-| UI 与平台宿主 | [AwAUI 0.3.22](https://github.com/AwAUI/AwAUI/tree/97c0563566af760ae4b8235b219be437059cfdeb)，包含同版本的本地化组件 | [共享 UI](src/UI/AwaConnect.UI.csproj)、[上游许可](licenses/AwAUI.txt) |
+| UI 与平台宿主 | [AwAUI 0.3.28](https://github.com/AwAUI/AwAUI/tree/78be1fc0097afdde847508f731ac90a6a637555c)，包含同版本的本地化组件 | [共享 UI](src/UI/AwaConnect.UI.csproj)、[上游许可](licenses/AwAUI.txt) |
 | 独立配对二维码 | [ZXing.Net 0.16.11](https://www.nuget.org/packages/ZXing.Net/0.16.11)，仅客户端本地编码和识别 | Apache-2.0，见[共享 UI 依赖锁](src/UI/packages.lock.json)与随包清单 |
-| 组件与图标 | [AwAUI.Arc.Primitives、AwAUI.Arc.Core 0.3.9](https://github.com/AwAUI/AwA.Arc/tree/87e8422c032a2b6ece6f183567565a683ff30902) | [许可](licenses/AwA.Arc.txt)与下方说明 |
+| 组件与图标 | [AwAUI.Arc.Primitives、AwAUI.Arc.Core 0.3.11](https://github.com/AwAUI/AwA.Arc/tree/7ea57ed2a768c471603a44ec62519c1b2a040cc7) | [许可](licenses/AwA.Arc.txt)与下方说明 |
 | 字体 | Noto Sans CJK SC、Noto Sans Mono CJK SC 2.004，已修改并重命名的子集 | [SIL OFL 1.1](src/Browser/wwwroot/fonts/OFL.txt)、[原文件摘要和子集脚本](scripts/AwaConnect.Build/FontSubset.cs) |
 | 桌面交叉构建 | [StuDev.AotAnywhere 1.2.1](https://www.nuget.org/packages/StuDev.AotAnywhere/1.2.1)，对应目标的链接工具 | [链接设置](scripts/NativeLink.targets)和[构建步骤](docs/build.md) |
 | Windows 虚拟网卡 | [Wintun 0.14.1](https://www.wintun.net/)，仅通过公开 API 调用，原样附带匹配架构的 DLL 和许可 | [原始条款](licenses/Wintun-0.14.1.txt)与[归档及 DLL 摘要](scripts/AwaConnect.Build/Binaries.cs) |
@@ -29,7 +29,7 @@ AwaConnect 自有代码和资料使用 [MITNC 1.0](LICENSE)。第三方代码、
 
 `third-party-source.tar.gz` 另附 VC-LTL5、AppImage runtime、libfuse 和 squashfuse 的上游源码及重建说明，包括运行时作者的 libfuse 补丁。对应来源和 SHA-256 见[材料清单](scripts/AwaConnect.Build/Corresponding.cs)。运行时可以替换，应用的 SquashFS 载荷独立保存。按 LGPL 的许可，可为调试相关修改而对该组件进行逆向分析。
 
-`ArcIcons` 的图形几何来自 Lucide。`AwA.Arc.Core` 的样式、配色和组件设计还有其他来源。归档同时保留[对应提交的上游声明第 1 至 5 节](licenses/AwA.Arc.Core-NOTICES.md)、[Lucide 1.59.0 与 Feather 许可](licenses/Lucide-1.59.0.txt)以及 [Ant Design Colors 许可](licenses/Ant-Design-Colors.txt)。来源见 [Arc 完整声明](https://github.com/AwAUI/AwA.Arc/blob/87e8422c032a2b6ece6f183567565a683ff30902/THIRD-PARTY-NOTICES.md)、[Lucide](https://github.com/lucide-icons/lucide/blob/1.59.0/LICENSE) 和 [Ant Design Colors](https://github.com/ant-design/ant-design-colors/blob/master/LICENSE)。引入额外的 Arc 模块前应核查对应章节。
+`ArcIcons` 的图形几何来自 Lucide。`AwA.Arc.Core` 的样式、配色和组件设计还有其他来源。归档同时保留[对应提交的上游声明第 1 至 5 节](licenses/AwA.Arc.Core-NOTICES.md)、[Lucide 1.59.0 与 Feather 许可](licenses/Lucide-1.59.0.txt)以及 [Ant Design Colors 许可](licenses/Ant-Design-Colors.txt)。来源见 [Arc 完整声明](https://github.com/AwAUI/AwA.Arc/blob/7ea57ed2a768c471603a44ec62519c1b2a040cc7/THIRD-PARTY-NOTICES.md)、[Lucide](https://github.com/lucide-icons/lucide/blob/1.59.0/LICENSE) 和 [Ant Design Colors](https://github.com/ant-design/ant-design-colors/blob/master/LICENSE)。引入额外的 Arc 模块前应核查对应章节。
 
 字体子集为 `AwaConnect Console`、`AwaConnect Names`、`AwaConnect Mono`。Web 端从本地加载，桌面可用系统字体补充。子集不能覆盖所有 Unicode 字符。原始 Noto 字体文件没有随源码分发。Android 使用系统字体。
 

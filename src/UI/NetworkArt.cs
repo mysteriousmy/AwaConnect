@@ -64,14 +64,13 @@ internal sealed class NetworkArt
     // AwAUI compares drawing delegates by reference when retaining a display list.
     public Action<DrawingSurfacePaintContext> Backdrop { get; }
     public Action<DrawingSurfacePaintContext> Pulse { get; }
-    public Action<DrawingSurfacePaintContext> Traffic { get; }
 
     public NetworkArt()
     {
         SetTheme(SignalPalette.Colors[0],true);
         Backdrop=DrawBackdrop;
         Pulse=DrawPulse;
-        Traffic=DrawTraffic;
+        Total=new(this);
     }
 
     internal static void Logo(DrawingSurfacePaintContext context)
@@ -257,65 +256,141 @@ internal sealed class NetworkArt
         dc.Restore();
     }
 
-    private const int Samples = 60;
-    private readonly double[] down = new double[Samples];
-    private readonly double[] up = new double[Samples];
-    private readonly Point[] points = new Point[Samples];
-    private long lastTick;
-    private Totals? last;
-    public double ReceiveRate => down[^1];
-    public double SendRate => up[^1];
-    public double Scale {get;private set;} = 1024;
-    public void ClearTraffic()
+    // One fixed-size history per trusted key, sampled by the existing
+    // status poll. All graphs reuse this instance's theme and drawing code.
+    internal sealed class History
     {
-        Array.Clear(up);
-        Array.Clear(down);
-        Array.Clear(points);
-        last = null;
-        lastTick = 0;
-        Scale = 1024;
-    }
-    public void Sample(Totals totals)
-    {
-        var stamp=System.Diagnostics.Stopwatch.GetTimestamp();
-        if(last is not null)
+        internal const int Samples = 60;
+        private readonly double[] down = new double[Samples], up = new double[Samples];
+        private long lastTick;
+        private PeerTraffic last;
+        private bool started;
+        private int cursor=Samples-1;
+        private double peak;
+        public long Seen { get; set; }
+        public int Version { get; private set; }
+        public double ReceiveRate => down[cursor];
+        public double SendRate => up[cursor];
+        public double Scale { get; private set; } = 1024;
+        public bool HasTraffic => peak>0;
+        public Action<DrawingSurfacePaintContext> Plot { get; }
+        public Action<DrawingSurfacePaintContext> Spark { get; }
+
+        public History(NetworkArt art)
         {
-            double duration=System.Diagnostics.Stopwatch.GetElapsedTime(lastTick,stamp).TotalSeconds;
-            if(duration<.65)return;
-            // Keep the x axis in seconds after minimization / app suspension.
-            int slots = (int)Math.Clamp(Math.Round(duration), 1, Samples);
-            Array.Copy(down,slots,down,0,Samples-slots);
-            Array.Copy(up,slots,up,0,Samples-slots);
-            Array.Clear(down,Samples-slots,slots);
-            Array.Clear(up,Samples-slots,slots);
-            down[^1]=Math.Max(0,totals.Received-last.Received)/duration;
-            up[^1]=Math.Max(0,totals.Sent-last.Sent)/duration;
-            double peak=Math.Max(up.Max(),down.Max());
-            Scale=Math.Max(1024,Math.Pow(2,Math.Ceiling(Math.Log2(peak*1.15))));
+            Plot=context=>art.DrawTraffic(context,this,false);
+            Spark=context=>art.DrawTraffic(context,this,true);
         }
-        lastTick=stamp;
-        last=totals;
+
+        internal double At(bool download,int index) =>
+            (download?down:up)[(cursor+1+index)%Samples];
+
+        public void Sample(PeerTraffic bytes,long stamp)
+        {
+            if(started)
+            {
+                double seconds=System.Diagnostics.Stopwatch.GetElapsedTime(lastTick,stamp).TotalSeconds;
+                if(seconds<.65)return;
+                int slots=(int)Math.Clamp(Math.Round(seconds),1,Samples);
+                // A counter reset starts a fresh baseline, including a
+                // legacy service for which we only have live session totals.
+                bool reset=bytes.Sent<last.Sent || bytes.Received<last.Received;
+                double received=reset?0:(bytes.Received-last.Received)/seconds;
+                double sent=reset?0:(bytes.Sent-last.Sent)/seconds;
+                if(peak>0 || received>0 || sent>0)
+                {
+                    bool rescale=false;
+                    for(int i=0;i<slots;i++)
+                    {
+                        cursor=(cursor+1)%Samples;
+                        rescale|=down[cursor]>=peak || up[cursor]>=peak;
+                        down[cursor]=up[cursor]=0;
+                    }
+                    down[cursor]=received;
+                    up[cursor]=sent;
+                    double next=rescale?Math.Max(down.Max(),up.Max()):Math.Max(peak,Math.Max(received,sent));
+                    if(peak!=next)
+                    {
+                        peak=next;
+                        Scale=peak==0?1024:Math.Max(1024,Math.Pow(2,Math.Ceiling(Math.Log2(peak*1.15))));
+                    }
+                    Version++;
+                }
+            }
+            started=true;
+            lastTick=stamp;
+            last=bytes;
+        }
     }
 
-    private void DrawTraffic(DrawingSurfacePaintContext context)
+    public History Total { get; private set; }
+    private readonly Dictionary<string,History> peers=new(StringComparer.Ordinal);
+    private readonly List<string> removed=[];
+    private long sampleId,lastUptime;
+    private string identity="";
+    public History? ForPeer(string id)=>peers.GetValueOrDefault(id);
+
+    public void ClearTraffic()
+    {
+        peers.Clear();
+        removed.Clear();
+        Total=new(this);
+        lastUptime=0;
+        identity="";
+    }
+
+    public void Sample(Snapshot snapshot)=>Sample(snapshot,System.Diagnostics.Stopwatch.GetTimestamp());
+    internal void Sample(Snapshot snapshot,long stamp)
+    {
+        if(identity!=snapshot.Id || snapshot.Uptime<lastUptime)ClearTraffic();
+        identity=snapshot.Id;
+        lastUptime=snapshot.Uptime;
+        Total.Sample(new(snapshot.Totals.Sent,snapshot.Totals.Received),stamp);
+        sampleId++;
+        foreach(var peer in snapshot.Devices)
+        {
+            if(!peer.Trusted)continue;
+            if(!peers.TryGetValue(peer.Id,out var graph))peers.Add(peer.Id,graph=new(this));
+            graph.Seen=sampleId;
+            var counters=peer.Contact?.Traffic;
+            if(counters==null && peer.Contact!=null)
+            {
+                // An older daemon only reports open streams.
+                long sent=0,received=0;
+                foreach(var s in snapshot.Sessions)
+                    if(s.Peer==peer.Id && s.Protocol!="catalog"){sent+=s.Sent;received+=s.Received;}
+                counters=new(sent,received);
+            }
+            graph.Sample(counters??default,stamp);
+        }
+        foreach(var (id,history) in peers)
+            if(history.Seen!=sampleId)removed.Add(id);
+        foreach(var id in removed)peers.Remove(id);
+        removed.Clear();
+    }
+
+    private readonly Point[] points=new Point[History.Samples];
+    private void DrawTraffic(DrawingSurfacePaintContext context,History history,bool mini)
     {
         var dc=context.DrawingContext;
         var b=context.ContentBox;
-        float w=b.Width-6, h=b.Height-8;
+        float w=b.Width-6,h=b.Height-8;
         if(w<20||h<8)return;
         dc.Save();
         dc.Translate(b.X+3,b.Y+4);
-        for(int i=0;i<4;i++)
-            dc.DrawLine(new(0,i*h/3),new(w,i*h/3),Grid,Hairline);
-        void Curve(double[] data,Color color,GradientStop[] stops)
+        if(!mini)
+            for(int i=0;i<4;i++)
+                dc.DrawLine(new(0,i*h/3),new(w,i*h/3),Grid,Hairline);
+        void Curve(bool download,Color color,GradientStop[] stops)
         {
-            for(int i=0;i<Samples;i++)points[i]=new(w*i/(Samples-1), h-(float)(h*data[i]/Scale));
+            for(int i=0;i<History.Samples;i++)
+                points[i]=new(w*i/(History.Samples-1),h-(float)(h*history.At(download,i)/history.Scale));
             var paint=new Paint(new LinearGradientBrush(Point.Zero,new Point(0,h),stops));
-            dc.DrawSmoothCurve(points,new Paint(color),Ribbon,h,paint);
-            dc.FillCircle(points[^1],2.8f,color);
+            dc.DrawSmoothCurve(points,new Paint(color),mini?Fine:Ribbon,h,paint);
+            dc.FillCircle(points[^1],mini?1.6f:2.8f,color);
         }
-        Curve(up,Blue,Upload);
-        Curve(down,Mint,Download);
+        Curve(false,Blue,Upload);
+        Curve(true,Mint,Download);
         dc.Restore();
     }
 }

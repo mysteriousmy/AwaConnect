@@ -49,7 +49,8 @@ internal static partial class Lab
             """);
     }
 
-    private static void EnableNat(int gateway, int n, string mode, string wan, int port)
+    private static void EnableNat(int gateway, int n, string mode, string wan, int port, bool reserved = false,
+        int sharing = 0)
     {
         Forward(gateway);
         string policy = "iifname \"inner\" oifname \"outer\" accept";
@@ -69,10 +70,36 @@ internal static partial class Lab
         }
         if (mode == "no-udp")
             policy = "iifname \"inner\" oifname \"outer\" ip protocol tcp accept";
+        if (sharing != 0)
+        {
+            // Model a subscriber with a bounded allocation on one carrier
+            // gateway. The peer and center share a pool, but conntrack
+            // filters by the remote IP and port. Clients never see the pool.
+            Check(privateNetwork && mode == "stacked" && sharing is 512 or 1024 or 2048 or 4096 or 16384);
+            rules = $"oifname \"outer\" ip protocol udp snat to {wan}.2:40000-{39999 + sharing} fully-random\n" + rules;
+        }
         if (mode is "blocked" or "disabled")
             policy = $"iifname \"inner\" oifname \"outer\" ip daddr {CenterIp} tcp dport {port} accept";
+        // Model an operator-approved mapping on the receiving side. This
+        // tests routing through a lease, not whether an ISP offers one.
+        // Only the other lab peer can use this single test socket.
+        string inbound = "";
+        if (reserved)
+        {
+            Check(privateNetwork && n == 2 && mode == "random" && wan is "100.64.2" or "198.51.100");
+            string inside = wan == "100.64.2" ? "10.2.0.2" : "100.64.2.2";
+            inbound = $$"""
+                chain pre {
+                    type nat hook prerouting priority dstnat; policy accept;
+                    iifname "outer" ip saddr 192.0.2.2 ip daddr {{wan}}.2 udp dport 41002 dnat to {{inside}}:41002
+                }
+                """;
+            policy += $"\n iifname \"outer\" ip saddr 192.0.2.2 ip daddr {inside} udp dport 41002 ct status dnat accept";
+            rules = $"oifname \"outer\" ip saddr {inside} udp sport 41002 snat to {wan}.2:41002\n" + rules;
+        }
         Nft(gateway, $$"""
             table ip fixture {
+                {{inbound}}
                 chain input { type filter hook input priority filter; policy drop; }
                 chain forward {
                     type filter hook forward priority filter; policy drop;
@@ -97,7 +124,8 @@ internal static partial class Lab
     private sealed record Gateway(int Pid, string Wan, int Port);
 
     private static int Network(Scope scope, int n, string mode, int port, double delay = 0, double loss = 0,
-        Dictionary<int, Gateway>? gateways = null)
+        Dictionary<int, Gateway>? gateways = null, bool randomHome = false, string? lease = null,
+        int sharing = 0)
     {
         int host = Machine(scope);
         if (mode == "public-dependent") mode = n == 1 ? "public" : "dependent";
@@ -121,7 +149,7 @@ internal static partial class Lab
             if (gateways != null) gateways[n] = new(gateway, wan, port);
             Wire(0, "wan" + n, gateway, "outer", wan + ".1", wan + ".2");
             Ip(gateway, "route", "add", "default", "via", wan + ".1");
-            EnableNat(gateway, n, mode.Replace("stacked-", ""), wan, port);
+            EnableNat(gateway, n, mode.Replace("stacked-", ""), wan, port, lease is "carrier" or "both", sharing);
             int outer = gateway;
             if (mode == "stacked" || mode.StartsWith("stacked-", StringComparison.Ordinal))
             {
@@ -129,7 +157,7 @@ internal static partial class Lab
                 string carrier = "100.64." + n;
                 Wire(gateway, "inner", home, "outer", carrier + ".1", carrier + ".2");
                 Ip(home, "route", "add", "default", "via", carrier + ".1");
-                EnableNat(home, n, "dual", carrier, port);
+                EnableNat(home, n, randomHome ? "random" : "dual", carrier, port, lease is "home" or "both");
                 gateway = home;
             }
             int subnet = mode == "overlap" ? 1 : n;

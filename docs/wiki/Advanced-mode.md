@@ -40,23 +40,51 @@ On the receiving client choose **① 连接此设备** or **查看共享**.
 
 **① 一键连接** creates the local entry. Confirm the displayed address. If the client is already listening on that port, pick another free one for a single service or RDP. Use a virtual network when a multi-port app needs fixed ports that are already taken.
 
-## 3. Connect three peers
+## 3. Who can reach whom in a three-device network?
 
-In personal mode on Desk choose **共享此设备 → 虚拟组网**. Select Laptop and Phone. On each receiver add the offered network. Inspect the adapter plan and start it locally on each device. A node can have one adapter with different peer routes. Granting both devices access to Desk does not grant Laptop access to Phone. Test each intended direction with a service bound to the virtual IP.
+![Enable a laptop and phone with member access initially off](images/family-isolation.png)
 
-Use OS approval for TUN on Linux, Wintun with UAC on Windows, utun on macOS, or the system VPN dialog on Android. Stop a conflicting VPN first. Check routes and firewall rules before testing. A working network alone cannot open an application that is listening only on loopback.
+On the home PC in personal mode choose **共享此设备 → 虚拟组网**. Select **①** the laptop and **②** the phone. Two phones work the same way. **③ 允许成员互访** appears once you select at least two peers.
 
-## 4. Reach just the NAS
+![Member forwarding on, optional direct paths under advanced settings, and adapter review](images/family-forward.png)
 
-![Choose a narrowly scoped home LAN destination](images/advanced-network.png)
+| Goal | On the home PC | Path |
+| --- | --- | --- |
+| Both devices can reach only the home PC | Leave **① 允许成员互访** off | Each talks to the PC separately |
+| All three devices can reach each other | Enable **①** and keep other defaults | The PC forwards unicast between members |
+| Prefer a direct connection between members | Enable **①**, expand **高级选项**, then turn on **② 优先直连** | The PC coordinates QUIC and forwards traffic if that path fails |
 
-On a Linux or OpenWrt gateway directly attached to the private LAN, choose **点对网访问**. Enter **①** `192.168.50.20/32` for the one NAS at that address. This grant also reaches the gateway's virtual address. A whole `/24` would include other hosts. Check the client has no overlapping route. The gateway needs TUN, IPv4 forwarding and nftables. Review and start the local adapter plan. The final hop from the gateway to the NAS depends on the application's encryption.
+1. Choose **③ 保存并检查网卡**. Review the plan and start the adapter. Select only mutually trusted members since services on virtual addresses may become reachable.
+2. On both receivers, connect to the PC and add the network. Each device reviews its own routes and starts its adapter or system VPN. Members need no separate pairing or approval of each other.
+3. Find the **virtual IPs** in the network details. On the phone open a service on the laptop using its virtual IP. The IP stays the same across direct and forwarded paths. Keep the PC online. Direct mode discloses connection addresses to the peers.
 
-To withdraw access, remove the affected peer or grant and verify the route disappears while other peers continue to work. [Detailed adapter commands and rollback](../network.md).
+Linux uses TUN, Windows uses Wintun with UAC, macOS uses utun and Android uses the system VPN. Stop a conflicting VPN first. For a service listening only on loopback, or for Moonlight alone, see [app forwarding](Remote-access.md).
 
-## 5. Local preview only
+## 4. Reach one NAS or another private subnet
 
-See the [virtual networking preview](../verification/virtual-networks.en.md) for dual stack, UDP discovery, the isolated Linux bridge and public IPv4 exits. These controls are absent from v0.1.2. Personal mode keeps the same steps.
+![Specify a single address or a narrowly scoped destination network](images/advanced-network.png)
+
+On a Linux or OpenWrt gateway choose **共享此设备 → 家庭内网** in personal mode or **添加映射 → 点对网访问** in advanced mode. The gateway needs TUN, IPv4 forwarding, nftables and a working route to the destination.
+
+- **One NAS.** Enter `192.168.5.20/32` at **①**, allowing only the phone. Review and start both adapters. Connect to the original NAS address, `192.168.5.20`. Use application encryption on the final hop.
+- **Another subnet.** If the PC has address `192.168.10.20`, first verify a specific route via `192.168.10.1` to `192.168.5.0/24`. Then share that subnet. A default route alone is insufficient. Avoid overlapping networks on the phone. Destination firewalls still apply.
+- **Scope.** The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.
+
+## 5. Dual stack, discovery and exits
+
+![Dual stack, discovery and the optional MTU field in the advanced network dialog](images/advanced-stack.png)
+
+Upgrade both peers. In advanced mode choose **添加映射 → 家庭网络** or **双机组网**, then expand **高级选项**. Leave IPv4 selected for a regular network.
+
+| Option | Use it for |
+| --- | --- |
+| **① 双栈** | An additional IPv6 host route per authorized peer. The underlying transport can independently use IPv6 |
+| **② 双栈与发现** | Limited UDP broadcast, mDNS and selected multicast. If discovery fails, enter the virtual IP manually |
+| **③ MTU** | 1420 by default, adjustable from 1280 to 1500. A shared adapter uses the smallest value |
+| 隔离网桥 | A dedicated TAP bridge between two Linux or OpenWrt hosts. Carries restricted traffic only. Keep it off physical LANs |
+| 公网出口 | A Linux or OpenWrt gateway provides public IPv4 egress to Android or one separate non-root Linux UID, with explicit local approval |
+
+IPv6 and DNS settings remain unchanged. There is no kill switch. Disconnecting restores the original route. See the [route limits and commands](../verification/virtual-networks.en.md) and [adapter guide](../network.md).
 
 ---
 

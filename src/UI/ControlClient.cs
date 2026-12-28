@@ -22,6 +22,7 @@ public abstract class ControlClient : IDisposable
         Task.FromResult<string?>("adapter_unavailable");
     public virtual bool SoftwareDisplay => false;
     protected virtual string UnavailableError => "agent_unavailable";
+    protected virtual string StatusTimeoutError => "center_timeout";
     private volatile bool visible = true;
     public void SetVisible(bool value) => visible = value;
     public virtual bool IsVisible => visible;
@@ -29,6 +30,7 @@ public abstract class ControlClient : IDisposable
     public virtual void ManageLocalPermission() { }
     public virtual BackgroundAccess Background => BackgroundAccess.Unsupported;
     public virtual bool CanRequestBackground => false;
+    public virtual bool OemBatteryControl => false;
     public virtual void RequestBackground() { }
     public virtual bool SystemVpn => false;
     public virtual Task<bool> StartAsync(CancellationToken cancel) => Task.FromResult(false);
@@ -124,7 +126,9 @@ public abstract class ControlClient : IDisposable
     {
         if (RequiresLogin && command.Op != null) return fail("auth_required");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        timeout.CancelAfter(TimeSpan.FromSeconds(command.Op == "status" ? 3 : 15));
+        timeout.CancelAfter(TimeSpan.FromSeconds(command.Op switch {
+            "status"=>3, "discover" when command.Retry==true=>31, "checkMoonlight"=>31, _=>15
+        }));
         byte[]? buffer = null;
         try
         {
@@ -154,7 +158,8 @@ public abstract class ControlClient : IDisposable
             return fail(e switch {
                 JsonException => "invalid_response",
                 UnauthorizedAccessException => "insecure_permissions",
-                OperationCanceledException when !cancel.IsCancellationRequested => "center_timeout",
+                OperationCanceledException when !cancel.IsCancellationRequested =>
+                    command.Op == "status" ? StatusTimeoutError : "center_timeout",
                 _ => UnavailableError
             });
         }

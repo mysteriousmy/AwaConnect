@@ -10,6 +10,7 @@ internal static partial class Lab
     {
         int delay = options.Int("--delay", 15), kbit = options.Int("--kbit", 30000);
         int seconds = options.Int("--seconds", 6), key = options.Int("--key", 300);
+        int packets = options.Int("--packets", 10);
         double loss = options.Number("--loss", 0.6);
         bool feedback = options.Flag("--feedback"), ipv6 = options.Flag("--ipv6");
         int seed = options.Int("--seed", 171), limit = options.Int("--limit", 200);
@@ -19,8 +20,21 @@ internal static partial class Lab
         Check(initialDelay is >= 0 and <= 100 && step >= 0 && delay + step <= 100);
         bool reports = options.Flag("--reports"), plain = options.Flag("--raw");
         string? cc = options.Get("--congestion");
+        string? relay = options.Get("--relay");
+        int nat4Pool = options.Int("--nat4-pool", 0);
+        bool symmetric = nat4Pool != 0;
+        Check(nat4Pool is 0 or 512 or 1024 or 2048 or 4096 or 16384);
+        bool tracing = options.Flag("--trace");
+        Check(!symmetric || (!ipv6 && !plain && cc == null && !reports && !tracing));
+        bool downlink = options.Flag("--downlink");
+        bool shapeSetup = options.Flag("--shape-setup"), videoLast = options.Flag("--video-last");
+        Check(!(shapeSetup || videoLast) || relay != null, "Setup controls require a relay");
+        Check(!downlink || relay != null, "--downlink requires a relay");
+        Check(relay is null or "quic" or "h2" or "wss" or "tcp");
+        Check(relay == null || (!ipv6 && cc == null && !plain));
         Check(delay is >= 0 and <= 100 && kbit is >= 2000 and <= 1000000 && loss is >= 0 and <= 10);
         Check(seconds is >= 2 and <= 60 && key is >= 10 and <= 700 && seed > 0 && limit is >= 20 and <= 10000);
+        Check(packets is >= 1 and <= 120 && packets <= key);
         Check(cc is null or "auto" or "bbr" or "cubic");
         Check(dip == 0 || (dip >= 500 && dip < kbit && seconds >= 6));
         Check(!plain || (ipv6 && !reports && cc == null));
@@ -30,18 +44,23 @@ internal static partial class Lab
         Check(minPercent is >= 0 and <= 100);
         Isolated();
         using var scope = new Scope();
-        using var c = new Cluster(120, CenterIp);
+        using var c = new Cluster(120, CenterIp, serveArgs: symmetric
+            ? ["--quic-port", "41003", "--stun-alt-port", "28431"]
+            : relay == "quic" ? ["--quic-port", "41003"] : []);
         Dictionary<int, Gateway> gates = [];
-        string mode = ipv6 ? "stacked-v6" : "dual";
-        int left = Network(scope, 1, mode, c.Port, gateways: gates);
-        int right = Network(scope, 2, mode, c.Port, gateways: gates);
+        string mode = symmetric ? "stacked" : ipv6 ? "stacked-v6" : "dual";
+        int left = Network(scope, 1, mode, c.Port, gateways: gates, randomHome: symmetric, sharing: nat4Pool);
+        int right = Network(scope, 2, mode, c.Port, gateways: gates, randomHome: symmetric, sharing: nat4Pool);
         Segment(left);
         Segment(right);
-        foreach (var g in gates.Values) NetDelay(g.Pid, "outer", initialDelay);
+        // Place the same impairment on the other side of the relay without
+        // changing the end-to-end propagation time.
+        string direction = downlink ? "inner" : "outer";
+        foreach (var g in gates.Values) NetDelay(g.Pid, direction, initialDelay);
         var queue = new QueueSettings(delay, loss, 0, 0, kbit, limit);
         void ShapeRoutes()
         {
-            for (int i = 1; i <= 2; i++) queue.Apply(gates[i].Pid, "outer", (uint)(seed + i));
+            for (int i = 1; i <= 2; i++) queue.Apply(gates[i].Pid, direction, (uint)(seed + i));
         }
         void ChangePath(bool slow)
         {
@@ -51,11 +70,14 @@ internal static partial class Lab
                 // partway through a video, after the first full burst.
                 if (slow)
                     for (int i = 1; i <= 2; i++)
-                        (queue with { delay = delay + step }).Apply(gates[i].Pid, "outer", (uint)(seed + i));
+                        (queue with { delay = delay + step }).Apply(gates[i].Pid, direction, (uint)(seed + i));
                 return;
             }
             if (dip > 0)
-                (queue with { kbit = slow ? dip : kbit }).Apply(gates[2].Pid, "outer", (uint)(seed + 2));
+            {
+                int bottleneck = downlink ? 1 : 2;
+                (queue with { kbit = slow ? dip : kbit }).Apply(gates[bottleneck].Pid, direction, (uint)(seed + bottleneck));
+            }
         }
         if (plain)
         {
@@ -82,24 +104,130 @@ internal static partial class Lab
             var inputs = Direct(47999);
             var sound = Direct(48000);
             ShapeRoutes();
-            var raw = FrameTrain(videoPair.From, videoPair.To, inputs.From, inputs.To, sound.From, sound.To, seconds, key, feedback, recoveryAt, ChangePath);
-            Print(Fields(new { seconds, key, feedback, family = "ipv6", delay, initialDelay, step, kbit, loss, seed, limit, congestion = "raw", dip, metrics = raw }));
+            var raw = FrameTrain(videoPair.From, videoPair.To, inputs.From, inputs.To, sound.From, sound.To, seconds, key, feedback, recoveryAt, ChangePath, packets);
+            Print(Fields(new { seconds, key, packets, feedback, family = "ipv6", delay, initialDelay, step, kbit, loss, seed, limit, congestion = "raw", dip, metrics = raw }));
             Check(raw.I("complete") * 100 >= minPercent * raw.I("frames"), "Raw delivery below requested threshold");
             return;
         }
         Agent phone, desk;
-        Socket tx, rx, ctl, peer, audio, sink;
         string[] Flags(int n, string? controller = null)
         {
-            List<string> flags = ["--mode", "direct"];
+            List<string> flags = ["--mode", relay != null ? "relay" : symmetric ? "auto" : "direct"];
             if (ipv6) flags.AddRange(["--advertise", $"2001:db8:{n}:3::2"]);
             if (controller != null) flags.AddRange(["--congestion", controller]);
             return flags.ToArray();
         }
         using (Inside(left)) phone = c.Add("phone", Flags(1), Native);
+        using (Inside(right)) desk = c.Add("home", Flags(2, cc), Rust);
+        c.Trust(phone, desk);
+        if (relay != null)
+            foreach (var agent in new[] { phone, desk }) agent.Call("paths", new { carrier = relay });
+        if (symmetric) Until(()=>new[]{phone,desk}.All(x=>x.Status()["nat"]?["profile"]?["points"]?.GetValue<int>()==2),5);
+        // Select a path from a cold directory request, then check the actual
+        // carrier on all three media streams. Keep failures in the run log.
+        bool automatic = symmetric && relay == null;
+        double beganDirectory = Now;
+        using (Inside(left))
+        {
+            if (automatic) phone.Call("discover",new {id=desk.Id,retry=true});
+            else phone.Discover(desk);
+        }
+        int directoryMs = (int)((Now - beganDirectory) * 1000);
+        if (automatic)
+        {
+            var contact=phone.Status().A("devices").Single().At("contact");
+            if (contact.S("path")=="relay") relay=contact.S("carrier");
+        }
+        string path = relay == null ? "direct" : "relay";
+        if (shapeSetup) ShapeRoutes();
+        long setupWire = relay == null ? 0 : WireBytes();
+        double beganSetup = Now;
+        var (tx, rx, ctl, peer, audio, sink) = MoonlightSockets(scope, phone, desk, left, right, automatic ? "auto" : path, videoLast);
+        var initial = Applications(desk);
+        Check(initial.Length == 3 && initial.All(x => x.S("path") == path && x.S("carrier") == (relay ?? "quic")));
+        if (ipv6) Check(initial.All(x => x.S("family") == "ipv6"));
+        if (symmetric && relay == null) Check(initial.All(x => x.S("family") == "ipv4"));
+        if (!shapeSetup) ShapeRoutes();
+        long before = desk.Status()["totals"].L("dropped");
+        using var stop = new CancellationTokenSource();
+        List<long[]> trace = [];
+        var recorder = tracing && relay == null ? Task.Run(() =>
+        {
+            double began = Now;
+            while (!stop.Token.WaitHandle.WaitOne(40))
+            {
+                var s = desk.Status();
+                var p = s.A("sessions").First(x => x.S("protocol") == "udp");
+                trace.Add([(long)((Now - began)*1000), p.L("rttUs")/1000, p["quic"].L("cwnd"),
+                    p["quic"].L("packetsSent"), p["quic"].L("packetsLost"), s["totals"].L("dropped") - before]);
+            }
+        }) : Task.CompletedTask;
+        // Only the two lab NICs at the center. Count each relayed byte in
+        // each direction including framing, ACKs and retransmissions.
+        static long WireBytes() => File.ReadLines("/proc/net/dev")
+            .Where(line => line.TrimStart().StartsWith("wan", StringComparison.Ordinal))
+            .Sum(line =>
+            {
+                var counters = line.Split(':')[1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return long.Parse(counters[0]) + long.Parse(counters[8]);
+            });
+        long wire = relay == null ? 0 : WireBytes();
+        double cpu = relay == null ? 0 : ProcessInfo(c.Server!.Pid).D("cpuSeconds");
+        double setupMs = Math.Round((Now - beganSetup) * 1000, 3);
+        var metrics = FrameTrain(tx, rx, ctl, peer, audio, sink, seconds, key, feedback, recoveryAt, ChangePath, packets);
+        long traffic = relay == null ? 0 : WireBytes() - wire;
+        double elapsed = relay == null ? 0 : ProcessInfo(c.Server!.Pid).D("cpuSeconds") - cpu;
+        stop.Cancel();
+        recorder.GetAwaiter().GetResult();
+        var final = Applications(desk);
+        Check(final.Length == 3 && initial.Select(x => x.Id()).ToHashSet().SetEquals(final.Select(x => x.Id())));
+        if (relay != null) Check(traffic > 0 && final.All(x => x.S("path") == "relay" && x.S("carrier") == relay));
+        var video = final.SingleOrDefault(x => x.On("video"));
+        var senderDrops = video?["videoDrops"]?.GetValue<long>();
+        var target = Applications(phone).SingleOrDefault(x => x.On("video"));
+        var reported = target?["videoDrops"]?.GetValue<long>();
+        if (reports)
+        {
+            Check(senderDrops != null && reported != null && reported <= senderDrops);
+            Check(relay != null || cc is "cubic" or "bbr" ? video.Opt("senderControl") == null : video.Opt("senderControl") == "stream");
+            if (dip > 0) Check(reported > 0);
+        }
+        Print(Fields(new
+        {
+            seconds,
+            key,
+            packets,
+            feedback,
+            family = initial[0].Opt("family") ?? "ipv4",
+            nat4Pool, automatic, directoryMs, path,
+            relay, downlink, centerWireBytes = traffic, centerCpuSeconds = Math.Round(elapsed, 3),
+            shapeSetup, videoLast, setupMs, setupWireBytes = wire - setupWire, totalWireBytes = wire - setupWire + traffic,
+            delay,
+            initialDelay,
+            step,
+            kbit,
+            loss,
+            seed,
+            limit,
+            congestion = desk.Status().S("congestion"),
+            localDrops = desk.Status()["totals"].L("dropped") - before,
+            remoteDrops = phone.Status()["totals"].L("dropped"),
+            wireLost = relay == null ? final[0]["quic"].L("packetsLost") - initial[0]["quic"].L("packetsLost") : (long?)null,
+            dip,
+            senderDrops,
+            reported,
+            metrics,
+            trace
+        }));
+        Check(metrics.I("complete") * 100 >= minPercent * metrics.I("frames"), "Late or incomplete frames above requested threshold");
+    }
+
+    private static (Socket, Socket, Socket, Socket, Socket, Socket) MoonlightSockets(
+        Scope scope, Agent phone, Agent desk, int left, int right, string mode = "direct", bool videoLast = false)
+    {
+        Socket tx, rx, ctl, peer, audio, sink;
         using (Inside(right))
         {
-            desk = c.Add("home", Flags(2, cc), Rust);
             Socket Service(int port)
             {
                 var s = scope.Own(new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp));
@@ -111,12 +239,10 @@ internal static partial class Lab
             ctl = Service(47999);
             audio = Service(48000);
         }
-        c.Trust(phone, desk);
         using (Inside(left))
         {
-            phone.Discover(desk);
             var app = desk.Call("preset", new { name = "Moonlight", host = Host, allow = new[] { phone.Id }, preset = "moonlight" });
-            phone.Call("connect", new { code = app["code"], mode = "direct" });
+            phone.Call("connect", new { code = app["code"], mode });
             Socket Setup(int port, Socket sender)
             {
                 var client = scope.Own(Udp(Address(Host, port), 8));
@@ -130,72 +256,57 @@ internal static partial class Lab
                 Check(client.ReadBytes(8).AsSpan().SequenceEqual("ready"u8));
                 return client;
             }
-            rx = Setup(47998, tx);
+            var early = videoLast ? null : Setup(47998, tx);
             peer = Setup(47999, ctl);
             sink = Setup(48000, audio);
+            rx = early ?? Setup(47998, tx);
         }
-        var initial = Applications(desk);
-        Check(initial.Length == 3 && initial.All(x => x.S("path") == "direct" && x.S("carrier") == "quic"));
-        if (ipv6) Check(initial.All(x => x.S("family") == "ipv6"));
-        ShapeRoutes();
-        long before = desk.Status()["totals"].L("dropped");
-        using var stop = new CancellationTokenSource();
-        List<long[]> trace = [];
-        var recorder = options.Flag("--trace") ? Task.Run(() =>
-        {
-            double began = Now;
-            while (!stop.Token.WaitHandle.WaitOne(40))
-            {
-                var s = desk.Status();
-                var p = s.A("sessions").First(x => x.S("protocol") == "udp");
-                trace.Add([(long)((Now - began)*1000), p.L("rttUs")/1000, p["quic"].L("cwnd"),
-                    p["quic"].L("packetsSent"), p["quic"].L("packetsLost"), s["totals"].L("dropped") - before]);
-            }
-        }) : Task.CompletedTask;
-        var metrics = FrameTrain(tx, rx, ctl, peer, audio, sink, seconds, key, feedback, recoveryAt, ChangePath);
-        stop.Cancel();
-        recorder.GetAwaiter().GetResult();
-        var final = Applications(desk);
-        Check(final.Length == 3);
-        var video = final.SingleOrDefault(x => x.On("video"));
-        var senderDrops = video?["videoDrops"]?.GetValue<long>();
-        var target = Applications(phone).SingleOrDefault(x => x.On("video"));
-        var reported = target?["videoDrops"]?.GetValue<long>();
-        if (reports)
-        {
-            Check(senderDrops != null && reported != null && reported <= senderDrops);
-            Check(cc is "cubic" or "bbr" ? video.Opt("senderControl") == null : video.Opt("senderControl") == "stream");
-            if (dip > 0) Check(reported > 0);
-        }
-        Print(Fields(new
-        {
-            seconds,
-            key,
-            feedback,
-            family = initial[0]["family"]!.GetValue<string>(),
-            delay,
-            initialDelay,
-            step,
-            kbit,
-            loss,
-            seed,
-            limit,
-            congestion = desk.Status().S("congestion"),
-            localDrops = desk.Status()["totals"].L("dropped") - before,
-            remoteDrops = phone.Status()["totals"].L("dropped"),
-            wireLost = final[0]["quic"].L("packetsLost") - initial[0]["quic"].L("packetsLost"),
-            dip,
-            senderDrops,
-            reported,
-            metrics,
-            trace
-        }));
-        Check(metrics.I("complete") * 100 >= minPercent * metrics.I("frames"), "Late or incomplete frames above requested threshold");
+        return (tx, rx, ctl, peer, audio, sink);
     }
 
-    private static JsonObject FrameTrain(Socket tx, Socket rx, Socket ctl, Socket peer, Socket audio, Socket sink, int seconds, int key, bool feedback, int recoveryAt, Action<bool> changePath)
+    // After the application echoes, block all new UDP flows at both
+    // disposable gateways. A long-lived session must keep using the path
+    // it just authenticated. Never change the timed traversal result.
+    private static void FreezeMappings(Dictionary<int, Gateway> gateways)
     {
-        const int fps = 120, size = 1040, normal = 10;
+        foreach (var gateway in gateways.Values)
+            Nft(gateway.Pid, """
+                table ip cold_only {
+                    chain forward {
+                        type filter hook forward priority -24; policy accept;
+                        ip protocol udp ct state new drop
+                    }
+                }
+                """);
+    }
+
+    private static JsonObject TraversalStream(Agent phone, Agent desk, int left, int right, int seconds)
+    {
+        using var media = new Scope();
+        var (tx, rx, ctl, peer, audio, sink) = MoonlightSockets(media, phone, desk, left, right);
+        static void CheckFlows(Agent node)
+        {
+            var flows = Applications(node).Where(s => s.S("protocol") == "udp").ToArray();
+            Check(flows.Length >= 3 && flows.Count(s => s.On("video")) == 1 &&
+                flows.All(s => s.S("carrier") == "quic" && s.S("path") == "direct" && s.S("family") == "ipv4"));
+        }
+        CheckFlows(phone);
+        CheckFlows(desk);
+        const int key = 130;
+        long before = desk.Status().At("totals").L("dropped");
+        var metrics = FrameTrain(tx, rx, ctl, peer, audio, sink, seconds, key, true, 0, _ => { });
+        CheckFlows(phone);
+        CheckFlows(desk);
+        return Fields(new
+        {
+            seconds, key, feedback = true, blockedNewFlows = true,
+            localDrops = desk.Status().At("totals").L("dropped") - before, metrics
+        });
+    }
+
+    private static JsonObject FrameTrain(Socket tx, Socket rx, Socket ctl, Socket peer, Socket audio, Socket sink, int seconds, int key, bool feedback, int recoveryAt, Action<bool> changePath, int normal = 10)
+    {
+        const int fps = 120, size = 1040;
         int total = seconds * fps, sent = 0, received = 0, requests = 0, keys = 0, complete = 0;
         int longest = 0, stall = 0, next = 0, judged = 0, lastRequest = -fps;
         int[] expected = new int[total], got = new int[total], perSecond = new int[seconds];
@@ -204,6 +315,11 @@ internal static partial class Lab
         var seen = new bool[total, key];
         byte[] packet = new byte[size];
         List<double> elapsed = [], control = [], sound = [];
+        // Distinguish cold-start delay from the steady state. A short
+        // stream can hide a lost first refresh behind otherwise good P95.
+        List<double> opening = new((fps - 1) * normal + key);
+        double? firstFullKeyMs = null;
+        bool[] refresh = new bool[total];
         double[] samples = new double[seconds * 200];
         int audioSent = 0;
         List<Socket> read = [];
@@ -227,8 +343,9 @@ internal static partial class Lab
                 now = Now;
                 // A new full frame every two seconds. A feedback run can also
                 // request one over the actual reverse UDP control flow.
-                int count = expected[next] = needKey || next % (fps * 2) == 0 ? key : normal;
-                if (count == key) keys++;
+                refresh[next] = needKey || next % (fps * 2) == 0;
+                int count = expected[next] = refresh[next] ? key : normal;
+                if (refresh[next]) keys++;
                 needKey = false;
                 start[next] = now;
                 WriteInt32BigEndian(packet, next);
@@ -295,7 +412,9 @@ internal static partial class Lab
                 seen[index, part] = true;
                 received++;
                 elapsed.Add(age);
-                if (age <= 120) got[index]++;
+                if (index < fps) opening.Add(age);
+                if (age <= 120 && ++got[index] == expected[index] && refresh[index])
+                    firstFullKeyMs ??= Math.Round((start[index] - begin) * 1000 + age, 3);
             }
         }
         Check(received > 0 && control.Count > 0 && sound.Count > 0);
@@ -311,6 +430,10 @@ internal static partial class Lab
             keys,
             requests,
             perSecond,
+            firstFullKeyMs,
+            firstKeyTimely = got[0],
+            firstSecondP95Ms = opening.Count == 0 ? (double?)null : Percentile(opening, 95),
+            firstSecondIntact = Enumerable.Range(0, fps).Count(i => got[i] == expected[i]),
             recoveryMs = recovery < 0 ? (double?)null : Math.Round(recovery * 1000.0 / fps, 1),
             p50Ms = Percentile(elapsed, 50),
             p95Ms = Percentile(elapsed, 95),

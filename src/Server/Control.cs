@@ -10,6 +10,28 @@ internal sealed class Control(string id, WebSocket socket, long certificateExpir
 {
     public string Id { get; } = id;
     public bool Extended { get; init; }
+    public bool Traversal { get; init; }
+    public bool WideTraversal { get; init; }
+    public bool ReciprocalV2 { get; init; }
+    public bool AdaptiveChecks { get; init; }
+    public bool RotatingChecks { get; init; }
+    public bool SingleObserverChecks { get; init; }
+    public bool SharedObserver { get; init; }
+    public bool ExpandedChecks { get; init; }
+    // Accessed only under the broker gate. A peer cannot refresh its
+    // partner's allowance by opening a new application or signaling flow.
+    private Queue<long>? expandedAt;
+    public bool CanExpand(long now)
+    {
+        if (!ExpandedChecks) return false;
+        while (expandedAt?.TryPeek(out var at) == true && now - at >= 30_000)
+            expandedAt.Dequeue();
+        return expandedAt is null || expandedAt.Count < 6;
+    }
+    public void RecordExpansion(long now) => (expandedAt ??= new(6)).Enqueue(now);
+    public long NextCheck { get; set; }
+    public string? AltObserved { get; set; }
+    public long AltAt { get; set; }
     public int Authorizations { get; set; }
     public long AuthorizationPeriod { get; set; }
     public long LastPermitRequest { get; set; }

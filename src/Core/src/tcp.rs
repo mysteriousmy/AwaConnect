@@ -1,5 +1,6 @@
 //! Optional direct TLS transport. One authorized stream per flow. A SYN
 //! or TLS handshake cannot select a target; both must pass the AWA preface.
+pub(crate) mod files;
 pub(crate) mod mux;
 use crate::{
     engine::{Engine, State, reason},
@@ -21,6 +22,13 @@ use tokio::{
     sync::Semaphore,
     time::{sleep, timeout},
 };
+
+pub(crate) fn independent_endpoint(st: &State, peer: &str) -> Option<SocketAddr> {
+    st.helper
+        .streams
+        .endpoint(st, peer)
+        .or_else(|| files::endpoint(st, peer))
+}
 
 fn socket(v6: bool, reuse: bool) -> Result<TcpSocket> {
     let sock = if v6 {
@@ -49,6 +57,14 @@ fn bind_addr(v6: bool, port: u16) -> SocketAddr {
         SocketAddr::from(([0u8; 4], port))
     }
 }
+// Never advertise the ephemeral fallback socket as a listening port.
+pub(crate) async fn observe_on(port: u16, server: SocketAddr) -> Result<TcpStream> {
+    ensure!(port >= 1024 && server.is_ipv4(), "not_ready");
+    let sock = socket(false, true)?;
+    sock.bind(bind_addr(false, port))?;
+    Ok(sock.connect(server).await?)
+}
+
 fn listen(v6: bool, port: u16, punch: bool) -> Result<TcpListener> {
     let s = socket(v6, punch)?;
     s.bind(bind_addr(v6, port))?;
@@ -126,9 +142,7 @@ pub fn measure(node: &Arc<Engine>) {
     tokio::spawn(async move {
         let _done = done;
         let query = async {
-            let sock = socket(false, true)?;
-            sock.bind(bind_addr(false, port))?;
-            let stream = sock.connect(server).await?;
+            let stream = observe_on(port, server).await?;
             let identity = node.identity.get().context("not_ready")?;
             http::observed_tcp(stream, &endpoint, &identity).await
         };
@@ -292,7 +306,10 @@ pub async fn supervise(node: Arc<Engine>, v6: bool) {
 async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
     let identity = node.identity.get().context("not_ready")?;
     stream.set_nodelay(true)?;
-    let allowed = consenting(&node.state());
+    let allowed = {
+        let st = node.state();
+        consenting(&st) || st.helper.streams.listening(&st) || st.file_checks.tcp.is_some()
+    };
     let mut tls = tokio_rustls::TlsAcceptor::from(mux::server(&identity, allowed))
         .accept(stream)
         .await?;
@@ -363,14 +380,26 @@ async fn contact(
     reverse: bool,
     multiplex: bool,
 ) -> Result<Handshake> {
-    let stream = async {
+    let (stream, bound) = async {
         if reuse && cfg!(unix) && port != 0 {
             let sock = socket(addr.is_ipv6(), true)?;
             if sock.bind(bind_addr(addr.is_ipv6(), port)).is_ok() {
-                return Ok::<_, anyhow::Error>(sock.connect(addr).await?);
+                // SO_REUSEPORT can allow bind even when another application
+                // or catalogue flow owns this exact TCP tuple. Only a local
+                // tuple collision may fall back to an ephemeral source port.
+                // No TLS handshake or application bytes have been sent.
+                match sock.connect(addr).await {
+                    Ok(stream) => return Ok::<_, anyhow::Error>((stream, true)),
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::AddrInUse | std::io::ErrorKind::AddrNotAvailable
+                        ) => {}
+                    Err(e) => return Err(e.into()),
+                }
             }
         }
-        Ok(TcpStream::connect(addr).await?)
+        Ok((TcpStream::connect(addr).await?, false))
     }
     .await
     .context("direct_unreachable")?;
@@ -378,7 +407,7 @@ async fn contact(
     // Both peers can complete connect() during a simultaneous open. In that
     // case the origin already sent ClientHello. A regular reverse connection
     // reaches a passive server, which waits for our own ClientHello instead.
-    let simultaneous = if reverse && reuse {
+    let simultaneous = if reverse && bound {
         let mut first = [0u8; 1];
         matches!(
             timeout(Duration::from_millis(130), stream.peek(&mut first)).await,
@@ -439,6 +468,14 @@ async fn race(
                 && addr.is_ipv4()
                 && !crate::direct::internal(addr.ip())
                 && !addr.ip().is_loopback();
+            // Race the prepared TCP connection alongside ordinary LAN
+            // and IPv6 paths. A slow TCP observer must not block either.
+            if share
+                && s.is_offline()
+                && let Some(handshake) = files::claim(node, s, addr).await?
+            {
+                return Ok(handshake);
+            }
             contact(node, &s.peer, addr, port, reuse, !s.outgoing, share).await
         });
     }
@@ -450,6 +487,39 @@ async fn race(
         }
     }
     bail!("direct_unreachable")
+}
+
+// A successful relay after a failed direct race is a useful hint for the
+// next port of the same app. Never turn that hint into a routing policy.
+#[derive(PartialEq, Eq)]
+pub(crate) struct Route {
+    generation: u64,
+    network: usize,
+    punch: bool,
+    local: Vec<SocketAddr>,
+    remote: Vec<SocketAddr>,
+}
+
+impl Route {
+    pub fn new(node: &Engine, st: &State, remote: &[SocketAddr]) -> Self {
+        Self {
+            generation: st.generation,
+            network: crate::connectivity::generation(),
+            punch: st.profile.personal.punch,
+            local: candidates(st, &node.opts.advertise),
+            remote: remote.to_vec(),
+        }
+    }
+
+    // Limit only the speculative LAN race. Explicit TCP, simultaneous
+    // open, public addresses and paths without a relay keep the full budget.
+    pub fn local_only(&self) -> bool {
+        !self.punch && self.remote.iter().all(|a| {
+            crate::direct::internal(a.ip())
+                || a.ip().is_loopback()
+                || matches!(a.ip(), IpAddr::V4(ip) if matches!(ip.octets(), [198, 18 | 19, _, _]))
+        })
+    }
 }
 
 pub fn warm(st: &State, s: &Session, hosts: &[SocketAddr]) -> bool {
@@ -478,6 +548,9 @@ async fn forward(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Resul
         }
     }
     *path = None;
+    if s.is_offline() {
+        crate::helper::streams::request(node, s, hosts);
+    }
     let negotiated = race(node, s, hosts, true).await?;
     if negotiated.protocol != PeerProtocol::Multiplex {
         return Ok(Link::tcp(negotiated.wire, negotiated.protocol));
@@ -505,6 +578,38 @@ pub async fn dial(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Resu
     })
     .await
     .context("direct_unreachable")?
+}
+
+// The helper only synchronizes two consented, measured listeners.
+// It receives no session header. A fresh peer TLS handshake plus the
+// independent grant for each inner stream are both still required.
+pub(crate) fn assisted_reverse(node: Arc<Engine>, peer: String, dest: SocketAddr) {
+    tokio::spawn(async move {
+        let attempt = async {
+            let port = {
+                let st = node.state();
+                ensure!(
+                    st.helper.streams.endpoint(&st, &peer) == Some(dest)
+                        && !candidates(&st, &node.opts.advertise).contains(&dest),
+                    "forbidden"
+                );
+                st.tcp_ports[0]
+            };
+            let opened = contact(&node, &peer, dest, port, true, true, true).await?;
+            ensure!(
+                opened.simultaneous && opened.protocol == PeerProtocol::Multiplex && {
+                    let st = node.state();
+                    st.helper.streams.endpoint(&st, &peer) == Some(dest)
+                },
+                "forbidden"
+            );
+            mux::serve(node.clone(), peer, opened.wire)
+        };
+        tokio::select! {
+            _=node.shutdown.cancelled()=>{},
+            _=timeout(Duration::from_millis(2250),attempt)=>{}
+        }
+    });
 }
 
 pub fn paired_reverse(

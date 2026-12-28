@@ -12,6 +12,78 @@ internal static partial class Lab
         Case("Private NAT behavior sampling and trusted category exchange", BehaviorDiscovery);
     }
 
+    private static void RelayCatalog(Options options)
+    {
+        int delay = options.Int("--delay", 18);
+        int count = options.Int("--count", 3);
+        int hold = options.Int("--hold", 0);
+        bool force = options.Flag("--force");
+        options.End();
+        Check(delay is >= 0 and <= 200 && count is >= 1 and <= 100 && hold is >= 0 and <= 120);
+        Isolated();
+        using var scope = new Scope();
+        using var c = new Cluster(120, CenterIp, relay: true);
+        Dictionary<int, Gateway> gateways = [];
+        int mobile = Network(scope, 1, "stacked-dependent", c.Port, delay, 0, gateways);
+        int home = Network(scope, 2, "stacked-dependent", c.Port, delay / 3, 0, gateways);
+        Agent phone, desk;
+        using (Inside(mobile)) phone = c.Add("phone", ["--udp-port", "41001"], Native);
+        using (Inside(home))
+        {
+            desk = c.Add("desktop", ["--udp-port", "41002"]);
+            scope.Own(new Echo(port: 47984));
+            scope.Own(new Echo(port: 47989, response: _ => "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray()));
+            scope.Own(new Echo("udp", port: 47998));
+        }
+        c.Trust(phone, desk);
+        phone.Call("paths", new { tcp = true, transport = force ? "relay" : "auto", carrier = "h2" });
+        desk.Call("paths", new { tcp = true });
+        desk.Call("preset", new { name = "Moonlight", host = Host, allow = new[] { phone.Id }, preset = "moonlight" });
+        try
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var offer = phone.Discover(desk).Single();
+                if (i == 0) phone.Call("connect", new { code = offer["code"] });
+                var routes = phone.Status().A("accesses");
+                Check(routes.Length == 7 && routes.All(r => r.B("enabled") && r.Opt("bound") != null));
+                Until(() => phone.Status().A("sessions").Length == 0 && desk.Status().A("sessions").Length == 0);
+            }
+            Check(!desk.Event("interrupted") && !phone.Event("interrupted"), "Clean catalog exchange recorded as interrupted");
+            var id = phone.Status().A("accesses").Single(a => a.S("bound").EndsWith(":47984", StringComparison.Ordinal)).Id();
+            Check(phone.Error("checkMoonlight", new { id = desk.Id }) == "unknown_route");
+            var info = phone.Call("checkMoonlight", new { id });
+            Check(info.L("http") == 200);
+            var check = phone.Status().A("attempts").Single();
+            Check(check.S("path") == "relay" && check.S("carrier") == "h2" && check["replyUs"] != null);
+            Until(() => Applications(desk).Length == 0);
+            using (Inside(mobile))
+            {
+                using var tcp = Tcp(Address(Host, 47984), "test");
+                using var udp = Udp(Address(Host, 47998), 8);
+                udp.RoundTrip(RandomBytes(1040));
+                tcp.RoundTrip(RandomBytes(2048));
+                Check(Applications(desk).Length == 2 && Applications(desk).All(s => s.S("path") == "relay" && s.S("carrier") == "h2"));
+                var initial = Applications(desk).Select(x => x.Id()).ToHashSet();
+                for (int n = 0; n < hold; n++)
+                {
+                    Pause(1);
+                    udp.RoundTrip(RandomBytes(1150));
+                    tcp.RoundTrip(RandomBytes(2048));
+                }
+                Check(initial.SetEquals(Applications(desk).Select(x => x.Id())), "Active streams were replaced");
+                Print(new { catalogs = count, listeners = 7, tcp = true, udp = true, hold, info, phone = Summary(phone), desk = Summary(desk) });
+            }
+            phone.Call("disable", new { id });
+            Check(phone.Error("checkMoonlight", new { id }) == "moonlight_listener");
+        }
+        catch
+        {
+            Print(new { phone = Summary(phone), desk = Summary(desk) });
+            throw;
+        }
+    }
+
     private static void RestorePreset()
     {
         using var scope = new Scope();

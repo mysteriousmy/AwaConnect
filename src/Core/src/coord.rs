@@ -301,6 +301,10 @@ pub async fn prepare(
         if !paired(&st, &session.peer) || !st.profile.personal.tcp {
             return Ok(known);
         }
+        if crate::tcp::independent_endpoint(&st, &session.peer).is_some_and(|a| known.contains(&a))
+        {
+            return Ok(known);
+        }
         if !known.is_empty()
             && (!st.profile.personal.punch
                 || st

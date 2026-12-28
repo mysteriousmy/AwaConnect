@@ -14,7 +14,7 @@ internal static partial class Lab
         string root = scope.Own(new Temp()).Folder;
         return (root, Fresh(scope, root, left), Fresh(scope, root, right));
     }
-    private static void PairFiles(string root, Agent a, Agent b)
+    private static void PairFiles(string root, Agent a, Agent b, int transferMs = 0)
     {
         string offer = Combine(root, "home.awapair"), reply = Combine(root, "desk.awapair");
         string fp = b.Run("pair-export", "--out", offer, "--days", "7").S("fingerprint");
@@ -23,6 +23,7 @@ internal static partial class Lab
         Check(a.Fails("pair-import", "--file", offer, "--fingerprint", new string('0', 64), "--out", reply) == "pair_mismatch");
         var response = a.Run("pair-import", "--file", offer, "--fingerprint", fp, "--out", reply);
         string proof = response.S("fingerprint");
+        if (transferMs > 0) Pause(transferMs / 1000d);
         b.Run("pair-import", "--file", reply, "--fingerprint", proof);
         b.Fails("pair-import", "--file", reply, "--fingerprint", proof);
         Until(() => a.Status().B("direct") && b.Status().B("direct"));

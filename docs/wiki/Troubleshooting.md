@@ -4,6 +4,10 @@
 
 Start with one real request, for example a connection from your SSH client. Find the first step below that fails. Reinstalling or resetting the device erases useful evidence and can discard its identity.
 
+## The new computer is waiting for approval
+
+Open the center dashboard and check the manager badge on your phone. If needed, select the phone and choose **设为管理设备 → 确认变更**. On the new computer choose **显示确认二维码**. The phone scans that QR and approves the matching request. A login QR fills account details only. [Screenshots and the ten-minute expiry](Personal-mode.md).
+
 ## What does the status mean?
 
 | Screen | Check next |
@@ -19,6 +23,16 @@ Start with one real request, for example a connection from your SSH client. Find
 
 Use **① 取消连接** to cancel the current attempt. Changing networks can invalidate an address or NAT mapping. A second attempt may reuse a fresh address. There is no permanent hole guaranteed by one successful attempt.
 
+## Inspect a coordinated IPv4 connection
+
+1. On the phone, choose **连接** (Connect) next to the computer and add Moonlight once. Later, open Moonlight directly. With the center online and both clients up to date, automatic mode can coordinate a fresh connection for saved loopback entries. Concurrent TCP and UDP listeners for the same peer share the setup. A reply from port 47989 confirms access to the host control interface. Check the most recent access for the transport and test video quality in a stream.
+2. Open connection settings and scroll to the latest attempt. After trying the main path, compatible clients can register up to eight and 24 IPv4 UDP sockets in two rounds. If one end changes its public port, the first round can use 24. If both ends do, updated 64-bit clients with enough resources can register up to 41 sockets per round, including the primary. After a complete round without a reply, v0.2.0 can use additional local sockets to reach the same registered peer addresses. Retired sockets only listen. You do not need to enter a port range. Reduce retries if your router struggles with many simultaneous mappings. Relay-only, TCP-only and fixed UDP settings disable temporary sockets.
+3. Under **IPv4 打洞失败后重试次数**, choose up to four retries. The default is two retries after the initial attempt. Each retry requests a fresh grant and verifies current bindings. Some sockets stay open briefly for replies. In a local simulation with all direct paths blocked, fallback took about 12 seconds at the default and 4 seconds with retries off. Network conditions affect these times. If an app times out sooner, tap Connect in AwaConnect first.
+4. **重试 1/2** means the first of two extra attempts. The panel times the latest attempt only. **候选到达** shows when the center supplied the candidate list for a round. **交叉配对** shows checks that used a second combination of the same observed ports. The pair totals already include these checks. The center may ask both clients to wait up to four seconds. This wait does not use a retry. A local receive count of zero can still result in a reverse connection. Check the authenticated path and the last access. Each application stream requires its own authorization even on a reused connection.
+5. If the connection used a relay, consider enabling automatic router mapping on a network you administer. A first-hop lease means there is another NAT upstream. It does not guarantee public reachability.
+
+An optional one-time comparison asks [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/) for the mapping of the same socket. Cloudflare sees the public IP and UDP port. The candidate expires within 55 seconds. Observing two ports on one center IP alone cannot determine how the mapping varies across different IPs. In the CLI use `awaconnect nat --json` to inspect the latest attempt or `awaconnect nat --compare --json` to request the comparison.
+
 ## Independent pairs after a network change
 
 Select the peer's name, then **网络诊断** (network diagnostics). A website can show the IPv4 address used to access that website. QUIC also needs a reachable UDP port. A router or carrier may allocate different ports for different destinations.
@@ -31,6 +45,10 @@ Select the peer's name, then **网络诊断** (network diagnostics). A website c
 | Local address found but both devices have lost contact | On each new network use **① 更新连接地址**. Privately exchange and import both signed address codes. A valid pairing keeps its original identity and grants. |
 | STUN unavailable, DNS failed or private address only | Check proxy and UDP rules. Try a trusted custom server or a helper. QR codes can still carry local and IPv6 addresses. |
 | 曾验证可达 | A path was verified within the last 24 hours. A network change or expired mapping can invalidate it. Check **当前路径** during an application transfer for the current path. |
+
+### A cross-network QR request times out
+
+If both devices use automatic IPv4 discovery, use a reply QR code or file. Aim to return the reply within 30 seconds. Temporary addresses expire after at most 90 seconds. If both devices moved, generate one address code on each device and import the other device’s code. An active share for that device can use the new addresses immediately. Open the saved app entry without recreating the share or pairing. If neither device can reach the other or deliver fresh addresses, use a shared helper.
 
 ### Prepare a backup while connected
 
@@ -61,6 +79,8 @@ While the application is sending traffic, check **网络诊断 → 当前路径*
 | ![Helper address with a direct IPv4 QUIC session](images/ipv4-reverse.png) | ![Helper address with an independent relay session](images/ipv4-relay.png) |
 
 ## Both devices allow TCP but there is no TCP address
+
+If both devices allow TCP and simultaneous open, a compatible independent helper can exchange observed TCP endpoints. A file-only exchange needs automatic discovery using a custom STUN service that also supports TCP on the configured port. Local port sharing is available on Linux, Android, macOS and OpenWrt. You can still enter a reachable TCP address manually.
 
 **Allowing TCP makes the peer listen. The other device still needs the correct reachable IP and TCP port.** A working UDP address is insufficient. Update both agents and restart the background services. A paired client can exchange listener information over an existing or temporary authenticated QUIC control channel. Pinning TCP keeps the application's data on TCP. If both peers allow simultaneous open, they can also try dialing each other.
 

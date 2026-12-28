@@ -2,6 +2,41 @@ namespace AwaConnect.Build.Tests;
 
 public sealed class NativeImageTests
 {
+    [Theory]
+    [InlineData("desktop-win-x64", ".exe")]
+    [InlineData("desktop-lean-win-arm64", ".exe")]
+    [InlineData("desktop-linux-x64", "")]
+    [InlineData("desktop-lean-linux-arm64", "")]
+    public void PortableDesktopHasOneRootLauncherAndAnAdjacentAgent(string target, string ext)
+    {
+        using var tmp = new Scratch();
+        var package = new Package();
+        string sample = Combine(Root, "LICENSE");
+        package.Add("AwaConnect" + ext, sample, executable: true);
+        package.Add("fonts/Console.otf", [1]);
+        Assert.Throws<InvalidDataException>(() => package.Write(tmp.Folder, target, portable: true));
+        package.Add("agent/awaconnect" + ext, sample, executable: true);
+        var archive = package.Write(tmp.Folder, target, portable: true);
+        if (ext == ".exe")
+        {
+            using var zip = ZipFile.OpenRead(archive);
+            Assert.Equal(["AwaConnect.exe", "agent/awaconnect.exe", "fonts/Console.otf"],
+                zip.Entries.Select(entry => entry.FullName).ToArray());
+        }
+        else
+        {
+            LinuxPackages.Extract(archive, tmp.In("client"));
+            foreach (var relative in new[] { "AwaConnect", "agent/awaconnect" })
+            {
+                string path = tmp.In("client/" + relative);
+                Assert.True(File.Exists(path));
+                if (!OperatingSystem.IsWindows()) Assert.Equal(Executable, File.GetUnixFileMode(path));
+            }
+        }
+        package.Add("desktop/AwaConnect" + ext, sample, executable: true);
+        Assert.Throws<InvalidDataException>(() => package.Write(tmp.Folder, target, portable: true));
+    }
+
     [Fact]
     public void WindowsSetupUsesTheDesktopIconFromTheSourceArchive()
     {

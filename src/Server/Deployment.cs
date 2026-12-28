@@ -9,6 +9,7 @@ namespace AwaConnect.Server;
 internal sealed class Deployment(Func<string, string?> read)
 {
     internal string? Get(string name) => read("AWA_" + name) is { Length: > 0 } value ? value : null;
+    internal int? QuicPort => Get("QUIC_PORT") == null ? null : (int)Number("QUIC_PORT", 0, 0, 65535);
 
     internal bool Flag(string name, bool fallback = false) => Get(name)?.ToLowerInvariant() switch
     {
@@ -79,7 +80,7 @@ internal sealed class Deployment(Func<string, string?> read)
         return settings;
     }
 
-    internal (Installation Request, Instance Config) Prepare()
+    internal (Installation Request, Instance Config) Prepare(int? quicPort = null)
     {
         string? endpoint = Get("ENDPOINT"), host = Get("HOST");
         if (endpoint != null && host != null)
@@ -96,6 +97,7 @@ internal sealed class Deployment(Func<string, string?> read)
             RelayMbps = (int)Number("RELAY_MBPS", 0, 0, 100_000),
             RelayBytes = Number("RELAY_BYTES", 64L << 30, 65_536, 1L << 50)
         };
+        config = config with { QuicPort = QuicRelay.InitialPort(config.Relay, quicPort ?? QuicPort) };
         var account = Get("PERSONAL_ACCOUNT");
         if (account == null && (Get("PERSONAL_PASSWORD") != null || Get("PERSONAL_PASSWORD_FILE") != null))
             throw new CommandError("请同时设置 AWA_PERSONAL_ACCOUNT 和独立的设备密码");
@@ -105,11 +107,11 @@ internal sealed class Deployment(Func<string, string?> read)
         return (request, config);
     }
 
-    internal void Bootstrap(string home, int adminPort, int quicPort)
+    internal void Bootstrap(string home, int adminPort, int? quicPort = null, int stunAltPort = 0)
     {
         using var handle = FirstRun.LockEmpty(home);
-        var (request, config) = Prepare();
-        try { FirstRun.InstallLocked(home, request, config, adminPort, quicPort); }
+        var (request, config) = Prepare(quicPort);
+        try { FirstRun.InstallLocked(home, request, config, adminPort, stunAltPort); }
         catch (SocketException) { throw new CommandError("无法绑定设备端口，请检查 AWA_LISTEN 和 TCP、UDP 端口"); }
         catch (DatabaseInUseException) { throw new CommandError("数据库非空，请使用独立的空库"); }
         catch (ArgumentException)

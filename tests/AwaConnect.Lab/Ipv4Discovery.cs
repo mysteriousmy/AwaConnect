@@ -5,6 +5,11 @@ internal static partial class Lab
     private static void Ipv4Discovery(Options options)
     {
         Isolated();
+        if (options.Flag("--dual-return"))
+        {
+            V4Backup(true);
+            return;
+        }
         Case("Hot IPv6 path verifies IPv4 before leaving a dual NAT", () => V4Backup(false));
         NewNetwork();
         Case("IPv6 standby learns a port-dependent peer through the opposite direction", () => V4Backup(true));
@@ -70,7 +75,8 @@ internal static partial class Lab
         using (Inside(pa))
         using (var original = Tcp(entry, "initial-v6"))
         {
-            Check(a.Sessions.Any(s => s.Opt("family") == "ipv6" && s.S("path") == "direct"));
+            Check(a.Sessions.Any(s => s.Opt("family") == "ipv6" && s.S("path") == "direct"),
+                $"Expected IPv6 before discovery. Sessions {string.Join(',', a.Sessions.Select(s => s.Opt("family") + "/" + s.Opt("path")))}");
             var observed = Task.Run(() => Reflect(server, null));
             a.Call("paths", new { stun = stun.ToString(), autoIpv4 = "custom" });
             Until(() => Ipv4(a).S("state") == "ready");
@@ -119,11 +125,16 @@ internal static partial class Lab
         string mode = reverse ? "public-dependent" : dependent ? "stacked-dependent" : moved ? "stacked" : "stacked-rewrite";
         var (pa, a) = NetworkClient(scope, root, 1, mode, port);
         var (pb, b) = NetworkClient(scope, root, 2, mode, port, legacyPhone);
+        // A newly confirmed file can already teach the public side a
+        // working return address. Keep this a genuinely cold helper test
+        // by withholding the phone uplink until the initial check expires.
+        if (reverse) CutUdp(pb, true);
         PairFiles(root, a, b);
         string endpoint = Address(CenterIp, port);
         var server = new Agent(Combine(root, "relay-free"), legacyServer ?? Rust);
         var card = server.Run("helper-init", "--endpoint", endpoint).S("card");
         var helper = scope.Own(new Child([server.Exe, "--data", server.Home, "helper", "--listen", endpoint, "--allow", $"{a.Id},{b.Id}"]));
+        if (reverse) Pause(1.5);
         Check(Ipv4(a).At("peers").S(b.Id) == "missing");
         a.Call("paths", new { helper = card });
         Until(() => a.Status().At("personal").At("helper").B("connected"));
@@ -131,6 +142,7 @@ internal static partial class Lab
         // Start the dial BEFORE the other side registers.
         var waiting = InPeer(pa, () => a.Send("discover", new { id = b.Id }));
         Pause(.15);
+        if (reverse) CutUdp(pb, false);
         b.Call("paths", new { helper = card });
         var result = waiting.GetAwaiter().GetResult();
         var status = a.Status().At("personal").At("helper");
@@ -158,8 +170,12 @@ internal static partial class Lab
             Echo forwarded;
             using (Inside(pb)) forwarded = scope.Own(new Echo());
             using (Inside(pa))
-            using (var stream = Tcp(forwarded.Link(a, b).Dest, "explicit-relay"))
+            // The default includes two fresh checks before using an
+            // explicitly permitted relay. Use the service setup allowance.
+            using (var stream = Connect(forwarded.Link(a, b).Dest, 20))
             {
+                stream.RoundTrip("explicit-relay"u8);
+                Check(forwarded.Hits == 1 && forwarded.Count == "explicit-relay"u8.Length);
                 Check(a.Sessions.Any(s => s.S("path") == "relay" && s.S("carrier") == "helper"));
                 b.Call("paths", new { helperRelay = false });
                 Check(stream.Closed());

@@ -29,7 +29,7 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
     private Sheet sheet;
     private Snapshot state = new();
     private string? discoveringPeer;
-    private bool mobile, compact, shortWindow, busy, reduced, autoStarted, toastWarning;
+    private bool mobile, compact, shortWindow, busy, reduced, toastWarning;
     private string? toast, issue;
     private double animateUntil, lastFrame;
     private int operation;
@@ -75,6 +75,7 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
         if (Root is { } root) root.LayoutCompleted -= AfterLayout;
         titleBar?.Detach();
         lifetime.Cancel();
+        CancelMoonlight();
         CancelCatalogWork();
         ResetPairFields();
         toastTimer?.Dispose();
@@ -125,17 +126,24 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
         catch (OperationCanceledException) { }
     }
 
-    private async Task RefreshAsync(bool first = false)
+    private async Task RefreshAsync(bool start = false)
     {
-        if (!await channel.WaitAsync(0).ConfigureAwait(false)) return;
+        var token = lifetime.Token;
+        // Periodic polls can be skipped. A click on "启动" must survive a
+        // simultaneous poll, and normal polling must never undo a manual stop.
+        if (start)
+        {
+            try { await channel.WaitAsync(token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+        else if (!await channel.WaitAsync(0).ConfigureAwait(false)) return;
         try
         {
-            var token = lifetime.Token;
             var result = await client.GetStatusAsync(token).ConfigureAwait(false);
-            if (first && CanRestart(result.Error) && !autoStarted)
+            if (start && CanRestart(result.Error))
             {
-                autoStarted = true;
                 await client.StartAsync(token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
                 result = await client.GetStatusAsync(token).ConfigureAwait(false);
             }
             Ui(()=>Update(result.Ok ? result.Data : null,result.Error));
@@ -176,10 +184,10 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
             Notify("登录码已失效，需要时可重新获取");
         }
         ObserveHost();
-        if (snapshot is not null) art.Sample(snapshot.Totals);
+        if (snapshot is not null) art.Sample(snapshot);
         if (changed || state.Sessions.Length > 0 && state.Sessions.Length != previous.Sessions.Length) Animate(1.8);
         if (changed || sheet is Sheet.None or Sheet.Service or Sheet.Access or Sheet.Device or Sheet.WebCode
-            or Sheet.Offline or Sheet.Connection or Sheet.Inspection or Sheet.DatagramStats or Sheet.Adapter or Sheet.Catalog or Sheet.Connecting or Sheet.PathDetails) Invalidate();
+            or Sheet.Offline or Sheet.Connection or Sheet.Inspection or Sheet.DatagramStats or Sheet.Adapter or Sheet.Catalog or Sheet.Connecting or Sheet.PathDetails or Sheet.Transport or Sheet.Router) Invalidate();
     }
 
     private async Task Execute(Request command, Action<Reply> success)
@@ -211,13 +219,23 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
     }
 
     private void Apply(Request request,string message) => _ = Execute(request,_=>{CloseSheet();Notify(message);});
+    private bool DesktopStartup => titleBar != null && state.Id.Length == 0;
     private bool CanRestart(string? code) =>
-        client.CanStart && code is "agent_unavailable" or "keystore_unavailable" or "foreground_denied";
+        code is ("agent_unavailable" or "agent_start_failed" or "agent_start_timeout" or "agent_blocked"
+            or "agent_missing" or "service_stopped" or "keystore_unavailable" or "foreground_denied") && client.CanStart;
 
     private void Refresh()
     {
         if(StartRegistered) Open(Sheet.SystemService);
-        else if(CanRestart(state.Phase)) { autoStarted=false; _=RefreshAsync(true); }
+        else if(CanRestart(state.Phase) || state.Phase == "agent_missing")
+        {
+            if (DesktopStartup)
+            {
+                state = new();
+                Invalidate();
+            }
+            _=RefreshAsync(true);
+        }
         else if(!state.Online && state.Center!=null) _=Execute(new("reconnect"),_=>Notify("正在重新连接"));
         else { _=RefreshAsync(); Animate(1.5); }
     }
@@ -401,8 +419,9 @@ public sealed partial class Dashboard(ControlClient client, IDesktopTitleBar? ti
             compact?null:Box("row sync",Dot(state.Online||state.Devices.Any(p=>state.LinkTo(p).Connected)?"mint":"amber"),
                 T(state.Online?$"已同步  {Labels.LocalTime(state.LastSync)}":StatusLabel,"small muted")),
             view==View.Overview&&state.Id.Length>0 ? IconButton("scan-any",PairIcon,client.CanScanPair?"扫一扫":"识别二维码",ScanAny):null,
-            CanRestart(state.Phase) ? null : IconButton("refresh",RefreshCw,"刷新",Refresh),
-            Box("divider-v"),button);
+            DesktopStartup || CanRestart(state.Phase) ? null : IconButton("refresh",RefreshCw,"刷新",Refresh),
+            DesktopStartup && view == View.Overview ? null : Box("divider-v"),
+            DesktopStartup && view == View.Overview ? null : button);
         titleBar?.BindCaption(bar,logo);
         return bar;
     }

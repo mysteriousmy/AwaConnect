@@ -52,8 +52,7 @@ if (root == null)
 }
 var activation = OperatingSystem.IsLinux() ? NiriActivation.ForProfile(root) : null;
 if (activation?.TryRestore() == true) return 0;
-var binary = path ?? DesktopClient.FindAgent();
-using var client = new DesktopClient(root, binary);
+using var client = new DesktopClient(root, path);
 // Keep the tested Vulkan path and AwAUI's software fallback on Linux.
 if (OperatingSystem.IsLinux() && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AWAUI_RENDERER")))
     Environment.SetEnvironmentVariable("AWAUI_RENDERER", "vulkan");

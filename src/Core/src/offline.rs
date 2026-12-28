@@ -84,6 +84,8 @@ pub struct Settings {
     pub gateway: Option<crate::gateway::Consent>,
     #[serde(skip_serializing_if = "Outbound::automatic")]
     pub transport: Outbound,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub traversal_retries: Option<u8>,
     pub carrier: Carrier,
     pub days: BTreeMap<String, BTreeMap<String, u8>>,
     #[serde(default, deserialize_with = "crate::pairing::read_book")]
@@ -92,10 +94,18 @@ pub struct Settings {
 }
 
 impl Settings {
+    pub const DEFAULT_RETRIES: u8 = 2;
+    pub const MAX_RETRIES: u8 = 4;
+
+    pub fn retry_limit(&self) -> u8 {
+        self.traversal_retries.unwrap_or(Self::DEFAULT_RETRIES)
+    }
+
     pub fn paired(&self, peer: &str) -> Option<&crate::pairing::Grant> {
         self.pair.as_ref()?.peers.get(peer)
     }
     pub fn validate(&self, p: &Profile) -> Result<()> {
+        ensure!(self.retry_limit() <= Self::MAX_RETRIES, "invalid_profile");
         ensure!(self.transport != Outbound::Tcp || self.tcp, "path_conflict");
         self.auto_ipv4.validate(self.stun)?;
         ensure!(
@@ -521,10 +531,10 @@ impl State {
             })
             .unwrap_or_default();
         json!({"nearby":self.nearby.iter().filter(|(_,h)|pref.lan && h.expires>now()).map(|(p,_)|p).collect::<Vec<_>>(),"addresses":addresses,"simple":pref.simple,"paused":pref.paused,"resumable":pref.resume.len(),"lan":pref.lan,"tcp":pref.tcp,"punch":pref.punch,
-            "transport":pref.transport,"carrier":pref.carrier,"days":pref.days,"permits":active,"pair":pref.pair.is_some() && !self.profile.trusted.is_empty(),"pairUntil":pref.pair.as_ref().filter(|b|b.peers.len()==1).and_then(|b|b.peers.values().next()).map(|g|g.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
+            "transport":pref.transport,"carrier":pref.carrier,"traversalRetries":pref.retry_limit(),"days":pref.days,"permits":active,"pair":pref.pair.is_some() && !self.profile.trusted.is_empty(),"pairUntil":pref.pair.as_ref().filter(|b|b.peers.len()==1).and_then(|b|b.peers.values().next()).map(|g|g.until),"inviting":pref.offer.as_ref().is_some_and(|p|p.expires>now()),
             "extended":!self.proof_key.is_empty(),"tcpPorts":self.tcp_ports,"observedTcp":crate::tcp::observed(self).is_some(),
             "stun":pref.stun,"helper":pref.helper.as_ref().map(|c|json!({"address":c.card.address,"fingerprint":c.card.fingerprint(),
-                "connected":self.helper.connected,"coordinated":self.helper.coordinated,
+                "connected":self.helper.connected,"coordinated":self.helper.coordinated,"checks":self.helper.checks,"tcpPeers":self.helper.streams.count(self),
                 "observedIpv4":self.helper.endpoint().is_some_and(crate::stun::refresh::public),
                 "relay":c.relay,"active":self.helper.relay,
                 "observed":self.helper.peers.keys().filter(|p|self.helper.hint(p).is_some() && self.offline_peer(p)).collect::<Vec<_>>() })),"gateway":pref.gateway,"mapping":self.gateway,"mappedUdp":self.mapped[0].is_some(),"mappedTcp":self.mapped[1].is_some()})
@@ -733,7 +743,20 @@ impl State {
             h.merge(remote)
         }
         if let Some(pair) = self.profile.personal.paired(peer) {
-            h.merge(&pair.hints)
+            h.merge(&pair.hints);
+            // With a native route at both ends, race global IPv6 before
+            // public IPv4. Do not reorder LAN options or established paths.
+            if self
+                .local
+                .into_iter()
+                .chain(self.alternate)
+                .any(|a| a.is_ipv6() && !crate::direct::internal(a))
+                && h.udp
+                    .iter()
+                    .any(|a| a.is_ipv6() && !crate::direct::internal(a.ip()))
+            {
+                h.udp.sort_by_key(|a| crate::stun::refresh::public(*a));
+            }
         }
         h
     }
@@ -841,6 +864,96 @@ fn issue(node: &Engine, st: &mut State) {
         }
     }
 }
+// A phone behind a filtering gateway may still be able to authenticate
+// outbound to its paired desktop. That handshake teaches the desktop
+// the actual source even if no helper exists and the user tapped on
+// the desktop first. Do this once per signed hint/network, never as a
+// periodic QUIC keepalive or on behalf of an unpaired device.
+#[derive(Default)]
+struct ReturnChecks {
+    attempted: BTreeMap<String, u64>,
+}
+impl ReturnChecks {
+    fn candidate(st: &State, peer: &str) -> Option<(u64, SocketAddr)> {
+        let grant = st.profile.personal.paired(peer)?;
+        if !st.offline_peer(peer)
+            || st.recent_quic(peer)
+            || st.profile.personal.helper.is_some()
+            || !st.profile.personal.transport.quic()
+        {
+            return None;
+        }
+        let hints = &grant.hints;
+        let fresh = hints.expires == 0 || hints.expires > now();
+        let addr = hints
+            .fixed
+            .iter()
+            .chain(hints.udp.iter().filter(|_| fresh))
+            .copied()
+            .find(|&a| crate::stun::refresh::public(a))?;
+        Some((grant.hints.at, addr))
+    }
+    fn schedule(&mut self, node: &Arc<Engine>, network: usize) {
+        let next = {
+            let st = node.state();
+            let Some(book) = st.profile.personal.pair.as_ref() else {
+                self.attempted.clear();
+                return;
+            };
+            self.attempted.retain(|key, _| book.peers.contains_key(key));
+            book.peers
+                .keys()
+                .filter_map(|peer| {
+                    let (at, addr) = Self::candidate(&st, peer)?;
+                    if self.attempted.get(peer) == Some(&at) {
+                        return None;
+                    }
+                    let dual = st
+                        .local
+                        .into_iter()
+                        .chain(st.alternate)
+                        .any(|a| a.is_ipv6())
+                        && st
+                            .profile
+                            .personal
+                            .paired(peer)?
+                            .hints
+                            .udp
+                            .iter()
+                            .any(SocketAddr::is_ipv6);
+                    Some((peer.clone(), at, addr, dual))
+                })
+                .take(2)
+                .collect::<Vec<_>>()
+        };
+        for (peer, at, addr, dual) in next {
+            self.attempted.insert(peer.clone(), at);
+            let node = node.clone();
+            tokio::spawn(async move {
+                let Some(d) = node.direct.get() else {
+                    return;
+                };
+                // Let the normal dual-stack dial use a reachable IPv6
+                // route first. A late reverse callback must still match
+                // the same signed peer after this grace period.
+                if dual {
+                    tokio::time::sleep(Duration::from_millis(380)).await;
+                }
+                if node.shutdown.is_cancelled()
+                    || crate::connectivity::generation() != network
+                    || Self::candidate(&node.state(), &peer) != Some((at, addr))
+                {
+                    return;
+                }
+                tokio::select! {
+                    _=node.shutdown.cancelled()=>{},
+                    _=tokio::time::timeout(Duration::from_millis(1300),d.verify_address(&node,&peer,addr))=>{}
+                }
+            });
+        }
+    }
+}
+
 pub async fn run(node: Arc<Engine>) {
     let mut tick = tokio::time::interval(Duration::from_millis(650));
     let mut last = now();
@@ -848,13 +961,24 @@ pub async fn run(node: Arc<Engine>) {
     let mut network = crate::connectivity::generation();
     let mut since = 0;
     let mut keep = 0;
+    let mut returns = ReturnChecks::default();
     #[cfg(target_os = "linux")]
     let mut routes = std::pin::pin!(crate::connectivity::watch_routes());
     #[cfg(target_os = "linux")]
     let mut watching = false;
     loop {
         let wait = async {
-            tokio::select! {_=node.shutdown.cancelled()=>true,_=tick.tick()=>false}
+            tokio::select! {
+                _=node.shutdown.cancelled()=>true,
+                _=tick.tick()=>false,
+                _=node.paired_addresses.notified()=>{
+                    // Prime the signed endpoints as soon as the approval is
+                    // committed. Waiting for the next periodic tick leaves
+                    // the first IPv6 handshake outside a stateful firewall.
+                    next_punch=0;
+                    false
+                }
+            }
         };
         #[cfg(not(target_os = "linux"))]
         let stopping = wait.await;
@@ -889,6 +1013,8 @@ pub async fn run(node: Arc<Engine>) {
             let current = crate::connectivity::generation();
             if network != current {
                 network = current;
+                node.address_arrived.notify_waiters();
+                returns.attempted.clear();
                 node.refresh_helper.notify_one();
                 // Reuse the ordinary bounded, authorized punch schedule
                 // instead of waiting up to 18 seconds on a new network.
@@ -948,6 +1074,7 @@ pub async fn run(node: Arc<Engine>) {
                     for batch in targets.chunks(8) {
                         d.punch(batch, hosts);
                     }
+                    returns.schedule(&node, network);
                 }
                 next_punch = time
                     + match time.saturating_sub(since) {
@@ -961,6 +1088,10 @@ pub async fn run(node: Arc<Engine>) {
         let persist = {
             let mut st = node.state();
             issue(&node, &mut st);
+            st.file_checks.prune();
+            if let Some(direct) = node.direct.get() {
+                direct.expire_returns(&st);
+            }
             if st.profile.personal.pair.is_some() && st.phase == "paired" {
                 let phase = crate::pairing::phase(&st);
                 if phase != st.phase {

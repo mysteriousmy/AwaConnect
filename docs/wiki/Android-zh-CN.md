@@ -4,6 +4,8 @@
 
 下面用一台叫 **Desk** 的电脑和一部叫 **Android** 的手机演示。电脑可以只装命令行，手机使用图形界面。桌面用户可以跟着[电脑端图解](https://mysteriousmy.github.io/AwaConnect/first-connection-zh-CN.html)完成相同操作。图中的名字和地址是测试示例，请以自己的设备显示为准。
 
+**使用自建中心时**，先[把手机设为管理设备](Personal-mode-zh-CN.md)。电脑登录后点「显示确认二维码」，手机点「新设备申请 → 这台电脑 → 扫一扫」，核对完整指纹后确认。然后直接看下方第 3 步的 Moonlight 共享。
+
 ## 1. 让手机找到电脑
 
 从[下载页](https://mysteriousmy.github.io/AwaConnect/downloads-zh-CN.html)选择 Android 安装包。大多数手机使用 arm64。安装前核对签名。升级时直接覆盖安装即可保留设备身份和配对。
@@ -27,6 +29,8 @@ awaconnect pair
 
 如果终端显示不完整，可在电脑上改用 `awaconnect pair --replace --png invite.png` 生成图片，私下传到手机。点击「从相册识别」选择原图即可，无需相机权限。这条命令会作废旧邀请。若图片文件已存在，请换个文件名。
 
+未检测到共同的公网 IPv6 时，先按[独立配对图解](First-connection-zh-CN.md)回传应答。两端在同一可信 Wi-Fi 时也可以选「尝试直接发送」，继续下面的操作。
+
 核对邀请设备名称和指纹，点「发送配对请求」。电脑执行 `awaconnect ls`，比对两边显示的全部 8 位配对码，一致才输入 `awaconnect accept <配对码>`，把尖括号一起替换。收到陌生请求时取消邀请。遇到超时，按[手动应答步骤](https://mysteriousmy.github.io/AwaConnect/first-connection-zh-CN.html)继续。
 
 ## 3. 只给这部手机共享 Moonlight
@@ -45,6 +49,8 @@ awaconnect share moonlight --to Android --for 2h
 
 ## 4. 切到 Moonlight
 
+在「本地访问」查看 47989 的检查结果，或点「测试」。显示「47989 已响应」说明 Sunshine 控制端口有返回。点「访问诊断」查看最近一次请求用了哪种连接方式。HTTP/2 中继会在请求结束后释放通道。界面显示「入口就绪 · 按需连接」时，直接打开 Moonlight 即可。实际串流还会使用其他 TCP 和 UDP 端口。
+
 ![⑥ 复制 Moonlight 地址，⑦ 需要切到其他应用时点「允许后台运行」](images/android-stream.png)
 
 ![⑧ 系统弹窗中按需点「允许」，这可能增加耗电](images/android-power.png)
@@ -52,6 +58,8 @@ awaconnect share moonlight --to Android --for 2h
 在**这部手机**的 Moonlight 中点「+」手动添加主机，粘贴「Moonlight 地址」，图中为 `127.0.0.1:47989`。首次按 Moonlight 提示在主机确认 PIN。应用端口转发用不到系统 VPN。打开虚拟组网才会请求 VPN。
 
 把 AwaConnect 完全收起后试一次连接。如果只在小窗时能连接，返回「本地访问 → 应用详情」，检查系统是否冻结了本应用。不同厂商的开关可能叫「允许后台活动」或「无限制」。只针对 AwaConnect 调整。系统在内存紧张时仍可能回收进程，重新打开应用，检查入口是否就绪再重试。
+
+一加或 OPPO 手机上，即使已忽略 Android 电池优化，厂商仍可能冻结应用。打开当前安装的 AwaConnect 的「应用详情 → 耗电管理」，选择「完全允许后台行为」。这可能增加后台耗电。收起 AwaConnect，等待至少 10 秒，再用 Moonlight 验证。
 
 ## 5. 撤回共享并核对
 

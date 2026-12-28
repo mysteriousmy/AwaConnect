@@ -13,8 +13,20 @@ public sealed partial class Dashboard
     private Offering? chosen;
     private AdapterRequest? adapter;
 
+    private CancellationTokenSource? checkingMoonlight;
+    private string? moonlightError;
+    private long? moonlightMs;
+    private void CancelMoonlight()
+    {
+        checkingMoonlight?.Cancel();
+        checkingMoonlight?.Dispose();
+        checkingMoonlight=null;
+        moonlightMs=null;
+        moonlightError=null;
+    }
     private void ResetNetworkFields()
     {
+        CancelMoonlight();
         preset="moonlight";subnet=localIp=sourceIp=localPort="";
         offered=[];chosen=null;bridge=false;adapter=null;
         interconnect=memberDirect=showNetworkOptions=false;networkKind="classic";networkMtu=exitUid="";
@@ -183,8 +195,9 @@ public sealed partial class Dashboard
         var peer=state.Devices.FirstOrDefault(d=>d.Id==selected);
         var list=Box("stack form",Box("row",Glyph(Laptop,18,"fg-mint"),
             T(state.NameOf(selected),"grow strong ellipsis"),catalogRead!=null?T("正在同步…","small fg-mint"):LinkButton("refresh-catalog","刷新",()=>Discover(selected))),
-            peer!=null?Info("连接状态",state.Presence(peer)):null,
-            T("仅显示这台设备已授予本机的服务。端口映射默认只允许本机使用。","small muted"));
+            catalogStale ? peer!=null?Info("设备状态",state.Presence(peer)):null :
+                Box("row",Glyph(ShieldCheck,18,"fg-mint"),T(catalogPath==null?"已连通 · 共享列表已读取":"已连通 · "+catalogPath,"strong fg-mint")),
+            !catalogStale&&offered.Length>0?T("仅显示已授权的服务。应用访问本机入口时会自动建立转发连接。","small muted"):null);
         if (catalogStale)
         {
             list.Children.Add(Note(catalogRead!=null?"正在同步对方的共享列表…":"暂时无法读取共享列表，恢复连接后会自动更新。"));
@@ -208,7 +221,7 @@ public sealed partial class Dashboard
                         if(item.Network==null)ConnectOffer(item);else OpenOffer(item);
                     },active?ChevronRight:Link2,!active,disabled:busy))));
         }
-        if(offered.Length==0)list.Children.Add(Note("暂无可用服务。请在对端共享应用或创建虚拟组网，并选择本机。"));
+        if(offered.Length==0)list.Children.Add(Note("对方暂未向本机共享服务。请在对方设备上打开「共享」，添加应用或虚拟组网，并选择本机。"));
         return list;
     }
     private void PreviewOffering(string code,bool shareLan=false)=>_=Execute(new("preview"){Code=code},r=>{
@@ -253,13 +266,15 @@ public sealed partial class Dashboard
         }
         if(bridge&&(!IPAddress.TryParse(localIp,out _)||!IPAddress.TryParse(sourceIp,out _)||
             (number==null&&item.Preset!="moonlight"))){Error(Labels.Event("invalid_bridge"));return;}
+        bool check=Simple && !bridge && item.Preset=="moonlight";
         _=Execute(new("connect"){Code=item.Code,Mode=mode,IfMatch=editingTag,
             Bind=bridge?localIp.Trim():null,Source=bridge?sourceIp.Trim():null,Port=number},r=>{
             if(Simple && item.Network!=null && state.AdapterAvailable){
                 PreviewAdapter(r.Read("id"));return;
             }
             Open(Sheet.Access,r.Read("id"));
-            Notify(item.Network!=null?"已添加，请启动网卡":"服务已接入");
+            if(check)CheckMoonlight(selected);
+            else Notify(item.Network!=null?"已添加，请启动网卡":"本机入口已创建");
         });
     }
     private HashSet<string> BundleIds(Access? a,Service? b)
@@ -284,17 +299,61 @@ public sealed partial class Dashboard
         IPEndPoint.TryParse(access.Bound??access.Listen,out var endpoint)
             ?new IPEndPoint(endpoint.Address,47989).ToString():"—";
 
+    // Run only on an explicit quick connect, installation or test click.
+    // Catalog refreshes, render passes and background polls never probe.
+    private void CheckMoonlight(string id)
+    {
+        if(checkingMoonlight!=null || sheet!=Sheet.Access || selected!=id)return;
+        CancelMoonlight();
+        checkingMoonlight=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        _=RunMoonlightCheck(id,checkingMoonlight);
+        Invalidate();
+    }
+    private async Task RunMoonlightCheck(string id,CancellationTokenSource check)
+    {
+        var response=await client.SendAsync(new("checkMoonlight"){Id=id},check.Token).ConfigureAwait(false);
+        Ui(()=>{
+            if(checkingMoonlight!=check)return;
+            checkingMoonlight=null;
+            check.Dispose();
+            if(sheet!=Sheet.Access || selected!=id)return;
+            if(response.Ok && response.Data.ValueKind==JsonValueKind.Object &&
+                response.Data.TryGetProperty("elapsedMs",out var ms) && ms.ValueKind==JsonValueKind.Number &&
+                ms.TryGetInt64(out var elapsed) && elapsed>=0)moonlightMs=elapsed;
+            else moonlightError=Labels.Event(response.Ok?"invalid_response":response.Error);
+            Invalidate();
+            _=RefreshAsync();
+        });
+    }
+    private Node MoonlightCheck(Access access,HashSet<string> ids)
+    {
+        bool pending=checkingMoonlight!=null;
+        var route=state.Accesses.FirstOrDefault(x=>ids.Contains(x.Id)&&x.Share.Bundle?.Slot==1);
+        var last=route!=null?Latest(route.Id):null;
+        var label=pending?"正在通过本机入口访问 Sunshine…":moonlightMs is long elapsed?
+            $"47989 已响应 · {elapsed} ms":"测试 Sunshine 的 47989 端口";
+        return Box("stack tight",
+            Box("row",Dot(moonlightMs!=null?"mint":pending?"amber":"grey"),
+                T(label,"grow small "+(moonlightMs!=null?"fg-mint":"muted")),
+                !pending?LinkButton("test-moonlight",moonlightMs!=null||moonlightError!=null?"重测":"测试",()=>CheckMoonlight(access.Id)):null),
+            moonlightError!=null?Warning(moonlightError):null,
+            !pending && last is {Path:not null,Carrier:not null}?
+                Info("最近访问",Labels.Transport(last.Path,last.Carrier)+" · "+Labels.LocalTime(last.At,"HH:mm:ss")):null,
+            route!=null && last!=null?InspectionLink(route):null);
+    }
+
     private Node MoonlightSteps(Access? access,HashSet<string> ids)
     {
         if(access==null)return Note("下方端口指向这台电脑上的串流主机。请在获授权的设备点「连接」，再把本机入口中的地址添加到 Moonlight。");
         var routes=state.Accesses.Where(x=>ids.Contains(x.Id));
-        if(ids.Count!=7||routes.Any(x=>!x.Enabled||x.Bound==null||x.Error!=null))
+        if(ids.Count!=7||routes.Any(x=>!x.Enabled||x.Withdrawn||x.Bound==null||x.Error!=null))
             return Warning("串流入口尚未就绪。请检查下方端口是否全部启用，或被其他应用占用。");
         string address=MoonlightAddress(access);
         return Box("stack tight",Info("Moonlight 地址",address,()=>_=CopyAsync(address)),
+            access.Source==null?MoonlightCheck(access,ids):null,
             T(access.Source==null?"打开本机 Moonlight，点「＋」手动添加上方地址。在串流主机确认 PIN 即可，无需启动虚拟组网。":
                 "请在下方指定来源的设备上打开 Moonlight，点「＋」手动添加此地址。","small muted"),
-            BackgroundAdvice?BackgroundPanel():null);
+            BackgroundAdvice?BackgroundPanel():client.OemBatteryControl?OemBackgroundTip():null);
     }
 
     private Node BundleDetails(Access? a,Service? b)

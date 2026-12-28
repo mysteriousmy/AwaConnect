@@ -17,19 +17,19 @@
 
 `--check` 会验证第三台设备即使已配对并拿到共享码，缺少授权时也到不了目标。图形演示需要本地图形会话，打开后有两条真实 TCP 连接和临时回显服务。仅演示模式会随窗口退出而清理后台进程。它在独立网络中运行，浏览器不能从演示网络外直接打开其本机控制台。
 
-如果只有源码，先阅读[从源码构建](build.md)。已有经过核验的两个 Linux 包时，可以在**新的源码目录**放入这些文件。示例以 x64 为例，`PACKAGES` 指向可信包目录。打包前缀与 `--strip-components=1` 配合使用。
+如果只有源码，先阅读[从源码构建](build.md)。已有经过核验的两个 Linux 包时，可以在**新的源码目录**放入这些文件。示例以 x64 为例，`PACKAGES` 指向可信包目录。中心包去掉外层目录，便携包直接解压，保留根目录下的 `AwaConnect` 和 `agent/`。
 
 ```bash
 rid=linux-x64
 dest="artifacts/$rid"
 test ! -e "$dest" && mkdir -p "$dest" || exit 1
-tar -xzf "$PACKAGES/AwaConnect-0.1.2-$rid-server.tar.gz" --strip-components=1 -C "$dest" --wildcards '*/server/*'
-tar -xzf "$PACKAGES/AwaConnect-0.1.2-$rid.tar.gz" --strip-components=1 -C "$dest"
+tar -xzf "$PACKAGES/AwaConnect-0.2.0-$rid-server.tar.gz" --strip-components=1 -C "$dest" --wildcards '*/server/*'
+tar -xzf "$PACKAGES/AwaConnect-0.2.0-$rid.tar.gz" -C "$dest"
 ```
 
 ## 在两台真实设备上使用
 
-**个人自用推荐[个人模式](personal.md)**。从中心「我的设备」添加电脑或手机，登录设备账号、核对 8 位码，在家中电脑选择要共享的应用即可。已经登记的设备可以保留身份和映射迁入。以下是按设备逐个核验的高级方式，适用于原有配置及临时来宾。
+**个人自用推荐[个人模式](personal.md)**。从中心「我的设备」添加电脑或手机，登录设备账号、[用管理手机扫码确认](wiki/Personal-mode-zh-CN.md)，在家中电脑选择要共享的应用即可。已经登记的设备可以保留身份和映射迁入。以下是按设备逐个核验的高级方式，适用于原有配置及临时来宾。
 
 先按[部署指南](deployment.md)启动中心。把 `--endpoint` 设为两台设备都能访问的 HTTPS 地址。中心主机上的 `127.0.0.1` 只能供同一网络命名空间中的设备连接。不要把根证书导入系统全局信任库。
 

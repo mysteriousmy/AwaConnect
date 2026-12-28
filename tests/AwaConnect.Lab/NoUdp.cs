@@ -53,6 +53,8 @@ internal static partial class Lab
 
     private static void NoUdp(Options options)
     {
+        int cycles = options.Int("--cycles", 1);
+        Check(cycles is >= 1 and <= 32);
         Isolated();
         PinnedTransports();
         using var c = new Cluster(serveArgs: ["--quic-port", "41003"]);
@@ -82,18 +84,44 @@ internal static partial class Lab
         var (tcp, _, direct) = echo.Link(a, b, "direct");
         using (Tcp(direct, "tcp tls")) Check(HasFlow(a, "tcp", "direct", "tcp"));
         DirectoryChange(null, tcp);
-        var before = Notice();
-        var (udp, _, datagrams) = audio.Link(a, b, "direct");
-        using (var sock = Udp(datagrams))
+        for (int i = 0; i < cycles; i++)
         {
-            sock.RoundTrip("audio"u8);
-            Check(HasFlow(a, "udp", "direct", "tcp"));
+            var before = Notice();
+            var (udp, route, datagrams) = audio.Link(a, b, "direct");
+            // Keep the first mapping open while a second client and a
+            // directory notification need their own authenticated flow.
+            using (var sock = Udp(datagrams))
+            using (var other = Udp(datagrams))
+            {
+                try
+                {
+                    sock.RoundTrip("audio"u8);
+                    other.RoundTrip("second"u8);
+                    sock.RoundTrip("still"u8);
+                }
+                catch (SocketException error)
+                {
+                    // Keep the first datagram and the 5 s deadline meaningful.
+                    // Report only counters and state transitions, never credentials.
+                    Console.Error.WriteLine($"UDP echo {error.SocketErrorCode}, target hits {audio.Hits}");
+                    var attempt = a.Status().A("attempts").SingleOrDefault(t => t.S("route") == route.Id());
+                    Console.Error.WriteLine($"Cycle {i+1}, channel {attempt?["channelUs"]}, target {attempt?["targetUs"]}, error {attempt?["error"]}");
+                    foreach (var node in new[] { a, b })
+                    {
+                        Console.Error.WriteLine(Fields(Summary(node)));
+                        foreach (var s in node.Sessions)
+                            Console.Error.WriteLine($"{s.Opt("protocol")} {s.Opt("path")} {s.Opt("carrier")} sent={s["sent"]} received={s["received"]} setupUs={s["setupUs"]}");
+                    }
+                    throw;
+                }
+                Check(a.Sessions.Count(s => s.S("protocol") == "udp" && s.S("path") == "direct" && s.S("carrier") == "tcp") == 2);
+            }
+            DirectoryChange(before, udp);
         }
-        DirectoryChange(before, udp);
-        before = Notice();
+        var prior = Notice();
         var (service, _, relay) = echo.Link(a, b, "relay");
         using (Tcp(relay, "h2 auto")) Check(HasFlow(a, "tcp", "relay", "h2"));
-        DirectoryChange(before, service);
+        DirectoryChange(prior, service);
         Console.WriteLine("UDP blocked, TCP and UDP over direct TLS and HTTP/2 relay fallback passed");
     }
 }

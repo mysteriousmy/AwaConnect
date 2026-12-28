@@ -20,13 +20,13 @@
 
 ## 验证发布者
 
-通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.1.2 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
+通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.0 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
 
 请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 `-x` 明确指定下载的签名文件。
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.1.2-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 

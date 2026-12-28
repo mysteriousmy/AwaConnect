@@ -16,9 +16,9 @@ On Windows, Linux or macOS open **设置** or **偏好设置 → 启动与防火
 | --- | --- |
 | Windows | Run the installer for your processor or extract the entire ZIP. The CLI is `agent\awaconnect.exe`. |
 | macOS | Copy AwaConnect from the DMG to Applications. The CLI is `/Applications/AwaConnect.app/Contents/Helpers/awaconnect`. |
-| Debian / Ubuntu | In the download directory run `sudo apt install ./AwaConnect-0.1.2-linux-x64.deb`. |
-| Arch Linux | Run `sudo pacman -U ./awaconnect-bin-0.1.2-1-x86_64.pkg.tar.zst`. |
-| AppImage | Run `chmod +x AwaConnect-0.1.2-linux-x64.AppImage` then `./AwaConnect-0.1.2-linux-x64.AppImage`. Append `cli system` to inspect the agent. |
+| Debian / Ubuntu | In the download directory run `sudo apt install ./AwaConnect-0.2.0-linux-x64.deb`. |
+| Arch Linux | Run `sudo pacman -U ./awaconnect-bin-0.2.0-1-x86_64.pkg.tar.zst`. |
+| AppImage | Run `chmod +x AwaConnect-0.2.0-linux-x64.AppImage` then `./AwaConnect-0.2.0-linux-x64.AppImage`. Append `cli system` to inspect the agent. |
 
 These Linux examples assume x86_64. On ARM64, choose `arm64` packages or `aarch64` for pacman. Both deb and pacman packages provide `awaconnect-ui` and `awaconnect`. AppImage stores the application components under your user data directory on first launch so the agent can keep running. For a portable archive, keep the extracted directory together.
 

@@ -7,6 +7,7 @@ use crate::{
     model::*,
 };
 use anyhow::{Context, Result, bail, ensure};
+pub(crate) mod traversal;
 use bytes::Bytes;
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use quinn::{
@@ -26,6 +27,7 @@ use tokio::{
     sync::{Mutex as AsyncMutex, Semaphore},
     time::{sleep, timeout},
 };
+use traversal::TraversalSession;
 
 /// Prepare the complete configuration before committing a pairing change.
 pub(crate) struct Handshake {
@@ -129,6 +131,20 @@ pub(crate) fn invitation_socket(ipv6: bool) -> Result<(UdpSocket, EndpointIo)> {
     Ok((socket, io))
 }
 
+// One temporary client on the existing transport. Never alter the
+// listener, an explicitly bound source or a user-configured UDP mapping.
+pub(crate) fn alternate_invitation_client(node: &Engine) -> Option<Endpoint> {
+    if node.opts.mode == Mode::Relay
+        || matches!(node.opts.udp_port, Some(1..))
+        || !node.state().profile.personal.transport.quic()
+    {
+        return None;
+    }
+    let (socket, io) = invitation_socket(false).ok()?;
+    let port = socket.local_addr().ok()?.port();
+    (port >= 1024 && !Direct::reserved(node).contains(&(false, port))).then_some(io.endpoint)
+}
+
 pub(crate) fn invitation_endpoints(node: &Engine) -> Vec<Endpoint> {
     let mut slots = node.pending_udp.lock().unwrap();
     slots
@@ -226,6 +242,9 @@ pub struct Direct {
     cache: Mutex<HashMap<String, Cached>>,
     streams: Arc<Semaphore>,
     connections: Arc<Semaphore>,
+    pulses: Semaphore,
+    pools: Semaphore,
+    returns: traversal::ReturnWindow,
 }
 
 // Only the initial estimate and opening timeout change. The first peer
@@ -364,6 +383,15 @@ impl Interface {
             congestion,
         )
     }
+    // Only the winning check socket becomes a data socket. Avoid giving
+    // every short-lived listener a full streaming queue while it waits
+    // for a small challenge. No change to the main QUIC listeners.
+    fn check_socket() -> Result<UdpSocket> {
+        let socket = Socket::new(Domain::IPV4, Type::DGRAM, None)?;
+        let _ = socket.set_recv_buffer_size(32 * 1024);
+        Self::bind_udp(socket, SocketAddr::from(([0; 4], 0)))
+    }
+
     fn socket(ipv6: bool, port: u16) -> Result<UdpSocket> {
         let socket = Socket::new(
             if ipv6 { Domain::IPV6 } else { Domain::IPV4 },
@@ -376,6 +404,17 @@ impl Interface {
         } else {
             ([0u8; 4], port).into()
         };
+        Self::data_window(&socket);
+        Self::bind_udp(socket, addr)
+    }
+
+    fn bind_udp(socket: Socket, addr: SocketAddr) -> Result<UdpSocket> {
+        socket.bind(&addr.into())?;
+        socket.set_nonblocking(true)?;
+        Ok(socket.into())
+    }
+
+    fn data_window(socket: &Socket) {
         // One UDP socket per address family carries every peer's QUIC
         // packets. Brief scheduling gaps can overflow the OS receive queue
         // even with no loss on the link. Keep the request bounded, avoid
@@ -390,9 +429,6 @@ impl Interface {
         if socket.recv_buffer_size().is_ok_and(|bytes| bytes < burst) {
             let _ = socket.set_recv_buffer_size(burst);
         }
-        socket.bind(&addr.into())?;
-        socket.set_nonblocking(true)?;
-        Ok(socket.into())
     }
     fn from_socket(
         id: &Identity,
@@ -537,6 +573,23 @@ impl Direct {
             .port())
     }
 
+    fn reserved(node: &Engine) -> Vec<(bool, u16)> {
+        let st = node.state();
+        let p = &st.profile;
+        p.accesses
+            .iter()
+            .filter(|a| a.share.protocol == Protocol::Udp)
+            .map(|a| a.listen)
+            .chain(
+                p.services
+                    .iter()
+                    .filter(|s| s.protocol == Protocol::Udp)
+                    .map(|s| s.target),
+            )
+            .map(|a| (a.is_ipv6(), a.port()))
+            .collect()
+    }
+
     pub fn create(id: &Identity, node: &Engine) -> Result<Self> {
         let mut interfaces = vec![];
         let congestion = node.opts.congestion;
@@ -550,22 +603,7 @@ impl Direct {
         // A single-port NAT may keep the previous internal endpoint in
         // conntrack after an upgrade. Rebinding its local UDP port lets
         // fresh TLS and QUIC handshakes use that mapping immediately.
-        let reserved: Vec<_> = {
-            let st = node.state();
-            let p = &st.profile;
-            p.accesses
-                .iter()
-                .filter(|a| a.share.protocol == Protocol::Udp)
-                .map(|a| a.listen)
-                .chain(
-                    p.services
-                        .iter()
-                        .filter(|s| s.protocol == Protocol::Udp)
-                        .map(|s| s.target),
-                )
-                .map(|a| (a.is_ipv6(), a.port()))
-                .collect()
-        };
+        let reserved = Self::reserved(node);
         for ipv6 in [false, true] {
             let index = usize::from(ipv6);
             let reservation = node.pending_udp.lock().unwrap()[index].take();
@@ -602,6 +640,9 @@ impl Direct {
             cache: Mutex::new(HashMap::new()),
             streams: Arc::new(Semaphore::new(MAX_FLOWS + 16)),
             connections: Arc::new(Semaphore::new(64)),
+            pulses: Semaphore::new(4),
+            pools: Semaphore::new(1),
+            returns: Default::default(),
         })
     }
 
@@ -635,6 +676,7 @@ impl Direct {
             .filter_map(|ip| self.get(ip).map(|i| SocketAddr::new(ip, i.port)))
             .chain(state.observed.into_iter().flatten())
             .chain(state.mapped[0])
+            .chain(state.comparison.candidate(state))
         {
             if allowed(addr, loopback) && !addresses.contains(&addr) && addresses.len() < 8 {
                 addresses.push(addr);
@@ -664,7 +706,7 @@ impl Direct {
         }
     }
 
-    // A single small indication to each authenticated, approved candidate opens
+    // Each small indication to an approved candidate helps open
     // the outbound NAT binding. The QUIC handshake proves actual reachability.
     pub fn punch(&self, addresses: &[SocketAddr], hosts: [Option<IpAddr>; 2]) {
         let mut bytes = [0u8; 20];
@@ -756,7 +798,16 @@ impl Direct {
                         // Cache the authenticated source before the first
                         // timer tick. A short verification stream may finish
                         // and close before the scheduler polls maintenance.
-                        node.state().remember_v4(&peer, conn.remote_address());
+                        let source = conn.remote_address();
+                        let learned = {
+                            let mut st = node.state();
+                            let previous = st.verified_v4(&peer);
+                            st.remember_v4(&peer, source);
+                            previous != Some(source) && st.verified_v4(&peer) == Some(source)
+                        };
+                        if learned {
+                            node.address_arrived.notify_waiters();
+                        }
                         serve(node, conn, peer, None).await;
                     });
                 }
@@ -784,6 +835,51 @@ impl Direct {
                 old.connection.close(1u32.into(), b"policy");
             }
         }
+    }
+
+    // Called after a real stream completes authorization. The end-to-end
+    // accept loop must support dialing back. No STUN response, TLS-only
+    // probe or helper control socket enters this cache.
+    pub(crate) fn remember_incoming(
+        &self,
+        st: &crate::engine::State,
+        s: &Session,
+        conn: &Connection,
+    ) {
+        if s.outgoing
+            || s.rounds.get().is_none()
+            || s.is_offline()
+            || s.generation != st.generation
+            || !st.approved(&s.peer)
+            || !st.profile.personal.transport.quic()
+            || conn.close_reason().is_some()
+        {
+            return;
+        }
+        let slot = self
+            .cache
+            .lock()
+            .unwrap()
+            .entry(s.peer.clone())
+            .or_default()
+            .clone();
+        // The caller holds the engine lock. Do not wait for a competing
+        // outgoing dial, nor replace another healthy connection.
+        let Ok(mut guard) = slot.try_lock() else {
+            return;
+        };
+        if guard.generation == s.generation
+            && guard.connection.as_ref().is_some_and(|c| {
+                c.close_reason().is_none() && !st.path_interrupted(&s.peer, c.stable_id())
+            })
+        {
+            return;
+        }
+        *guard = Slot {
+            generation: s.generation,
+            connection: Some(conn.clone()),
+            ..Default::default()
+        };
     }
 
     // A busy slot will be checked again on the next housekeeping tick.
@@ -926,6 +1022,20 @@ impl Direct {
             };
         }
         guard.check_recovery();
+        if session.is_offline()
+            && guard
+                .connection
+                .as_ref()
+                .is_none_or(|c| c.close_reason().is_some())
+            && let Some(conn) = node.state().independent_return(&session.peer)
+            && guard
+                .recovering
+                .as_ref()
+                .is_none_or(|old| old.connection.stable_id() != conn.stable_id())
+        {
+            guard.connection = Some(conn);
+            guard.blocked = None;
+        }
         if let Some(conn) = guard.connection.as_ref().filter(|c| {
             c.close_reason().is_none()
                 && !node.state().path_interrupted(&session.peer, c.stable_id())
@@ -936,6 +1046,81 @@ impl Direct {
         }
         // An interrupted path can still carry its existing streams later.
         guard.suspend();
+        // Keep the per-peer slot across helper re-coordination. A TCP
+        // and a UDP listener opening together must not fund two searches.
+        // No stream or application data is opened until one attempt wins.
+        let limit = if session.is_offline() {
+            session.assisted_limit(&node.state())
+        } else {
+            0
+        };
+        let mut search = session.search;
+        if limit > 0 {
+            search.limit = limit;
+        }
+        let network = crate::connectivity::generation();
+        let (connection, reversed) = loop {
+            let answer = self
+                .dial_once(node, session, candidates, fallback, &mut guard, search)
+                .await;
+            let error = match answer {
+                Ok(connected) => break connected,
+                Err(error) => error,
+            };
+            if search.index >= limit || crate::engine::reason(&error) != "direct_unreachable" {
+                return Err(error);
+            }
+            let pause = session
+                .traversal
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(|r| r.assisted_pause(search));
+            let Some(wait) = pause else {
+                return Err(error);
+            };
+            sleep(wait).await;
+            let st = node.state();
+            ensure!(
+                session.awaiting_direct() && session.usable_path(&st),
+                "forbidden"
+            );
+            if network != crate::connectivity::generation() || session.assisted_limit(&st) != limit
+            {
+                bail!("direct_unreachable");
+            }
+            candidates = st.hints_for(&session.peer).udp;
+            guard.blocked = None;
+            search.index += 1;
+        };
+        guard.recovering = None;
+        guard.connection = Some(connection.clone());
+        drop(guard);
+        if !reversed {
+            tokio::spawn(serve(
+                node.clone(),
+                connection.clone(),
+                session.peer.clone(),
+                Some(Outgoing {
+                    generation: session.generation,
+                    reciprocal: session.rounds.get().is_some() && !session.is_offline(),
+                }),
+            ));
+        } else {
+            node.state().event("reverse_direct", Some(&session.route));
+        }
+        open(connection).await
+    }
+
+    async fn dial_once(
+        &self,
+        node: &Arc<Engine>,
+        session: &Session,
+        mut candidates: Vec<SocketAddr>,
+        fallback: bool,
+        guard: &mut Slot,
+        search: crate::catalog::Search,
+    ) -> Result<(Connection, bool)> {
         let (hosts, local, rtt, assisted) = {
             let st = node.state();
             let addrs = self.candidates(&st, &node.opts.advertise);
@@ -954,14 +1139,14 @@ impl Direct {
             .blocked
             .as_ref()
             .filter(|failed| auto && failed.recent(&local, &candidates));
-        if retry.is_some_and(FailedPath::cooling)
+        let file_attempt = traversal::files::offer(node, session);
+        if file_attempt.is_none()
+            && retry.is_some_and(FailedPath::cooling)
             && !(assisted && session.protocol == Protocol::Catalog)
         {
             bail!("direct_unreachable");
         }
-        if session.is_offline() {
-            self.punch(&candidates, hosts);
-        }
+        let traversal = TraversalSession::new(self, node, session, &candidates, hosts, search);
         let prior = retry.map(|failed| failed.pause);
         guard.blocked = None;
         let mut attempts = FuturesUnordered::new();
@@ -977,7 +1162,16 @@ impl Direct {
             let delay = candidate_delay(addr, &candidates, idx as u64, rtt, grant_us);
             attempts.push(interface.delayed(addr, &session.peer, timing.low_rtt, delay));
         }
-        if attempts.is_empty() && !assisted {
+        let listen_for_return = assisted
+            || (session.is_offline()
+                && !session.is_notice()
+                && node
+                    .state()
+                    .profile
+                    .personal
+                    .paired(&session.peer)
+                    .is_some());
+        if attempts.is_empty() && !listen_for_return {
             bail!("direct_unreachable");
         }
         // Older v1 brokers ignore candidates on open. They need this message
@@ -991,35 +1185,54 @@ impl Direct {
                 },
             )?;
         }
-        let budget = if assisted && attempts.is_empty() {
+        let budget = if let Some(window) = file_attempt {
+            window
+        } else if assisted && node.state().helper.checks {
+            Duration::from_millis(3800)
+        } else if assisted && attempts.is_empty() {
             Duration::from_millis(2700)
+        } else if (!auto || session.rounds.get().is_some())
+            && session.protocol == Protocol::Catalog
+            && !session.is_notice()
+        {
+            Duration::from_millis(3600)
         } else {
             timing.timeout
         };
-        let connection = timeout(budget, async {
+        let connection = async {
             let reverse = session.reverse();
-            tokio::pin!(reverse);
+            let pulse = TraversalSession::race(&traversal);
+            let deadline = TraversalSession::deadline(&traversal, budget);
+            tokio::pin!(reverse, pulse, deadline);
             // Subscribe before reading the latest observations. Append at
             // most two new candidates during this dial, without replaying
             // an application request or waiting for old paths to time out.
             let mut added = 0;
-            let mut inspect = assisted;
+            let mut inspect = listen_for_return;
             loop {
                 let arrived = node.address_arrived.notified();
                 if inspect {
                     inspect = false;
                     let st = node.state();
                     ensure!(session.usable_path(&st), "forbidden");
-                    if let Some(addr) = st
+                    ensure!(
+                        network == crate::connectivity::generation(),
+                        "direct_unreachable"
+                    );
+                    let helper = st
                         .helper
                         .hint(&session.peer)
                         .and_then(|h| h.udp.first())
-                        .copied()
-                        && !candidates.contains(&addr)
+                        .copied();
+                    if let Some(addr) = [st.verified_v4(&session.peer), helper]
+                        .into_iter()
+                        .flatten()
+                        .find(|a| !candidates.contains(a))
                         && let Some(interface) = self.outbound(addr, hosts)
                     {
                         candidates.push(addr);
                         added += 1;
+                        inspect = added < 2;
                         attempts.push(interface.delayed(
                             addr,
                             &session.peer,
@@ -1029,7 +1242,10 @@ impl Direct {
                     }
                 }
                 tokio::select! {
-                    _=arrived,if assisted && added<2=>{inspect=true;},
+                    _=&mut deadline=>bail!("direct_unreachable"),
+                    conn=&mut pulse => return Ok((conn,false)),
+                    _=session.stop.cancelled()=>bail!("direct_unreachable"),
+                    _=arrived,if listen_for_return && added<2=>{inspect=true;},
                     conn=&mut reverse=>return Ok((conn,true)),
                     Some(result)=attempts.next(),if !attempts.is_empty()=>match result{
                         Ok(conn)=>return Ok((conn,false)),
@@ -1038,14 +1254,14 @@ impl Direct {
                     }
                 }
             }
-        })
+        }
         .await;
         drop(attempts);
         let (connection, reversed) = match connection {
-            Ok(Ok(conn)) => conn,
-            Ok(Err(e)) if crate::engine::reason(&e) != "direct_unreachable" => return Err(e),
+            Ok(conn) => conn,
+            Err(e) if crate::engine::reason(&e) != "direct_unreachable" => return Err(e),
             _ => {
-                if auto {
+                if auto && !session.retry_traversal() {
                     guard.blocked = Some(FailedPath {
                         network,
                         local,
@@ -1058,20 +1274,11 @@ impl Direct {
             }
         };
         ensure!(session.usable_path(&node.state()), "forbidden");
-        guard.recovering = None;
-        guard.connection = Some(connection.clone());
-        drop(guard);
-        if !reversed {
-            tokio::spawn(serve(
-                node.clone(),
-                connection.clone(),
-                session.peer.clone(),
-                Some(session.generation),
-            ));
-        } else {
-            node.state().event("reverse_direct", Some(&session.route));
+        if let Some(t) = &traversal {
+            t.won(reversed);
         }
-        open(connection).await
+        drop(traversal);
+        Ok((connection, reversed))
     }
 }
 
@@ -1088,41 +1295,54 @@ pub fn reverse_dial(
         let Some(direct) = node.direct.get() else {
             return;
         };
-        // Let the normal path win on fast links; bound slower races and avoid
-        // generating QUIC handshakes after cancellation or relay selection.
-        sleep(Duration::from_millis(125)).await;
-        if !s.awaiting_direct() || !s.valid() || !node.state().approved(&s.peer) {
+        if addresses.is_empty()
+            || !s.awaiting_direct()
+            || !s.valid()
+            || !s.usable_path(&node.state())
+        {
             return;
         }
-        let Ok(_slot) = direct.connections.clone().try_acquire_owned() else {
-            return;
-        };
-        let mut attempts = FuturesUnordered::new();
-        for addr in addresses.into_iter().take(8) {
-            if let Some(i) = direct.outbound(addr, hosts) {
-                attempts.push(i.connect(addr, &s.peer, false));
-            }
-        }
-        let connect = async {
-            while let Some(result) = attempts.next().await {
-                if let Ok(conn) = result {
-                    return Some(conn);
+        let conn = {
+            let Ok(_slot) = direct.connections.clone().try_acquire_owned() else {
+                return;
+            };
+            let traversal = TraversalSession::new(direct, &node, &s, &addresses, hosts, s.search);
+            let connect = async {
+                // Indications start immediately. Give forward QUIC a head start.
+                sleep(Duration::from_millis(125)).await;
+                if !s.awaiting_direct() || !s.valid() || !s.usable_path(&node.state()) {
+                    return None;
                 }
+                let mut attempts = FuturesUnordered::new();
+                for &addr in addresses.iter().take(8) {
+                    if let Some(i) = direct.outbound(addr, hosts) {
+                        attempts.push(i.connect(addr, &s.peer, false));
+                    }
+                }
+                while let Some(result) = attempts.next().await {
+                    if let Ok(conn) = result {
+                        return Some(conn);
+                    }
+                }
+                None
+            };
+            let conn = tokio::select! {
+                _=s.stop.cancelled()=>return,
+                _=TraversalSession::deadline(&traversal, Duration::from_millis(3500))=>return,
+                c=TraversalSession::race(&traversal)=>c,
+                Some(c)=connect=>c,
+            };
+            if !s.awaiting_direct() || !s.valid() || !s.usable_path(&node.state()) {
+                return;
             }
-            None
+            if let Some(t) = &traversal {
+                t.won(true);
+            }
+            conn
         };
-        let conn = tokio::select! {
-            _=s.stop.cancelled()=>return,
-            Ok(Some(c))=timeout(Duration::from_millis(1250),connect)=>c,
-            _=sleep(Duration::from_millis(1300))=>return,
-        };
-        if !s.awaiting_direct() || !s.valid() || !node.state().approved(&s.peer) {
+        if conn.side() == quinn::Side::Client && !send_reverse(&conn, &s.sid).await {
             return;
         }
-        if !send_reverse(&conn, &s.sid).await {
-            return;
-        }
-        drop(attempts);
         // Only A can open the granted data stream, regardless of which
         // endpoint successfully initiated the QUIC transport.
         serve(node.clone(), conn, s.peer.clone(), None).await;
@@ -1188,29 +1408,38 @@ pub fn assisted_reverse(
             result=timeout(Duration::from_millis(1650),attempt)=>result
         };
         if let Ok(Some(conn)) = conn {
-            // A successful faster path or a cancelled attempt must not leave
-            // an extra connection keeping a router or phone awake for 45s.
-            let serving = serve(node.clone(), conn.clone(), peer.clone(), None);
-            tokio::pin!(serving);
-            tokio::select! {
-                _=&mut serving=>return,
-                _=sleep(Duration::from_secs(3))=>{}
-            }
-            let used = {
-                let st = node.state();
-                let id = conn.stable_id();
-                st.live_quic(&peer, id)
-                    || st
-                        .sessions
-                        .values()
-                        .any(|s| s.peer == peer && s.uses_quic(id))
-            };
-            if !used {
-                conn.close(0u32.into(), b"unused return path");
-            }
-            serving.await;
+            serve_return(node, conn, peer, None).await;
         }
     });
+}
+
+async fn serve_return(
+    node: Arc<Engine>,
+    conn: Connection,
+    peer: String,
+    checks: Option<Arc<traversal::Report>>,
+) {
+    // A successful faster path or a cancelled attempt must not leave
+    // an extra connection keeping a router or phone awake for 45s.
+    let serving = serve_channel(node.clone(), conn.clone(), peer.clone(), None, checks);
+    tokio::pin!(serving);
+    tokio::select! {
+        _=&mut serving=>return,
+        _=sleep(Duration::from_secs(3))=>{}
+    }
+    let used = {
+        let st = node.state();
+        let id = conn.stable_id();
+        st.live_quic(&peer, id)
+            || st
+                .sessions
+                .values()
+                .any(|s| s.peer == peer && s.uses_quic(id))
+    };
+    if !used {
+        conn.close(0u32.into(), b"unused return path");
+    }
+    serving.await;
 }
 
 async fn probe_slot(slot: &Cached, conn: Connection) -> Result<Link> {
@@ -1349,11 +1578,22 @@ impl Reachability {
     }
 }
 
-async fn serve(
+#[derive(Clone, Copy)]
+struct Outgoing {
+    generation: u64,
+    reciprocal: bool,
+}
+
+async fn serve(node: Arc<Engine>, conn: Connection, peer: String, outgoing: Option<Outgoing>) {
+    serve_channel(node, conn, peer, outgoing, None).await
+}
+
+async fn serve_channel(
     node: Arc<Engine>,
     conn: Connection,
     peer: String,
-    outgoing_generation: Option<u64>,
+    outgoing: Option<Outgoing>,
+    checks: Option<Arc<traversal::Report>>,
 ) {
     let mut last_active = Instant::now();
     let mut health = Reachability::new(last_active);
@@ -1361,6 +1601,15 @@ async fn serve(
     let mut last_sent = 0;
     let connection = conn.stable_id();
     let control = Arc::new(conn.clone());
+    if let Some(trace) = checks {
+        node.state().independent_paths.insert(
+            connection,
+            traversal::IndependentPath {
+                trace,
+                transport: Arc::downgrade(&control),
+            },
+        );
+    }
     let mut announcement = crate::coord::Announce::default();
     let mut ipv4 = crate::stun::refresh::Announce::default();
     let mut check = tokio::time::interval(Duration::from_millis(500));
@@ -1399,13 +1648,20 @@ async fn serve(
                 if !health.interrupted && (attached || st.live_quic(&peer,connection)) {
                     st.remember_quic(&peer,conn.remote_address());
                 }
-                let stale = outgoing_generation.is_some_and(|g|g!=st.generation ||
+                let stale = outgoing.is_some_and(|o|o.generation!=st.generation ||
                     !direct.cached(&peer, connection));
                 // Allow outstanding FINs to drain, even on a superseded path.
                 if attached || sent != last_sent {
                     last_active = Instant::now();
-                } else if last_active.elapsed() >= Duration::from_secs(if stale {10} else {45}) {
-                    break;
+                } else {
+                    // Keep one verified, difficult path through the app switch.
+                    // No new grants, extra heartbeats or automatic re-dials.
+                    let idle = if stale { 10 }
+                        else if !health.interrupted && st.keep_coordinated(&peer, connection) { 120 }
+                        else { 45 };
+                    if last_active.elapsed() >= Duration::from_secs(idle) {
+                        break;
+                    }
                 }
                 last_sent = sent;
             }
@@ -1423,7 +1679,13 @@ async fn serve(
                         let _=timeout(Duration::from_secs(2),crate::coord::answer(&node,&conn,&peer,&mut io)).await;
                         return;
                     }
-                    if outgoing_generation.is_some(){return}
+                    if let Some(origin) = outgoing {
+                        if origin.reciprocal && &header[..4] == b"AWA1" {
+                            let _ = crate::flow::accept_return(&node, &peer, origin.generation, header,
+                                Link::quic(Box::new(io), conn));
+                        }
+                        return;
+                    }
                     let sid=hex::encode(&header[4..20]);
                     if &header[..4]==b"AWAR"{
                         let session=node.state().sessions.get(&sid).cloned();
@@ -1542,6 +1804,23 @@ mod path_tests {
             .recv_buffer_size()
             .unwrap();
         assert_eq!(actual, expected);
+
+        // Compare effective kernel sizes instead of assuming the host's
+        // SO_RCVBUF minimum/maximum. Promotion keeps the original binding.
+        let probe = Interface::check_socket().unwrap();
+        let address = probe.local_addr().unwrap();
+        let view = socket2::SockRef::from(&probe);
+        let small = view.recv_buffer_size().unwrap();
+        if reference.set_recv_buffer_size(32 * 1024).is_ok() {
+            assert_eq!(small, reference.recv_buffer_size().unwrap());
+        }
+        Interface::data_window(&view);
+        let promoted = view.recv_buffer_size().unwrap();
+        if reference.set_recv_buffer_size(budget).is_ok() {
+            assert_eq!(promoted, reference.recv_buffer_size().unwrap());
+        }
+        assert!(promoted >= small);
+        assert_eq!(probe.local_addr().unwrap(), address);
     }
 
     #[tokio::test]

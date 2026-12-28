@@ -16,6 +16,9 @@ export AWA_SERVER_EXE="$PWD/artifacts/$rid/server/awaconnect-server"
 export AWA_AGENT="$PWD/artifacts/$rid/agent/awaconnect"
 export AWA_RUST_AGENT="$AWA_AGENT"
 export AWA_DESKTOP="$PWD/artifacts/$rid/desktop/AwaConnect"
+if [[ ! -x $AWA_DESKTOP && -x $PWD/artifacts/$rid/AwaConnect ]]; then
+    export AWA_DESKTOP="$PWD/artifacts/$rid/AwaConnect"
+fi
 for file in "$AWA_SERVER_EXE" "$AWA_AGENT" "$AWA_DESKTOP"; do
     if [[ ! -x $file ]]; then
         echo "缺少 $file。请先构建或解包客户端和中心，详见 docs/quickstart.md。" >&2

@@ -19,7 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
     <Compile Include="../Native/LocalClient.cs" Link="LocalClient.cs" />
-    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.22" />
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.28" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <Content Include="../Browser/wwwroot/fonts/*.otf;../Browser/wwwroot/fonts/OFL.txt"
              Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

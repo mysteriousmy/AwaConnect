@@ -27,7 +27,7 @@ The current UI is in Simplified Chinese. The English Wiki pairs the labels you'l
 
 | I want to… | Start here |
 | --- | --- |
-| Try two devices without a server | [Scan one invitation, compare a code, then share](docs/wiki/First-connection.md) |
+| Try two devices without a server | [Scan an invitation and complete the reply](docs/wiki/First-connection.md) |
 | Reach a home PC while away | [Personal mode](docs/wiki/Personal-mode.md) and [Sunshine / Moonlight, RDP or SSH](docs/wiki/Remote-access.md) |
 | Host a private center | [One-step Docker Compose setup](docs/wiki/Docker.md) or [the Windows and Linux setup wizard](docs/wiki/Self-hosting.md) |
 | Use a headless Linux PC or router with an Android phone | [CLI recipes](docs/wiki/Command-line.md), [Android walkthrough](https://mysteriousmy.github.io/AwaConnect/android.html) and [OpenWrt installation](docs/wiki/OpenWrt.md) |
@@ -40,8 +40,8 @@ Download a matching file from [Releases](https://github.com/mysteriousmy/AwaConn
 
 | System | File to choose | Launch |
 | --- | --- | --- |
-| Windows x64 / ARM64 | `win-x64-setup.exe` or `win-arm64-setup.exe`, also portable ZIP | Start AwaConnect. For portable use keep the whole extracted directory. |
-| Linux x64 / ARM64 | `linux-x64.AppImage`, `.deb`, `.tar.gz`, also `arm64` | Make the AppImage executable or run `./desktop/AwaConnect` in the extracted archive. |
+| Windows x64 / ARM64 | `win-x64-setup.exe` or `win-arm64-setup.exe`, also portable ZIP | Install and launch AwaConnect, or extract the entire ZIP into a folder and double-click **AwaConnect.exe** there. |
+| Linux x64 / ARM64 | `linux-x64.AppImage`, `.deb`, `.tar.gz`, also `arm64` | Make the AppImage executable, use the application menu after installing, or extract the tarball into its own folder and run **`./AwaConnect`**. |
 | Arch Linux x64 / ARM64 | `awaconnect-bin-<version>-1-x86_64.pkg.tar.zst` or `aarch64` | Install the downloaded file with `sudo pacman -U ./<filename>`. |
 | macOS Intel / Apple silicon | `osx-universal.dmg` or universal ZIP | Copy AwaConnect.app into Applications. The universal build is ad hoc signed, without Apple notarization. |
 | Android | `android-arm64.apk` for most phones, `android-x64.apk` for x86-64 | Check the signing certificate. Install in place to keep pairings. |
@@ -50,14 +50,24 @@ Download a matching file from [Releases](https://github.com/mysteriousmy/AwaConn
 | Windows center · x64 / ARM64 | `win-*-server.zip` | On Windows 11 or Server 2022 and later, run `server\awaconnect-server.exe`. No separate .NET runtime or Wintun is needed. |
 | OpenWrt | `openwrt-apk.tar.gz` for signed packages or one of six ABI archives | Choose the exact package ABI. [LuCI and Web console](docs/wiki/OpenWrt.md) |
 
+The desktop app starts the bundled agent automatically and reuses it when you reopen the window. Closing the window leaves connections running. Keep the `agent` and `fonts` folders beside the launcher. If you deliberately stopped an installed system service, you can start it again from the app. The `help` folder contains guides and licenses.
+
 The full desktop archive includes an optional loopback WebAssembly console. The `*-lean.*` archive omits those assets. Both include the background service and CLI. The center has its own embedded React administration page.
 
 Linux desktop and CLI target glibc 2.27, including Ubuntu 18.04. We tested the x64 installer, direct connections, Wintun, boot service and persistent firewall rules in a Windows 7 SP1 VM. Native Windows 7 hardware, old GPUs, and individual router models vary. Read the [platform notes](docs/wiki/Updates.md#compatibility) before relying on an older system. Windows builds use UPX with CFG disabled. You can build uncompressed binaries with CFG enabled.
 
+## Highlights in v0.2
+
+- **Direct connections through changing IPv4 mappings.** In an [isolated test with two NAT layers on each side](docs/verification/ipv4-resilient.md), 597 of 640 center-coordinated trials connected directly with a 16,384-port pool per side. The other 43 used a relay. The test required TCP and UDP echo over authenticated QUIC. Public network results vary.
+- **Streaming and visibility.** The center can relay via QUIC or HTTP/2. The home page shows aggregate and per-device traffic. Check the path and the actual Moonlight listener before connecting.
+- **One PC and several phones.** Add independent peers without removing the previous phone. [Enable member access](docs/wiki/Advanced-mode.md) only for devices you want to reach each other. Forwarding and direct paths use the same virtual IPs.
+
 ## First connection
 
-1. On the host, open **独立配对** (independent pairing). Generate an invitation and keep the device service running. On Android, scan the code and tap **发送配对请求** (send pairing request).
-2. Compare the code on both devices. Confirm on the host only if it matches. The invitation lasts ten minutes. A pairing can last one, seven or thirty days.
+**Have a center?** [Make your phone the manager](docs/wiki/Personal-mode.md). Sign in on a new computer, open **显示确认二维码** and scan it with your phone. Check the name and fingerprint, then tap **确认加入**. Skip to step 3.
+
+1. **Without a center**, generate a QR under **独立配对** on the host. Keep the invitation open and scan it on Android.
+2. On a reachable network, send the request and compare the codes before confirming on the host. For IPv4 across networks, return the reply QR or file privately. Import it on the host and check the full fingerprint. Invitations last ten minutes. Pairings last one, seven or thirty days.
 3. Select **共享此设备** (share this device), choose an app and enable only the intended peer. For a first test, share SSH on a machine already running an SSH server.
 4. On the other device, accept **一键连接** (connect) in the available services window. Use the displayed loopback address, for example `ssh -p 24022 alice@127.0.0.1`. Your application's own login still applies.
 
@@ -97,15 +107,15 @@ cd awaconnect-center
 docker compose ps
 ```
 
-Already have the verified Linux server archive? From its extracted root just run `sh start.sh connect.example.org`. Both paths build the image locally and initialize SQLite. Device ports **7443/TCP and UDP** are published on all IPv4 interfaces for a remote host. The console stays on [127.0.0.1:7450](http://127.0.0.1:7450/). Save the **admin** password from `.secrets/admin` and the separate **devices** password from `.secrets/personal` in a password manager. Approve each device in the console.
+Already have the verified Linux server archive? From its extracted root just run `sh start.sh connect.example.org`. Both paths build the image locally and initialize SQLite. Device ports **TCP 7443, UDP 7443 and UDP 7444** are published on all IPv4 interfaces for a remote host. The console stays on [127.0.0.1:7450](http://127.0.0.1:7450/). Save the **admin** password from `.secrets/admin` and the separate **devices** password from `.secrets/personal` in a password manager. Approve each device in the console.
 
-To choose the site name, accounts, storage and limits yourself, copy `example.env` to `.env`, set permissions to `600`, fill in the host, bind address and passwords, then run `docker compose up -d --build --wait`. See the [illustrated Docker guide](docs/wiki/Docker.md) for password files, external databases, plain Docker, optional QUIC relay and upgrades. Existing instances keep their configuration.
+To choose the site name, accounts, storage and limits yourself, copy `example.env` to `.env`, set permissions to `600`, fill in the host, bind address and passwords, then run `docker compose up -d --build --wait`. See the [illustrated Docker guide](docs/wiki/Docker.md) for password files, external databases, plain Docker, QUIC relay settings and upgrades. Existing instances keep their configuration.
 
 ### Windows or Linux without Docker
 
 Run `.\server\awaconnect-server.exe` on Windows or `./server/awaconnect-server` on Linux from a private working directory. Both use `./data`. Open [127.0.0.1:7450](http://127.0.0.1:7450/). **The first person with access can create the administrator.** For a remote host use an SSH tunnel or a protected management network during setup.
 
-The wizard defaults to SQLite. Advanced setup supports MySQL, MariaDB and PostgreSQL. Set a client-reachable device address and listener. The default device ports are TCP 7443 for control and UDP 7443 for address discovery. Keep these separate from the management website. [Full setup with screenshots](docs/wiki/Self-hosting.md).
+The wizard defaults to SQLite. Advanced setup supports MySQL, MariaDB and PostgreSQL. Set a client-reachable device address and listener. Fresh installs of the updated center use TCP 7443 for control and fallback relays, UDP 7443 for discovery and UDP 7444 for QUIC relay. Updated clients can also use that UDP port to compare IPv4 mappings without a third-party service. On existing instances, enable it under **实例设置 → QUIC 中继** and allow the UDP port. Keep these separate from the management website. [Full setup with screenshots](docs/wiki/Self-hosting.md).
 
 ![Self-hosted center with three example devices and two shares](docs/wiki/images/center-hero.png)
 

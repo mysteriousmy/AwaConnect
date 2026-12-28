@@ -139,6 +139,15 @@ internal static class Styles
     .rates { gap:26px; margin:8px 0 10px; }
     .rate { gap:6px; align-items:center; }
     .rate-num { font-size:18px; font-weight:600; }
+    .peer-rates { gap:13px; margin-top:3px; flex-wrap:wrap; }
+    .peer-speed { gap:3px; }
+    .peer-spark { width:104px; height:36px; }
+    .traffic.peer-history { padding:14px; min-height:204px; }
+    .peer-history .rates { flex-wrap:wrap; gap:14px; }
+    .peer-history .rate { gap:4px; }
+    .peer-history .rate-num { font-size:15px; }
+    .phone .peer-rates { gap:8px; }
+    .phone .peer-rates .micro { font-size:11px; }
     .plot-row { display:flex; flex-direction:row; flex:1; min-height:78px; gap:6px; }
     .plot-labels { display:flex; flex-direction:column; width:46px; }
     .plot { flex:1; min-width:0; height:100%; min-height:78px; }

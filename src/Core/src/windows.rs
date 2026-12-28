@@ -21,10 +21,28 @@ use windows_sys::Win32::{
     Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle},
     System::{
         Pipes::GetNamedPipeServerProcessId,
-        Threading::{GetCurrentProcess, OpenProcessToken},
+        SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX},
+        Threading::{GetCurrentProcess, GetProcessHandleCount, OpenProcessToken},
     },
 };
 use zeroize::{Zeroize, Zeroizing};
+
+/// One snapshot before selecting a temporary socket budget. Reads only
+/// this process's handle count and available physical memory in MiB.
+pub(crate) fn socket_resources() -> Option<(u32, u64)> {
+    let mut handles = 0;
+    let mut memory = MEMORYSTATUSEX {
+        dwLength: mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the process pseudo-handle is borrowed. Both outputs are
+    // writable for the whole call and the struct size is set above.
+    let ok = unsafe {
+        GetProcessHandleCount(GetCurrentProcess(), &mut handles) != 0
+            && GlobalMemoryStatusEx(&mut memory) != 0
+    };
+    ok.then_some((handles, memory.ullAvailPhys >> 20))
+}
 
 /// Query the open handle, even when the name was changed during the open.
 pub fn single_link(file: &impl AsRawHandle) -> bool {

@@ -28,7 +28,7 @@ mkdir -p "$out"
 "$tools/llvm-strip" -o "$out/libawaconnect_core.so" "$build/$triple/release/libawaconnect_core.so"
 readelf -lW "$out/libawaconnect_core.so" | grep LOAD
 readelf -d "$out/libawaconnect_core.so" | grep NEEDED
-for symbol in create run stop free android_keys android_vpn network_available network_lost; do
+for symbol in create run stop free android_keys android_web android_vpn network_available network_lost; do
     readelf --dyn-syms -W "$out/libawaconnect_core.so" | grep -E " awa_${symbol}_v1$"
 done
 sha256sum "$out/libawaconnect_core.so"

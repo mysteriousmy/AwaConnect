@@ -48,7 +48,7 @@ internal sealed class RelayPair(RelayBudget budget, RelayMeter? meter = null)
 {
     private readonly long attachDeadline = Environment.TickCount64 + 10_000;
     private readonly CancellationTokenSource lifetime = new();
-    private readonly TaskCompletionSource<Stream> guest = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<RelayTransport> guest = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int participants;
     private int connected;
@@ -69,7 +69,15 @@ internal sealed class RelayPair(RelayBudget budget, RelayMeter? meter = null)
 
     public void Stop() => lifetime.Cancel();
 
-    public async Task AttachAsync(bool initiator, Stream transport, CancellationToken closed)
+    private void CancelWaitingGuest()
+    {
+        // Either stop before the initiator borrows this request, or leave
+        // release to the initiator after both copy loops have unwound.
+        if (Interlocked.CompareExchange(ref connected, -1, 0) == 0)
+            finished.TrySetResult();
+    }
+
+    public async Task AttachAsync(bool initiator, RelayTransport transport, CancellationToken closed)
     {
         using var registration = closed.Register(Stop);
         var token = lifetime.Token;
@@ -77,12 +85,13 @@ internal sealed class RelayPair(RelayBudget budget, RelayMeter? meter = null)
         {
             if (!initiator)
             {
+                using var waiting = token.Register(static state => ((RelayPair)state!).CancelWaitingGuest(), this);
                 guest.TrySetResult(transport);
-                await finished.Task.WaitAsync(token);
+                await finished.Task;
                 return;
             }
             var other = await guest.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
-            Volatile.Write(ref connected, 1);
+            if (Interlocked.CompareExchange(ref connected, 1, 0) != 0) return;
             var forward = CopyAsync(transport, other, token);
             var reverse = CopyAsync(other, transport, token);
             await Task.WhenAny(forward, reverse);
@@ -93,28 +102,71 @@ internal sealed class RelayPair(RelayBudget budget, RelayMeter? meter = null)
         }
         finally
         {
-            finished.TrySetResult();
+            if (initiator) finished.TrySetResult();
             Stop();
         }
     }
 
-    private async Task CopyAsync(Stream source, Stream destination, CancellationToken token)
+    private async Task CopyAsync(RelayTransport source, RelayTransport destination, CancellationToken token)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(budget.BlockSize);
+        var reader = source.Input;
+        var writer = destination.Output;
+        byte[]? buffer = null;
         try
         {
             while (true)
             {
-                int count = await source.ReadAsync(buffer.AsMemory(0, budget.BlockSize), token);
-                if (count == 0) return;
-                if (Interlocked.Add(ref bytes, count) > budget.SessionBytes) { Stop(); return; }
-                await budget.WaitAsync(count, token);
-                await destination.WriteAsync(buffer.AsMemory(0, count), token);
-                await destination.FlushAsync(token);
-                Interlocked.Add(ref delivered, count);
-                meter?.Add(count);
+                ReadOnlySequence<byte> block;
+                if (reader != null)
+                {
+                    var read = await reader.ReadAsync(token);
+                    block = read.Buffer;
+                    if (read.IsCanceled || block.IsEmpty)
+                    {
+                        reader.AdvanceTo(block.Start);
+                        if (read.IsCanceled || read.IsCompleted) return;
+                        continue;
+                    }
+                    if (block.Length > budget.BlockSize) block = block.Slice(0, budget.BlockSize);
+                }
+                else
+                {
+                    buffer ??= ArrayPool<byte>.Shared.Rent(budget.BlockSize);
+                    int n = await source.ReadAsync(buffer.AsMemory(0, budget.BlockSize), token);
+                    if (n == 0) return;
+                    block = new(buffer.AsMemory(0, n));
+                }
+                try
+                {
+                    int count = (int)block.Length;
+                    if (Interlocked.Add(ref bytes, count) > budget.SessionBytes) { Stop(); return; }
+                    await budget.WaitAsync(count, token);
+                    if (writer != null)
+                    {
+                        // One flush per bounded block, even across multiple
+                        // request segments. Keep backpressure on the sender.
+                        foreach (var segment in block) writer.Write(segment.Span);
+                        var result = await writer.FlushAsync(token);
+                        if (result.IsCanceled || result.IsCompleted) return;
+                    }
+                    else
+                    {
+                        var payload = block.First;
+                        if (!block.IsSingleSegment)
+                        {
+                            buffer ??= ArrayPool<byte>.Shared.Rent(budget.BlockSize);
+                            block.CopyTo(buffer);
+                            payload = buffer.AsMemory(0, count);
+                        }
+                        await destination.WriteAsync(payload, token);
+                        await destination.FlushAsync(token);
+                    }
+                    Interlocked.Add(ref delivered, count);
+                    meter?.Add(count);
+                }
+                finally { reader?.AdvanceTo(block.End); }
             }
         }
-        finally { ArrayPool<byte>.Shared.Return(buffer); }
+        finally { if (buffer != null) ArrayPool<byte>.Shared.Return(buffer); }
     }
 }

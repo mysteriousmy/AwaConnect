@@ -140,6 +140,7 @@ pub async fn supervise(node: Arc<Engine>) {
             Ok(direct) => {
                 let _ = node.direct.set(direct);
                 node.direct.get().unwrap().start(&node);
+                crate::direct::traversal::files::activate(&node);
             }
             Err(e) => node.state().event(reason(&e), None),
         }
@@ -152,6 +153,7 @@ pub async fn supervise(node: Arc<Engine>) {
     }
     if node.state().profile.personal.pair.is_some() {
         crate::pairing::start(&node);
+        node.paired_addresses.notify_one();
         node.shutdown.cancelled().await;
         return;
     }
@@ -254,6 +256,8 @@ pub async fn supervise(node: Arc<Engine>) {
             st.sender = None;
             st.ping = None;
             st.observed = [None; 2];
+            st.observer = None;
+            st.comparison = Default::default();
             st.tcp_observer = None;
             st.tcp_paths.clear();
             // Retain the last validated local route for direct reconnection.
@@ -395,6 +399,8 @@ async fn drive(
         st.local = Some(routes.local);
         st.alternate = alternate;
         st.observed = [None; 2];
+        st.observer = None;
+        st.comparison = Default::default();
         st.tcp_observer = crate::tcp::Observer::new(&routes);
         st.set_phase("syncing");
         st.generation
@@ -417,16 +423,38 @@ async fn drive(
                             "hello" if nonce.is_none()=>{
                                 ensure!(is_hex(&msg.nonce,24),"center_protocol");
                                 let port=msg.stun_port.context("center_protocol")?;
-                                node.state().carriers=crate::carriers::Available{
-                                    extended:msg.carrier=="tcp,wss,h2",
-                                    quic:msg.quic_port.filter(|p|*p>=1024).map(|p|std::net::SocketAddr::new(routes.remote.ip(),p)),
-                                };
+                                node.state().carriers=crate::carriers::Available::new(
+                                    msg.carrier=="tcp,wss,h2",
+                                    msg.quic_port.filter(|p|*p>=1024).map(|p|std::net::SocketAddr::new(routes.remote.ip(),p)),
+                                );
                                 routes.remote.set_port(port);
                                 if let Some((_,ref mut other))=routes.alternate { other.set_port(port); }
+                                let observer=crate::stun::profile::NatProfile::new(node,&routes,&msg);
+                                if let (Some(d), Some(server))=(node.direct.get(),observer.as_ref().and_then(|o|o.alternate())) {
+                                    d.probe(server,&msg.nonce);
+                                }
+                                node.state().observer=observer;
                                 node.state().proof_key=msg.proof;
                                 node.state().relay=msg.relay.context("center_protocol")? && node.opts.mode!=Mode::Direct;
                                 if let Some(d)=node.direct.get(){d.discover(&routes,&msg.nonce);}
                                 nonce=Some(msg.nonce);
+                            }
+                            "relayConfig" if nonce.is_some()=>{
+                                // The authenticated center can change its port, never
+                                // redirect a client to an arbitrary third-party host.
+                                let refresh = {
+                                    let mut st=node.state();
+                                    if st.generation!=generation || !st.carriers.extended {continue;}
+                                    st.set_relay_endpoint(msg.quic_port.filter(|p|*p>=1024)
+                                        .map(|p|std::net::SocketAddr::new(routes.remote.ip(),p)));
+                                    st.observer.as_mut().and_then(|o| {
+                                        if o.relay_changed(&msg) {o.alternate()} else {None}
+                                    })
+                                };
+                                if let (Some(server),Some(d),Some(key))=(refresh,node.direct.get(),nonce.as_ref()) {
+                                    d.discover(&routes,key);
+                                    d.probe(server,key);
+                                }
                             }
                             "roster" if nonce.is_some()=>{
                                 synchronize(node,msg.devices.context("center_protocol")?,&tx,generation)?;
@@ -434,8 +462,13 @@ async fn drive(
                             }
                             "observed" if nonce.is_some()=>{
                                 if let Some(addr)=msg.candidates.first().filter(|a|a.is_ipv4()==routes.remote.is_ipv4() || routes.alternate.is_some()){
-                                    node.state().observed[usize::from(addr.is_ipv6())]=Some(*addr);
+                                    let mut st=node.state();
+                                    st.observed[usize::from(addr.is_ipv6())]=Some(*addr);
+                                    if addr.is_ipv4() && let Some(o)=st.observer.as_mut() {o.primary();}
                                 }
+                            }
+                            "observedAlt" if nonce.is_some()=>{
+                                if let Some(addr)=msg.candidates.first() && let Some(o)=node.state().observer.as_mut() {o.secondary(*addr);}
                             }
                             "personalChanged" => node.state().personal_status.dirty=true,
                             "requestPermits" if node.state().phase=="online"=>{
@@ -506,6 +539,9 @@ async fn drive(
                 crate::tcp::measure(node);
                 if let (Some(d),Some(nonce))=(node.direct.get(),nonce.as_ref()) {
                     d.discover(&routes,nonce);
+                    if let Some(server)=node.state().observer.as_ref().and_then(|o|o.alternate()) {
+                        d.probe(server,nonce);
+                    }
                     if routes.alternate.is_none() {
                         let next=peer_alternate(&routes, true);
                         let mut st=node.state();

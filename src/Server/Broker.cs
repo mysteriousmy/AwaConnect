@@ -13,11 +13,18 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         public Control Source { get; } = source;
         public Control Target { get; } = target;
         public string Mode { get; } = mode;
+        public bool Checks { get; set; }
+        public long CreatedAt { get; } = Environment.TickCount64;
+        public CheckRound? Check { get; set; }
+        public int CheckDelayMs { get; set; }
+        public int Round { get; set; }
+        public long SecondAfter { get; set; }
         public bool Granted { get; set; }
         public bool Draining { get; set; }
         public bool DirectAllowed { get; set; }
         public bool Exchanged { get; set; }
         public string[]? InitialCandidates { get; set; }
+        public (string Source, string Target)? SingleObserver { get; set; }
         public string[]? InitialTcp { get; set; }
         public bool SourceDone { get; set; }
         public bool TargetDone { get; set; }
@@ -25,6 +32,7 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         public long Deadline { get; set; } = Environment.TickCount64 + 10_000;
         public long Expires { get; set; } = Wire.Now + 10;
         public RelayPair? Relay { get; set; }
+        public bool UsesQuic { get; set; }
         public bool Includes(Control client) => Source == client || Target == client;
         private string? RunFor(string id) => Source.Id == id ? Source.Run : Target.Id == id ? Target.Run : null;
         public bool SameProcess(Control client) => client.Run != null && client.Run == RunFor(client.Id);
@@ -48,7 +56,47 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
     private int relayCount;
     private RelayBudget budget = new(registry.Config);
     private long readyUntil;
-    internal int? QuicPort { get; set; }
+    private int? quicPort;
+    internal int? QuicPort { get { lock (gate) return quicPort; } }
+    // Earlier clients signalled optional observations together with the
+    // 40-socket plan. Compact clients can now offer just the former.
+    // A dedicated alternate listener always takes precedence.
+    private int? SecondObserver(Control client) =>
+        !client.Traversal || registry.Config.StunPort == 0 ? null :
+        AlternatePort != 0 ? AlternatePort :
+        client.Extended && (client.SharedObserver || client.ExpandedChecks) ? quicPort : null;
+
+    // Serialize listener publication with reservations, hello and limit
+    // changes. Only publish a socket that is bound and durably configured.
+    internal bool PublishQuic(int port, bool persist)
+    {
+        lock (gate)
+        {
+            if (persist)
+            {
+                if (quicPort != null && flows.Values.Any(f => f.UsesQuic || f.Relay is { Connected: false }))
+                    return false;
+                registry.ApplyQuicPort(port);
+            }
+            int? next = port == 0 ? null : port;
+            bool changed = next != quicPort;
+            quicPort = next;
+            if (persist || changed)
+                foreach (var client in clients.Values)
+                {
+                    if (changed && AlternatePort == 0)
+                    {
+                        client.AltObserved = null;
+                        client.AltAt = 0;
+                    }
+                    if (client.Extended) client.Send(new("relayConfig")
+                    {
+                        QuicPort = quicPort, StunAltPort = SecondObserver(client)
+                    });
+                }
+            return true;
+        }
+    }
     internal bool Ready => Environment.TickCount64 < Volatile.Read(ref readyUntil);
 
     public void Add(Control client)
@@ -75,6 +123,8 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
             clients.Add(client.Id, client);
             probes.Add(client.Probe, client);
             client.Send(new("hello") { StunPort = registry.Config.StunPort, Nonce = client.Probe, Relay = registry.Config.Relay, Proof = client.Extended ? OfflinePublicKey : null,
+                Traversal = client.Traversal && registry.Config.StunPort != 0 ? 1 : null,
+                StunAltPort = SecondObserver(client),
                 Carrier = client.Extended && registry.Config.Relay ? "tcp,wss,h2" : null,
                 QuicPort = client.Extended && registry.Config.Relay ? QuicPort : null });
             UpdateRoster(registry.Devices(approvedOnly: true));
@@ -108,6 +158,7 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
             // remains valid. An unpaired relay cannot be claimed after a loss.
             if (reason == "offline" && flow.Granted && (flow.Relay == null || flow.Relay.Connected))
             {
+                ForgetChecks(flow);
                 flow.Draining = true;
                 var other = flow.Source == client ? flow.Target : flow.Source;
                 if (clients.GetValueOrDefault(other.Id) == other) other.Send(new("drain") { Sid = id });
@@ -146,13 +197,27 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         foreach (var client in clients.Values) client.SendRoster(roster);
     }
 
-    public bool Observe(string nonce, IPEndPoint source)
+    public bool Observe(string nonce, IPEndPoint source, bool alternate = false, int? sharedPort = null)
     {
         lock (gate)
         {
             var family = source.AddressFamily == AddressFamily.InterNetwork ? 0 : 1;
-            if (!probes.TryGetValue(nonce, out var client) ||
-                (client.LastProbe[family] != 0 && Environment.TickCount64 - client.LastProbe[family] < 500)) return false;
+            // The optional QUIC observer never accepts extra-round tickets,
+            // never replies to UDP and cannot publish after listener rotation.
+            if (sharedPort != null && (!alternate || AlternatePort != 0 || sharedPort != quicPort)) return false;
+            if (!probes.TryGetValue(nonce, out var client)) return !alternate && ExtraObservation(nonce, source);
+            if (alternate)
+            {
+                if (!client.Traversal || family != 0 ||
+                    (sharedPort == null ? AlternatePort == 0 : SecondObserver(client) != sharedPort) ||
+                    client.AltAt != 0 && Environment.TickCount64 - client.AltAt < 1000 ||
+                    !ValidCandidate(source.ToString())) return false;
+                client.AltAt = Environment.TickCount64;
+                client.AltObserved = source.ToString();
+                client.Send(new("observedAlt") { Candidates = [client.AltObserved] });
+                return true;
+            }
+            if (client.LastProbe[family] != 0 && Environment.TickCount64 - client.LastProbe[family] < 500) return false;
             client.LastProbe[family] = Environment.TickCount64;
             string address = source.ToString();
             client.Observed[family] = ValidCandidate(address) ? address : null;
@@ -261,6 +326,9 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
                     flow.DirectAllowed = flow.Mode != "relay" && (input.Candidates is { Length: > 0 } || tcp is { Length: > 0 });
                     flow.CanRelay = registry.Config.Relay && flow.Mode != "direct" && input.Relay == true;
                     if (flow.Mode == "relay" && !flow.CanRelay) { End(id, "relay_disabled"); return; }
+                    flow.Checks &= input.Traversal == 1 && input.Candidates is { Length: > 0 } &&
+                        Primary(flow.Source) != null && Primary(flow.Target) != null;
+                    if (flow.Checks) flow.SingleObserver = SingleObserverHints(flow, input.Candidates);
                     Grant(id, flow);
                     // Keep the caller's addresses out of the proposal. Only an
                     // approved, direct-capable target receives them, after its
@@ -268,13 +336,15 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
                     if (flow.DirectAllowed && (flow.InitialCandidates is { Length: > 0 } || (tcp != null && flow.InitialTcp is { Length: > 0 })))
                     {
                         flow.Exchanged = true;
-                        flow.Target.Send(new("punch") { Sid = id, Candidates = CompleteCandidates(flow.Source, flow.InitialCandidates), Tcp = tcp == null ? null : flow.InitialTcp });
+                        flow.Target.Send(new("punch") { Sid = id, Candidates = CompleteCandidates(flow.Source, flow.InitialCandidates),
+                            Tcp = tcp == null ? null : flow.InitialTcp, Traversal = flow.Checks ? 1 : null });
                     }
                     flow.InitialCandidates = null;
                     flow.InitialTcp = null;
                     flow.Source.Send(new("ready")
                     {
                         Sid = id, Peer = caller.Id, Until = flow.Expires, Relay = flow.CanRelay,
+                        Traversal = flow.Checks ? 1 : null,
                         Candidates = flow.Mode == "relay" ? null : CompleteCandidates(flow.Target, input.Candidates), Tcp = tcp
                     });
                     // With no eligible direct path the endpoints have already
@@ -285,6 +355,9 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
                     !flow.Exchanged && flow.Relay == null && ValidCandidates(input.Candidates):
                     flow.Exchanged = true;
                     flow.Target.Send(new("punch") { Sid = id, Candidates = input.Candidates });
+                    break;
+                case "traverse" when flow.Source == caller && flow.Granted && flow.Checks:
+                    StartRound(id, flow, input.Round);
                     break;
                 case "relay" when flow.Source == caller && flow.Granted && flow.Relay == null:
                     BeginRelay(id, flow);
@@ -311,6 +384,7 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
     {
         if (!flow.CanRelay || !Active(flow)) { End(id, "relay_disabled"); return; }
         if (relayCount >= registry.Config.MaxRelays) { End(id, "capacity"); return; }
+        ForgetChecks(flow);
         flow.Relay = new(budget, meter);
         relayCount++;
         flow.Target.Send(new("relay") { Sid = id });
@@ -340,6 +414,8 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         if (msg.Mode == "relay" && !registry.Config.Relay) { Fail("relay_disabled"); return; }
         flows.Add(id, new(caller, peer, msg.Mode, msg.Protocol)
         {
+            Checks = msg.Mode != "relay" && msg.Protocol == "catalog" && msg.Revision == 1 &&
+                msg.Traversal == 1 && msg.Candidates is { Length: > 0 } && caller.Traversal && peer.Traversal,
             InitialCandidates = msg.Mode == "relay" ? null : msg.Candidates,
             InitialTcp = msg.Mode != "relay" && caller.Extended && peer.Extended ? msg.Tcp : null
         });
@@ -366,6 +442,7 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
     private void End(string id, string code)
     {
         if (!flows.Remove(id, out var flow)) return;
+        ForgetChecks(flow);
         ReleaseSlot(flow.Source.Id);
         ReleaseSlot(flow.Target.Id);
         if (flow.Relay is { } relay) { relay.Stop(); relayCount--; }
@@ -383,14 +460,17 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         else flowCounts[id] = remaining;
     }
 
-    public (RelayPair, bool)? Reserve(string client, string id)
+    public (RelayPair, bool)? Reserve(string client, string id, int? viaQuic = null)
     {
         lock (gate)
         {
+            if (viaQuic != null && viaQuic != quicPort) return null;
             if (!flows.TryGetValue(id, out var flow) || flow.Relay == null || flow.Draining || flow.Expired ||
                 !Active(flow) || (flow.Source.Id != client && flow.Target.Id != client)) return null;
             var isSource = flow.Source.Id == client;
-            return flow.Relay.Reserve(isSource) ? (flow.Relay, isSource) : null;
+            if (!flow.Relay.Reserve(isSource)) return null;
+            if (viaQuic != null) flow.UsesQuic = true;
+            return (flow.Relay, isSource);
         }
     }
 
@@ -414,6 +494,7 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
                     if (!approved.Contains(flow.Source.Id) || !approved.Contains(flow.Target.Id)) End(id, "revoked");
                     else if (flow.Expired || flow.Relay is { TimedOut: true }) End(id, "expired");
                     else if (flow.Relay is { Stopped: true }) End(id, "closed");
+                    else if (flow.Check is { } check && Environment.TickCount64 - check.Start >= 900) ForgetChecks(flow);
                 }
                 foreach (var client in clients.Values)
                 {
@@ -442,7 +523,11 @@ internal sealed partial class Broker(Registry registry) : BackgroundService
         Volatile.Write(ref readyUntil, 0);
         base.Dispose();
         lock (gate)
-            foreach (var flow in flows.Values) flow.Relay?.Stop();
+            foreach (var flow in flows.Values)
+            {
+                ForgetChecks(flow);
+                flow.Relay?.Stop();
+            }
         budget.Dispose();
         offlineSigner.Dispose();
     }

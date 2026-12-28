@@ -3,10 +3,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using AwaConnect.Agent;
-#if WEB_CONSOLE
-using System.IO.Compression;
-using System.Security.Cryptography;
-#endif
 
 namespace AwaConnect.Mobile;
 
@@ -102,7 +98,7 @@ public sealed class AgentService : Service
                         List<string> args = ["run", "--data", data];
                         if (initialize) args.AddRange(["--init-name", "Android"]);
 #if WEB_CONSOLE
-                        if (InstallWeb() is string path) args.AddRange(["--web-root", path]);
+                        WebAssets.Register();
 #endif
                         if (cancel.IsCancellationRequested) return;
                         if (AgentRuntime.Execute(args.ToArray(), cancel) == 3)
@@ -117,40 +113,6 @@ public sealed class AgentService : Service
         // StopSelf. No boot receiver, alarms, or redelivery of commands.
         return StartCommandResult.Sticky;
     }
-
-#if WEB_CONSOLE
-    // Only the signed APK supplies these assets. A partial extraction must
-    // never become the active console, or prevent the foreground service.
-    private string? InstallWeb()
-    {
-        try
-        {
-            const string asset = "wwwroot.zip";
-            var root = Path.Combine(NoBackupFilesDir!.AbsolutePath, "web");
-            Directory.CreateDirectory(root);
-            using var source = Assets!.Open(asset);
-            var digest = Convert.ToHexString(SHA256.HashData(source));
-            var current = Path.Combine(root, digest);
-            if (File.Exists(Path.Combine(current, "index.html"))) return current;
-            var staging = Path.Combine(root, "staging");
-            if (Directory.Exists(staging)) Directory.Delete(staging, true);
-            using var bundle = Assets.Open(asset);
-            ZipFile.ExtractToDirectory(bundle, staging);
-            Directory.Move(staging, current);
-            foreach (var dir in Directory.EnumerateDirectories(root))
-            {
-                var name = Path.GetFileName(dir);
-                if (name.Length == 64 && name.All(char.IsAsciiHexDigit) && name != digest)
-                    Directory.Delete(dir, true);
-            }
-            return current;
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or Java.IO.IOException)
-        {
-            return null;
-        }
-    }
-#endif
 
     private void ShowNotification()
     {

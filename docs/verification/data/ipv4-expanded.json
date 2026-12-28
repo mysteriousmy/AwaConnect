@@ -1,0 +1,1917 @@
+{
+  "format": 1,
+  "date": "2026-12-28",
+  "prior": "ipv4-authorized.json",
+  "environment": "Linux x64. Disposable namespaces. Two layers of NAT per endpoint. Both outer mappings randomly rewritten, delays 12/4 ms. No public traffic.",
+  "outcome": "A direct QUIC connection carrying both TCP and UDP echo. For helper trials another echo after the helper stops is mandatory. Count relays and failures in the denominator.",
+  "limits": "Two extra coordinations. Each endpoint uses only authorized current observations or the signed exchange. No IPv6, port guesses, range scans or third-party services. Pools denote gateway capacity.",
+  "metrics": "perEndpoint counts outgoing 20-byte connectivity checks in the test gateway. peakEdges counts distinct translated tuples. first is the confirmed subset before the second batch. quicByRetry indexes from zero. Times in ms. Wilson 95% intervals in percent.",
+  "excluded": {
+    "pilot1": {
+      "planned": 48,
+      "rejected": 19,
+      "reason": "Discarded entire pilot. The passive nftables capture set could hold only 8192 entries. Increased the set to 16384 without changing the NAT."
+    },
+    "pilot2": {
+      "planned": 64,
+      "reason": "Instrumentation check, separate from all comparison groups."
+    }
+  },
+  "builds": {
+    "control": {
+      "server": "8eeb0f8336d0231275411b7eaa474dbbee79a80b2edda01fde2ebe6dfc070dbc",
+      "client": "6e7007cabc9aabc48af15f6bf0dd15e6a4cbcfd06733f1b502ffce3423ca6c27",
+      "harness": "112f4e9b40e1a2af5cda30ea45d8681cf5884fcd38564a689a67002ea3887005",
+      "count": 1120,
+      "start": "2026-12-28T16:44:20+08:00",
+      "end": "2026-12-28T17:18:40+08:00"
+    },
+    "expanded": {
+      "server": "d2ada8900d5ac3737ccafff380acbdbc66370781ffdb77ba08477fc1607123dc",
+      "client": "4195d072f93260ad5695e4978feeda290dca893120b6f4ace6187c4c57a1b038",
+      "harness": "50c1bd29946b158e4e79b533bb62146789866629ad9f0b1f7af029cd71ee14c1",
+      "count": 1120,
+      "start": "2026-12-28T16:51:15+08:00",
+      "end": "2026-12-28T17:18:32+08:00"
+    },
+    "file-base": {
+      "server": "bc69abb3c88d2df1bad5012a5f77970375d0c376e8b3a6ed0a3af88c1ca374da",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "harness": "70a34fcaa0f04da952b5e783b783e4bae83eaf8af60c14a013586ea7915860a7",
+      "count": 400,
+      "start": "2026-12-28T17:03:51+08:00",
+      "end": "2026-12-28T17:20:43+08:00"
+    },
+    "file": {
+      "server": "bc69abb3c88d2df1bad5012a5f77970375d0c376e8b3a6ed0a3af88c1ca374da",
+      "client": "8da981670b732cd0e4c209f3822f0f56f99ba26ae266e550cb188505a067ac3e",
+      "harness": "70a34fcaa0f04da952b5e783b783e4bae83eaf8af60c14a013586ea7915860a7",
+      "count": 400,
+      "start": "2026-12-28T17:04:13+08:00",
+      "end": "2026-12-28T17:17:58+08:00"
+    },
+    "helper-base": {
+      "server": "bc69abb3c88d2df1bad5012a5f77970375d0c376e8b3a6ed0a3af88c1ca374da",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "harness": "70a34fcaa0f04da952b5e783b783e4bae83eaf8af60c14a013586ea7915860a7",
+      "count": 296,
+      "start": "2026-12-28T17:08:41+08:00",
+      "end": "2026-12-28T17:26:16+08:00"
+    },
+    "helper": {
+      "server": "bc69abb3c88d2df1bad5012a5f77970375d0c376e8b3a6ed0a3af88c1ca374da",
+      "client": "237ccd621eb69440e57997c4c00e2fba74d1a9e73f9cabf35a7a5e64632f0b69",
+      "harness": "70a34fcaa0f04da952b5e783b783e4bae83eaf8af60c14a013586ea7915860a7",
+      "count": 296,
+      "start": "2026-12-28T17:10:51+08:00",
+      "end": "2026-12-28T17:24:53+08:00"
+    },
+    "shared": {
+      "server": "bc69abb3c88d2df1bad5012a5f77970375d0c376e8b3a6ed0a3af88c1ca374da",
+      "client": "237ccd621eb69440e57997c4c00e2fba74d1a9e73f9cabf35a7a5e64632f0b69",
+      "harness": "72fba6accd2343dfc7353818822c78b286f403be1fccd8779b863e8f8b570bcb",
+      "count": 80,
+      "start": "2026-12-28T17:14:53+08:00",
+      "end": "2026-12-28T17:20:58+08:00"
+    },
+    "packaged": {
+      "server": "725d63d79418a33ba94b5cc7e5db31e57468c97b97cb2a22a92e83e27d1e7874",
+      "client": "33938d70fde6cb0a2d0e78eb3820a1715039501f54416a17aee7280f1865c4c6",
+      "harness": "fa065c01920ab208fb1add7bda4b69ae39650559a7ed716ea6e93add8421d4c3",
+      "count": 272,
+      "start": "2026-12-28T17:23:48+08:00",
+      "end": "2026-12-28T17:29:21+08:00"
+    },
+    "shape": {
+      "server": "d2ada8900d5ac3737ccafff380acbdbc66370781ffdb77ba08477fc1607123dc",
+      "client": "4195d072f93260ad5695e4978feeda290dca893120b6f4ace6187c4c57a1b038",
+      "harness": "c6a2aee292c5326774dcc51ad93585e58b9f585b9135b6d5ee674bfaedcb121a",
+      "count": 64,
+      "start": "2026-12-28T16:54:29+08:00",
+      "end": "2026-12-28T17:01:44+08:00"
+    },
+    "shape-file": {
+      "server": "725d63d79418a33ba94b5cc7e5db31e57468c97b97cb2a22a92e83e27d1e7874",
+      "client": "2cad6567802ca3575dcc1914919ec7ff1094754da255cb3c4aa426b7c92e3a19",
+      "harness": "dbbbe9cf3ba61deb4c0548db27bed621265c7e7f7c91c64907e74cd9477d19e2",
+      "count": 64,
+      "start": "2026-12-28T17:18:30+08:00",
+      "end": "2026-12-28T17:21:56+08:00"
+    },
+    "shape-helper": {
+      "server": "725d63d79418a33ba94b5cc7e5db31e57468c97b97cb2a22a92e83e27d1e7874",
+      "client": "2cad6567802ca3575dcc1914919ec7ff1094754da255cb3c4aa426b7c92e3a19",
+      "harness": "dbbbe9cf3ba61deb4c0548db27bed621265c7e7f7c91c64907e74cd9477d19e2",
+      "count": 64,
+      "start": "2026-12-28T17:18:30+08:00",
+      "end": "2026-12-28T17:23:07+08:00"
+    }
+  },
+  "mainTrials": 3632,
+  "supplementalTrials": 352,
+  "comparisons": [
+    {
+      "medium": "center",
+      "pool": 1024,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 22
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 160
+        },
+        "reference": {
+          "complete": 125909,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "control",
+        "file": "trials/control-1024.jsonl",
+        "sha256": "f96e643c43fc5dc1a89900f44e4c4d7bd8683a8eb724376b8b0c65f2ac203ea8",
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "directMedianMs": 2435,
+        "directP95Ms": 6291,
+        "allMedianMs": 2435,
+        "allP95Ms": 6291,
+        "first": 44,
+        "quicByRetry": [
+          107,
+          50,
+          3,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 160,
+        "perEndpoint": {
+          "peakEdges": 2830,
+          "peakTargets": 70,
+          "peakChecks": 3022,
+          "meanChecks": 1019.4
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "expanded",
+        "file": "trials/expanded-1024.jsonl",
+        "sha256": "c289cb05c3313a2430812ce4eb15709bf38a486e55b443667e88968551b9a259",
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "directMedianMs": 972,
+        "directP95Ms": 2023,
+        "allMedianMs": 972,
+        "allP95Ms": 2023,
+        "first": 146,
+        "quicByRetry": [
+          160,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 160,
+        "perEndpoint": {
+          "peakEdges": 2470,
+          "peakTargets": 81,
+          "peakChecks": 2524,
+          "meanChecks": 1042.1
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "center",
+        "width": 1024,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 131067,
+        "complete": 131067,
+        "meanRight": 9841,
+        "idealProbability": 0.9999362190865062,
+        "equalProbability": 0.999936219086506,
+        "file": "fixtures/center-1024.jsonl",
+        "sha256": "cdfa38aa0a49ca95aed591ff6acc93a78cc921d0a578366416c96a55e3f2de6c"
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 2048,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 4
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 150
+        },
+        "reference": {
+          "complete": 105226,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "control",
+        "file": "trials/control-2048.jsonl",
+        "sha256": "67727c03b66fc71bd9cc38074a36a753077597d611d2dbcf0604c77082c22640",
+        "trials": 160,
+        "quic": 146,
+        "relay": 14,
+        "failed": 0,
+        "wilson95": [
+          85.8,
+          94.7
+        ],
+        "directMedianMs": 5479,
+        "directP95Ms": 10473,
+        "allMedianMs": 6176,
+        "allP95Ms": 11841,
+        "first": 8,
+        "quicByRetry": [
+          34,
+          66,
+          46,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 148,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3513,
+          "meanChecks": 2009.7
+        },
+        "pct": 91.25,
+        "unconverted": 2
+      },
+      "after": {
+        "group": "expanded",
+        "file": "trials/expanded-2048.jsonl",
+        "sha256": "59d61cf77c07df1b41e2d9d327bf3ed21e343541e691dc4bf5db50a028085e72",
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "directMedianMs": 2046,
+        "directP95Ms": 4714,
+        "allMedianMs": 2046,
+        "allP95Ms": 4714,
+        "first": 68,
+        "quicByRetry": [
+          148,
+          12,
+          0,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 160,
+        "perEndpoint": {
+          "peakEdges": 5911,
+          "peakTargets": 121,
+          "peakChecks": 6067,
+          "meanChecks": 2066.8
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "center",
+        "width": 2048,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 130014,
+        "complete": 130014,
+        "meanRight": 9841,
+        "idealProbability": 0.9918679497831948,
+        "equalProbability": 0.9918679497831958,
+        "file": "fixtures/center-2048.jsonl",
+        "sha256": "26a8d7cdd6eaa48634f2f1075b8375e93e463d3a69ff22704e443fbbbc7cd8a9"
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 4096,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 0
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 74
+        },
+        "reference": {
+          "complete": 73010,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "control",
+        "file": "trials/control-4096.jsonl",
+        "sha256": "afcaaf782c0cf3ac30c3c379f535c591abd6bf1facad0be0d42a2e3059d6f523",
+        "trials": 160,
+        "quic": 82,
+        "relay": 78,
+        "failed": 0,
+        "wilson95": [
+          43.6,
+          58.9
+        ],
+        "directMedianMs": 6492,
+        "directP95Ms": 10851,
+        "allMedianMs": 10878,
+        "allP95Ms": 11844,
+        "first": 4,
+        "quicByRetry": [
+          11,
+          37,
+          34,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 87,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3513,
+          "meanChecks": 2812
+        },
+        "pct": 51.25,
+        "unconverted": 5
+      },
+      "after": {
+        "group": "expanded",
+        "file": "trials/expanded-4096.jsonl",
+        "sha256": "be389e5379a95420072c80f22941548a62d27a3ac87332c5204ea486ce7d0fb3",
+        "trials": 160,
+        "quic": 158,
+        "relay": 2,
+        "failed": 0,
+        "wilson95": [
+          95.6,
+          99.7
+        ],
+        "directMedianMs": 4847,
+        "directP95Ms": 9514,
+        "allMedianMs": 4852,
+        "allP95Ms": 10051,
+        "first": 20,
+        "quicByRetry": [
+          71,
+          70,
+          17,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 158,
+        "perEndpoint": {
+          "peakEdges": 9841,
+          "peakTargets": 121,
+          "peakChecks": 10143,
+          "meanChecks": 4142.1
+        },
+        "pct": 98.75,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "center",
+        "width": 4096,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 130714,
+        "limited": 119491,
+        "complete": 119491,
+        "meanRight": 9841,
+        "idealProbability": 0.9096064845410302,
+        "equalProbability": 0.9096064845410298,
+        "file": "fixtures/center-4096.jsonl",
+        "sha256": "2a0027f324c00a02c09edc214406df27d0d0698c8ba394fe0bbe05e935b81205"
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 16384,
+      "priorStudy": {
+        "original": {
+          "trials": 400,
+          "direct": 0
+        },
+        "improved": {
+          "trials": 1600,
+          "direct": 74
+        },
+        "reference": {
+          "complete": 23925,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "control",
+        "file": "trials/control-16384.jsonl",
+        "sha256": "6e5d28ffecd98306a9ac07c47d0ba2bc6dc80f36dc6ee42f00fe0abdd84798ac",
+        "trials": 640,
+        "quic": 23,
+        "relay": 617,
+        "failed": 0,
+        "wilson95": [
+          2.4,
+          5.3
+        ],
+        "directMedianMs": 6455,
+        "directP95Ms": 10652,
+        "allMedianMs": 11842,
+        "allP95Ms": 11847,
+        "first": 1,
+        "quicByRetry": [
+          3,
+          12,
+          8,
+          0,
+          0
+        ],
+        "captured": 640,
+        "reciprocal": 24,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3513,
+          "meanChecks": 3463.2
+        },
+        "pct": 3.59,
+        "unconverted": 1
+      },
+      "after": {
+        "group": "expanded",
+        "file": "trials/expanded-16384.jsonl",
+        "sha256": "0a764991e81267a95a9fe7f687c00964741ca8343cd5fc677b987d8987d4626b",
+        "trials": 640,
+        "quic": 202,
+        "relay": 438,
+        "failed": 0,
+        "wilson95": [
+          28.1,
+          35.3
+        ],
+        "directMedianMs": 8811,
+        "directP95Ms": 10830,
+        "allMedianMs": 11841,
+        "allP95Ms": 11847,
+        "first": 7,
+        "quicByRetry": [
+          31,
+          60,
+          111,
+          0,
+          0
+        ],
+        "captured": 640,
+        "reciprocal": 204,
+        "perEndpoint": {
+          "peakEdges": 9841,
+          "peakTargets": 121,
+          "peakChecks": 10143,
+          "meanChecks": 9020.9
+        },
+        "pct": 31.56,
+        "unconverted": 2
+      },
+      "replay": {
+        "medium": "center",
+        "width": 16384,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 39606,
+        "limited": 39745,
+        "complete": 59375,
+        "meanRight": 9841,
+        "idealProbability": 0.45155937497513027,
+        "equalProbability": 0.30287461413780303,
+        "file": "fixtures/center-16384.jsonl",
+        "sha256": "dc3d2fed47ce8da67aff85ce942ee73a0d1317617d553e991c28c81cefa74a72"
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 1024,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 30
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 160
+        },
+        "reference": {
+          "complete": 128584,
+          "draws": 131072,
+          "meanRight": 4068
+        }
+      },
+      "before": {
+        "group": "file-base",
+        "file": "trials/file-base-1024.jsonl",
+        "sha256": "e2e985f4b7de84c4c44af53fa0b60e1d34caf210becfc13ec94f9f903e83db60",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 1978,
+        "directP95Ms": 3310,
+        "allMedianMs": 1978,
+        "allP95Ms": 3310,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 1814,
+          "peakTargets": 7,
+          "peakChecks": 1839,
+          "meanChecks": 958.7
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "file",
+        "file": "trials/file-1024.jsonl",
+        "sha256": "e8ded39ab1137d9d70bae96894aa2a26e51a9c83220d0d8c6e1cd24f5d1bf1de",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 1163,
+        "directP95Ms": 1814,
+        "allMedianMs": 1163,
+        "allP95Ms": 1814,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 1975,
+          "peakTargets": 7,
+          "peakChecks": 1990,
+          "meanChecks": 947.8
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "file",
+        "width": 1024,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 130947,
+        "complete": 130947,
+        "meanRight": 7168,
+        "idealProbability": 0.9991089535289823,
+        "equalProbability": 0.9991089535289819,
+        "file": "fixtures/file-1024.jsonl",
+        "sha256": "33e6d8442457f1f5f2342393dd8ee79af7937935b494d122446d91f05289cf67"
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 2048,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 11
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 155
+        },
+        "reference": {
+          "complete": 113230,
+          "draws": 131072,
+          "meanRight": 4068
+        }
+      },
+      "before": {
+        "group": "file-base",
+        "file": "trials/file-base-2048.jsonl",
+        "sha256": "45e5d004ab0f4b05ecad7258b1a7a48e2336018bf47c9dae4b22594077eb566e",
+        "trials": 48,
+        "quic": 48,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          92.6,
+          100
+        ],
+        "directMedianMs": 3907,
+        "directP95Ms": 6303,
+        "allMedianMs": 3907,
+        "allP95Ms": 6303,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 48,
+        "reciprocal": 48,
+        "perEndpoint": {
+          "peakEdges": 3494,
+          "peakTargets": 7,
+          "peakChecks": 3521,
+          "meanChecks": 1891.5
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "file",
+        "file": "trials/file-2048.jsonl",
+        "sha256": "ff7850873c2f9e8d3c87f3309d970bca00cacfb159ab50c844dfc2a97ed1e931",
+        "trials": 48,
+        "quic": 48,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          92.6,
+          100
+        ],
+        "directMedianMs": 2051,
+        "directP95Ms": 3629,
+        "allMedianMs": 2051,
+        "allP95Ms": 3629,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 48,
+        "reciprocal": 48,
+        "perEndpoint": {
+          "peakEdges": 4229,
+          "peakTargets": 7,
+          "peakChecks": 4253,
+          "meanChecks": 1912
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "file",
+        "width": 2048,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 128959,
+        "complete": 128959,
+        "meanRight": 8415,
+        "idealProbability": 0.9836483987208022,
+        "equalProbability": 0.9836483987208019,
+        "file": "fixtures/file-2048.jsonl",
+        "sha256": "c861809de10a07ae7e6930ea46e4102a51fce5b67d92a67bf984aeef22469c25"
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 4096,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 2
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 94
+        },
+        "reference": {
+          "complete": 82579,
+          "draws": 131072,
+          "meanRight": 4068
+        }
+      },
+      "before": {
+        "group": "file-base",
+        "file": "trials/file-base-4096.jsonl",
+        "sha256": "a82c1ade902d8471b45830bcb1d4531b74278a0189b26a0bcf86e1d850756034",
+        "trials": 96,
+        "quic": 60,
+        "relay": 0,
+        "failed": 36,
+        "wilson95": [
+          52.5,
+          71.5
+        ],
+        "directMedianMs": 4896,
+        "directP95Ms": 7943,
+        "allMedianMs": 7219,
+        "allP95Ms": 8808,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 96,
+        "reciprocal": 60,
+        "perEndpoint": {
+          "peakEdges": 4068,
+          "peakTargets": 7,
+          "peakChecks": 4098,
+          "meanChecks": 3129.4
+        },
+        "pct": 62.5,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "file",
+        "file": "trials/file-4096.jsonl",
+        "sha256": "d4e18367beecd6bbca1cf90cc15c10cdcb7358fe2b2e743e1c799ad81571285f",
+        "trials": 96,
+        "quic": 95,
+        "relay": 0,
+        "failed": 1,
+        "wilson95": [
+          94.3,
+          99.8
+        ],
+        "directMedianMs": 3009,
+        "directP95Ms": 6761,
+        "allMedianMs": 3009,
+        "allP95Ms": 6891,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 96,
+        "reciprocal": 95,
+        "perEndpoint": {
+          "peakEdges": 8415,
+          "peakTargets": 7,
+          "peakChecks": 8443,
+          "meanChecks": 3322.1
+        },
+        "pct": 98.96,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "file",
+        "width": 4096,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 129437,
+        "limited": 114240,
+        "complete": 114240,
+        "meanRight": 8415,
+        "idealProbability": 0.8719248403300719,
+        "equalProbability": 0.8719248403300723,
+        "file": "fixtures/file-4096.jsonl",
+        "sha256": "9e606ccf042d8873360a7bd31f185d5fc3c7d006245a56dbfadab143f5bc04f3"
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "priorStudy": {
+        "original": {
+          "trials": 400,
+          "direct": 1
+        },
+        "improved": {
+          "trials": 1600,
+          "direct": 112
+        },
+        "reference": {
+          "complete": 28786,
+          "draws": 131072,
+          "meanRight": 4068
+        }
+      },
+      "before": {
+        "group": "file-base",
+        "file": "trials/file-base-16384.jsonl",
+        "sha256": "bfc1dc527f3cb5985c740155e1c54b579f11e30694d0c241846f39aa1e80e9eb",
+        "trials": 224,
+        "quic": 11,
+        "relay": 0,
+        "failed": 213,
+        "wilson95": [
+          2.8,
+          8.6
+        ],
+        "directMedianMs": 5082,
+        "directP95Ms": 7883,
+        "allMedianMs": 8804,
+        "allP95Ms": 8810,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 224,
+        "reciprocal": 11,
+        "perEndpoint": {
+          "peakEdges": 4068,
+          "peakTargets": 7,
+          "peakChecks": 4098,
+          "meanChecks": 4010.3
+        },
+        "pct": 4.91,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "file",
+        "file": "trials/file-16384.jsonl",
+        "sha256": "0c160ecabd4a7e8b4c9f66956ac94fdcbcf997a56777bf0393afacbb7afcf760",
+        "trials": 224,
+        "quic": 56,
+        "relay": 0,
+        "failed": 168,
+        "wilson95": [
+          19.8,
+          31.1
+        ],
+        "directMedianMs": 5109,
+        "directP95Ms": 7955,
+        "allMedianMs": 8846,
+        "allP95Ms": 8862,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 224,
+        "reciprocal": 56,
+        "perEndpoint": {
+          "peakEdges": 8415,
+          "peakTargets": 7,
+          "peakChecks": 8445,
+          "meanChecks": 7594.5
+        },
+        "pct": 25,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "file",
+        "width": 16384,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 30531,
+        "limited": 30399,
+        "complete": 52731,
+        "meanRight": 8415,
+        "idealProbability": 0.4016822919554925,
+        "equalProbability": 0.23187596283003237,
+        "file": "fixtures/file-16384.jsonl",
+        "sha256": "80bd471455fac10d0b5430196ec0a8c1fa192dc03c45d4f7736711637431a1aa"
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 1024,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 22
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 160
+        },
+        "reference": {
+          "complete": 126080,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "helper-base",
+        "file": "trials/helper-base-1024.jsonl",
+        "sha256": "2da81495c035975d8dc5445d3661fca1fa3a62cf0531c41032b426efed87c720",
+        "trials": 24,
+        "quic": 24,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          86.2,
+          100
+        ],
+        "directMedianMs": 2582,
+        "directP95Ms": 6258,
+        "allMedianMs": 2582,
+        "allP95Ms": 6258,
+        "first": 5,
+        "quicByRetry": [
+          17,
+          7,
+          0,
+          0,
+          0
+        ],
+        "captured": 24,
+        "reciprocal": 24,
+        "perEndpoint": {
+          "peakEdges": 2071,
+          "peakTargets": 70,
+          "peakChecks": 2163,
+          "meanChecks": 1061.9
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "helper",
+        "file": "trials/helper-1024.jsonl",
+        "sha256": "a681654248cd0ea374de1e7a00f56fc7a495cf66cf068be05d187942cf5e1c78",
+        "trials": 24,
+        "quic": 24,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          86.2,
+          100
+        ],
+        "directMedianMs": 2000,
+        "directP95Ms": 2557,
+        "allMedianMs": 2000,
+        "allP95Ms": 2557,
+        "first": 7,
+        "quicByRetry": [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 24,
+        "reciprocal": 24,
+        "perEndpoint": {
+          "peakEdges": 1942,
+          "peakTargets": 64,
+          "peakChecks": 1970,
+          "meanChecks": 1018.8
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "helper",
+        "width": 1024,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 131050,
+        "complete": 131050,
+        "meanRight": 8770,
+        "idealProbability": 0.9998167077176437,
+        "equalProbability": 0.9998167077176433,
+        "file": "fixtures/helper-1024.jsonl",
+        "sha256": "c15f9e9eee5ff127f32b373c37e18570246a2d612efa11288da2462b7c910c92"
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 2048,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 6
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 146
+        },
+        "reference": {
+          "complete": 104728,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "helper-base",
+        "file": "trials/helper-base-2048.jsonl",
+        "sha256": "d0ad19ff7f0b86c262b9b7b1449a61f7edb208788b5db1c5a4ccbd88abe6cebf",
+        "trials": 32,
+        "quic": 30,
+        "relay": 0,
+        "failed": 2,
+        "wilson95": [
+          79.9,
+          98.3
+        ],
+        "directMedianMs": 5106,
+        "directP95Ms": 9010,
+        "allMedianMs": 5170,
+        "allP95Ms": 11948,
+        "first": 3,
+        "quicByRetry": [
+          9,
+          18,
+          3,
+          0,
+          0
+        ],
+        "captured": 32,
+        "reciprocal": 30,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3529,
+          "meanChecks": 1683
+        },
+        "pct": 93.75,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "helper",
+        "file": "trials/helper-2048.jsonl",
+        "sha256": "25fbbca733e7f63bc255e16cba5b14c1b124c536bb5d87f1ca3a2eda1c15639b",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 2572,
+        "directP95Ms": 6066,
+        "allMedianMs": 2572,
+        "allP95Ms": 6066,
+        "first": 2,
+        "quicByRetry": [
+          19,
+          13,
+          0,
+          0,
+          0
+        ],
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 4759,
+          "peakTargets": 121,
+          "peakChecks": 4861,
+          "meanChecks": 2216.2
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "helper",
+        "width": 2048,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 131072,
+        "limited": 129317,
+        "complete": 129317,
+        "meanRight": 8770,
+        "idealProbability": 0.9862637976399538,
+        "equalProbability": 0.9862637976399544,
+        "file": "fixtures/helper-2048.jsonl",
+        "sha256": "e4f9594f5b1ec44659f6d5bc25041e00010a19c852ea076862434087cb8fe81f"
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 4096,
+      "priorStudy": {
+        "original": {
+          "trials": 120,
+          "direct": 3
+        },
+        "improved": {
+          "trials": 160,
+          "direct": 76
+        },
+        "reference": {
+          "complete": 72846,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "helper-base",
+        "file": "trials/helper-base-4096.jsonl",
+        "sha256": "5df4263db7030ad499679883d3987f980c52ae181b1d4a27cbdc631c569efbfb",
+        "trials": 80,
+        "quic": 34,
+        "relay": 0,
+        "failed": 46,
+        "wilson95": [
+          32.3,
+          53.4
+        ],
+        "directMedianMs": 8971,
+        "directP95Ms": 10747,
+        "allMedianMs": 11948,
+        "allP95Ms": 11953,
+        "first": 1,
+        "quicByRetry": [
+          2,
+          12,
+          20,
+          0,
+          0
+        ],
+        "captured": 80,
+        "reciprocal": 35,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3530,
+          "meanChecks": 3093.6
+        },
+        "pct": 42.5,
+        "unconverted": 1
+      },
+      "after": {
+        "group": "helper",
+        "file": "trials/helper-4096.jsonl",
+        "sha256": "2bc6e83b3209282a471a95c917d447c50eb17ae3c212210affed7e8ef72a6490",
+        "trials": 80,
+        "quic": 80,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          95.4,
+          100
+        ],
+        "directMedianMs": 5067,
+        "directP95Ms": 9054,
+        "allMedianMs": 5067,
+        "allP95Ms": 9054,
+        "first": 0,
+        "quicByRetry": [
+          18,
+          50,
+          12,
+          0,
+          0
+        ],
+        "captured": 80,
+        "reciprocal": 80,
+        "perEndpoint": {
+          "peakEdges": 7429,
+          "peakTargets": 121,
+          "peakChecks": 7675,
+          "meanChecks": 3795.2
+        },
+        "pct": 100,
+        "unconverted": 0
+      },
+      "replay": {
+        "medium": "helper",
+        "width": 4096,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 129768,
+        "limited": 115632,
+        "complete": 115632,
+        "meanRight": 8770,
+        "idealProbability": 0.8825719666805839,
+        "equalProbability": 0.8825719666805849,
+        "file": "fixtures/helper-4096.jsonl",
+        "sha256": "cbcfc80b59cadebd180c9081a062407515e4f5a7b02b95a1208c5ead20422502"
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 16384,
+      "priorStudy": {
+        "original": {
+          "trials": 400,
+          "direct": 0
+        },
+        "improved": {
+          "trials": 1600,
+          "direct": 75
+        },
+        "reference": {
+          "complete": 24026,
+          "draws": 131072,
+          "meanRight": 3313
+        }
+      },
+      "before": {
+        "group": "helper-base",
+        "file": "trials/helper-base-16384.jsonl",
+        "sha256": "a5ed78c2e2a9cbf1094036b51c4233b587ecefa9e336934adbad42e0c4e9e09f",
+        "trials": 160,
+        "quic": 5,
+        "relay": 0,
+        "failed": 155,
+        "wilson95": [
+          1.3,
+          7.1
+        ],
+        "directMedianMs": 10175,
+        "directP95Ms": 10807,
+        "allMedianMs": 11951,
+        "allP95Ms": 11961,
+        "first": 0,
+        "quicByRetry": [
+          0,
+          1,
+          4,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 5,
+        "perEndpoint": {
+          "peakEdges": 3313,
+          "peakTargets": 70,
+          "peakChecks": 3530,
+          "meanChecks": 3475.6
+        },
+        "pct": 3.13,
+        "unconverted": 0
+      },
+      "after": {
+        "group": "helper",
+        "file": "trials/helper-16384.jsonl",
+        "sha256": "4089804670957ba38953eb82b46726bf7fb2f62b49f2b685addddd30329ae2d3",
+        "trials": 160,
+        "quic": 41,
+        "relay": 0,
+        "failed": 119,
+        "wilson95": [
+          19.5,
+          32.9
+        ],
+        "directMedianMs": 8805,
+        "directP95Ms": 10865,
+        "allMedianMs": 12001,
+        "allP95Ms": 12013,
+        "first": 0,
+        "quicByRetry": [
+          5,
+          12,
+          24,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 42,
+        "perEndpoint": {
+          "peakEdges": 8770,
+          "peakTargets": 121,
+          "peakChecks": 9055,
+          "meanChecks": 8194.8
+        },
+        "pct": 25.63,
+        "unconverted": 1
+      },
+      "replay": {
+        "medium": "helper",
+        "width": 16384,
+        "both": true,
+        "retries": 2,
+        "fixtures": 16,
+        "draws": 131072,
+        "seed": 20261228,
+        "awa": 32541,
+        "limited": 32553,
+        "complete": 54303,
+        "meanRight": 8770,
+        "idealProbability": 0.41450838639586124,
+        "equalProbability": 0.249137134572381,
+        "file": "fixtures/helper-16384.jsonl",
+        "sha256": "b579991c08bb0a071154456fe385d117c2ac68e17727cd22212d8f26f631c830"
+      }
+    }
+  ],
+  "defaults": [
+    {
+      "pool": 1024,
+      "group": "shared",
+      "file": "trials/shared-1024.jsonl",
+      "sha256": "e8313f8e03d6792dc57f7012dd8c8688cae727a11c99628101a1ebb3f1d80788",
+      "trials": 8,
+      "quic": 8,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        67.6,
+        100
+      ],
+      "directMedianMs": 940,
+      "directP95Ms": 1393,
+      "allMedianMs": 940,
+      "allP95Ms": 1393,
+      "first": 8,
+      "quicByRetry": [
+        8,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 8,
+      "reciprocal": 8,
+      "perEndpoint": {
+        "peakEdges": 1680,
+        "peakTargets": 41,
+        "peakChecks": 1688,
+        "meanChecks": 1041.2
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "pool": 2048,
+      "group": "shared",
+      "file": "trials/shared-2048.jsonl",
+      "sha256": "884f74840b95428a341ef8deb0bedca257f46da0032f6f7e282871c1bd1ce3c3",
+      "trials": 8,
+      "quic": 8,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        67.6,
+        100
+      ],
+      "directMedianMs": 1394,
+      "directP95Ms": 2578,
+      "allMedianMs": 1394,
+      "allP95Ms": 2578,
+      "first": 5,
+      "quicByRetry": [
+        8,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 8,
+      "reciprocal": 8,
+      "perEndpoint": {
+        "peakEdges": 2910,
+        "peakTargets": 81,
+        "peakChecks": 2966,
+        "meanChecks": 1691.4
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "pool": 4096,
+      "group": "shared",
+      "file": "trials/shared-4096.jsonl",
+      "sha256": "0ea72ac6c68126482b6e2cb7d15cfae17ce189b78293b294f6b0be3bb8c672c3",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 2607,
+      "directP95Ms": 9456,
+      "allMedianMs": 2607,
+      "allP95Ms": 9456,
+      "first": 1,
+      "quicByRetry": [
+        9,
+        6,
+        1,
+        0,
+        0
+      ],
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 8150,
+        "peakTargets": 121,
+        "peakChecks": 8360,
+        "meanChecks": 3647.9
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "pool": 16384,
+      "group": "shared",
+      "file": "trials/shared-16384.jsonl",
+      "sha256": "6a3d794b2428d4ac015cd394f098c0c7b7c29affddf97dbba51cb2d023ee2621",
+      "trials": 48,
+      "quic": 12,
+      "relay": 36,
+      "failed": 0,
+      "wilson95": [
+        14.9,
+        38.8
+      ],
+      "directMedianMs": 6519,
+      "directP95Ms": 9507,
+      "allMedianMs": 11855,
+      "allP95Ms": 11861,
+      "first": 0,
+      "quicByRetry": [
+        3,
+        7,
+        2,
+        0,
+        0
+      ],
+      "captured": 48,
+      "reciprocal": 13,
+      "perEndpoint": {
+        "peakEdges": 9841,
+        "peakTargets": 121,
+        "peakChecks": 10143,
+        "meanChecks": 8986.1
+      },
+      "pct": 25,
+      "unconverted": 1
+    },
+    {
+      "pool": 1024,
+      "group": "packaged",
+      "file": "trials/packaged-1024.jsonl",
+      "sha256": "efda4c9793faed61372d2ffb59fb7b8985a73263dc6ae4ec2b1457d3410fe598",
+      "trials": 24,
+      "quic": 24,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        86.2,
+        100
+      ],
+      "directMedianMs": 1001,
+      "directP95Ms": 1364,
+      "allMedianMs": 1001,
+      "allP95Ms": 1364,
+      "first": 23,
+      "quicByRetry": [
+        24,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 24,
+      "reciprocal": 24,
+      "perEndpoint": {
+        "peakEdges": 1940,
+        "peakTargets": 81,
+        "peakChecks": 1992,
+        "meanChecks": 933.3
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "pool": 2048,
+      "group": "packaged",
+      "file": "trials/packaged-2048.jsonl",
+      "sha256": "1cfd448f9b6e60d42bcb7746fd43592707b29e50869be64b58588af99506ee5f",
+      "trials": 24,
+      "quic": 24,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        86.2,
+        100
+      ],
+      "directMedianMs": 2166,
+      "directP95Ms": 4881,
+      "allMedianMs": 2166,
+      "allP95Ms": 4881,
+      "first": 9,
+      "quicByRetry": [
+        21,
+        3,
+        0,
+        0,
+        0
+      ],
+      "captured": 24,
+      "reciprocal": 24,
+      "perEndpoint": {
+        "peakEdges": 4651,
+        "peakTargets": 121,
+        "peakChecks": 4719,
+        "meanChecks": 2220.9
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "pool": 4096,
+      "group": "packaged",
+      "file": "trials/packaged-4096.jsonl",
+      "sha256": "e236726f21ae9a03d8452fbbef782413db31ab184258f23a5ea54c64dea4cbb8",
+      "trials": 64,
+      "quic": 63,
+      "relay": 1,
+      "failed": 0,
+      "wilson95": [
+        91.7,
+        99.7
+      ],
+      "directMedianMs": 4741,
+      "directP95Ms": 8677,
+      "allMedianMs": 4741,
+      "allP95Ms": 8866,
+      "first": 15,
+      "quicByRetry": [
+        29,
+        30,
+        4,
+        0,
+        0
+      ],
+      "captured": 64,
+      "reciprocal": 63,
+      "perEndpoint": {
+        "peakEdges": 9841,
+        "peakTargets": 121,
+        "peakChecks": 10143,
+        "meanChecks": 3708.7
+      },
+      "pct": 98.44,
+      "unconverted": 0
+    },
+    {
+      "pool": 16384,
+      "group": "packaged",
+      "file": "trials/packaged-16384.jsonl",
+      "sha256": "e4827027a901357ef87bcc13de28c57163e7a02223fdde696858cc6d7cd23959",
+      "trials": 160,
+      "quic": 53,
+      "relay": 107,
+      "failed": 0,
+      "wilson95": [
+        26.3,
+        40.7
+      ],
+      "directMedianMs": 6731,
+      "directP95Ms": 10764,
+      "allMedianMs": 11853,
+      "allP95Ms": 11860,
+      "first": 2,
+      "quicByRetry": [
+        8,
+        23,
+        22,
+        0,
+        0
+      ],
+      "captured": 160,
+      "reciprocal": 53,
+      "perEndpoint": {
+        "peakEdges": 9841,
+        "peakTargets": 121,
+        "peakChecks": 10143,
+        "meanChecks": 8833.2
+      },
+      "pct": 33.13,
+      "unconverted": 0
+    }
+  ],
+  "streams": [
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-4096-1.json",
+      "sha256": "d6c23c5d08c10563a5e1f7db8c1f1ea98959ed09dac28d438dd60b2ab4f0a189",
+      "sharing": 4096,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 4898,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 4.61,
+      "control95Ms": 16.567
+    },
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-16384-1.json",
+      "sha256": "ec60371cbbb009fa748e536c4e68095f1389e00bfa7def7e350d9e7d76e396f2",
+      "sharing": 16384,
+      "carrier": "quic",
+      "path": "relay",
+      "elapsedMs": 11862
+    },
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-16384-2.json",
+      "sha256": "c4919cdbafee48ef0be9f91c91e72643214b808e77960dd702970f9db5b1ac35",
+      "sharing": 16384,
+      "carrier": "quic",
+      "path": "relay",
+      "elapsedMs": 11856
+    },
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-16384-3.json",
+      "sha256": "58146a130cbfa7727cb702faf495b4493ff81ad4ef67ccede9d84974ab659f06",
+      "sharing": 16384,
+      "carrier": "quic",
+      "path": "relay",
+      "elapsedMs": 11852
+    },
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-16384-4.json",
+      "sha256": "1344de668dc4bd2f543f347a46986dbd986484c0cf949e27b0262882da9e3f1a",
+      "sharing": 16384,
+      "carrier": "quic",
+      "path": "relay",
+      "elapsedMs": 11857
+    },
+    {
+      "mode": "shared",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-shared-16384-5.json",
+      "sha256": "66043881b227c40925c98b4a64cd2eb44a648980c3d5b9550a19f7cfa4aa6d24",
+      "sharing": 16384,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 5045,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 6.421,
+      "control95Ms": 17.831
+    },
+    {
+      "mode": "impaired",
+      "client": "8cc2270c032fe3b3f4cbbb60cb7dc58518b6a9c18fb27918f4373793740f36e7",
+      "file": "streams/media-slow-4096-1.json",
+      "sha256": "72fb1093c7a7f621a422d64fd4dfe6375f77e55d6881f112e6e7b04e88e185d9",
+      "sharing": 4096,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 1813,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7197,
+      "intact": 7194,
+      "requests": 2,
+      "p95Ms": 38.809,
+      "control95Ms": 73.308
+    },
+    {
+      "mode": "file",
+      "client": "46e06c39b55fd5cf21d5b320b1d5766f74a31d5cfca2af3970e21d66bcb91395",
+      "file": "streams/net4-existing.json",
+      "sha256": "a37b43dd34db41607473666e408ece2e3b698595204755a601017e5b95ef9b85",
+      "sharing": 4096,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 413,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.337,
+      "control95Ms": 16.767
+    },
+    {
+      "mode": "helper",
+      "client": "2cad6567802ca3575dcc1914919ec7ff1094754da255cb3c4aa426b7c92e3a19",
+      "file": "streams/net6-continuous1.json",
+      "sha256": "f63ffcabf7f22ae3ccaefc003f19add326e05199d813c123343d0e28ecdc6a64",
+      "sharing": 4096,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 2651,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.359,
+      "control95Ms": 16.631
+    },
+    {
+      "mode": "packaged-file",
+      "client": "33938d70fde6cb0a2d0e78eb3820a1715039501f54416a17aee7280f1865c4c6",
+      "file": "streams/package6-file.json",
+      "sha256": "098dbe6c789ff201502d62d6a10c0dafb0aa1e1bb2b0918be28918af8dd56035",
+      "sharing": 4096,
+      "carrier": "quic",
+      "path": "direct",
+      "elapsedMs": 1780,
+      "localDrops": 0,
+      "blockedNewFlows": true,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.277,
+      "control95Ms": 16.601
+    }
+  ],
+  "resources": [
+    {
+      "mode": "center",
+      "file": "resources/center-256-1.json",
+      "sha256": "9abf965e6492706064ae599cea1686ada96096730626de9264ec5d7c4c735696",
+      "limit": 256,
+      "peakFds": 90,
+      "settledFds": 20,
+      "maxExtraRssKiB": 1156
+    },
+    {
+      "mode": "center",
+      "file": "resources/center-256-2.json",
+      "sha256": "bcf0d597a73f802aace0292294d28564199f00c3bed8df18af230b24243225fc",
+      "limit": 256,
+      "peakFds": 90,
+      "settledFds": 20,
+      "maxExtraRssKiB": 1036
+    },
+    {
+      "mode": "center",
+      "file": "resources/center-256-3.json",
+      "sha256": "f373a57daf88747be8ed63a75589ad34f81dff78baac553f1d76ff7bf7c42e52",
+      "limit": 256,
+      "peakFds": 90,
+      "settledFds": 20,
+      "maxExtraRssKiB": 972
+    },
+    {
+      "mode": "center",
+      "file": "resources/center-4096-1.json",
+      "sha256": "5fc04891d51536b751d83fb1ef90cb79bced683463a86fba6fcc4b5d0b14bc26",
+      "limit": 4096,
+      "peakFds": 141,
+      "settledFds": 20,
+      "maxExtraRssKiB": 1100
+    },
+    {
+      "mode": "center",
+      "file": "resources/center-4096-2.json",
+      "sha256": "290f7989db0d39329cb6730defc31191f5375232a19b28d22a1344badcb2f75f",
+      "limit": 4096,
+      "peakFds": 141,
+      "settledFds": 20,
+      "maxExtraRssKiB": 1032
+    },
+    {
+      "mode": "center",
+      "file": "resources/center-4096-3.json",
+      "sha256": "beca82697aceae630943fa77410bb1c2619e3aba5918c1c311ebc8f13b01b492",
+      "limit": 4096,
+      "peakFds": 141,
+      "settledFds": 20,
+      "maxExtraRssKiB": 1068
+    },
+    {
+      "mode": "file",
+      "file": "resources/file-256-1.json",
+      "sha256": "7b3c033ba2d385fda98719e51d2a0a7d617653183ee196500c561a04faa6cbd6",
+      "limit": 256,
+      "peakFds": 114,
+      "settledFds": 25,
+      "maxExtraRssKiB": 752
+    },
+    {
+      "mode": "file",
+      "file": "resources/file-4096-1.json",
+      "sha256": "ef7e39c59dea7005bb9fca74957d69b159f8e47710ed7d5ef7196260b9be62bc",
+      "limit": 4096,
+      "peakFds": 1224,
+      "settledFds": 25,
+      "maxExtraRssKiB": 2316
+    },
+    {
+      "mode": "withdraw",
+      "file": "resources/withdraw-4096-1.json",
+      "sha256": "35d4701d2587b015e9bd6380c37e71a7869171cbf03e4ff8350c46ed97995854",
+      "limit": 4096,
+      "peakFds": 1224,
+      "settledFds": 25,
+      "maxExtraRssKiB": 2648
+    }
+  ],
+  "disjoint": [
+    {
+      "retries": 0,
+      "path": "relay",
+      "carrier": "h2",
+      "elapsedMs": 3727,
+      "tcpOpens": 1,
+      "udpDatagrams": 1,
+      "observations": {
+        "aEdges": 3321,
+        "bEdges": 3321,
+        "aSent": 3381,
+        "bSent": 3381,
+        "aTargets": 41,
+        "bTargets": 81,
+        "reciprocal": 0,
+        "oneSidedUpperBound": false
+      }
+    },
+    {
+      "retries": 2,
+      "path": "relay",
+      "carrier": "h2",
+      "elapsedMs": 11841,
+      "tcpOpens": 1,
+      "udpDatagrams": 1,
+      "observations": {
+        "aEdges": 9841,
+        "bEdges": 9841,
+        "aSent": 10143,
+        "bSent": 10143,
+        "aTargets": 121,
+        "bTargets": 121,
+        "reciprocal": 0,
+        "oneSidedUpperBound": false
+      }
+    },
+    {
+      "retries": 4,
+      "path": "relay",
+      "carrier": "h2",
+      "elapsedMs": 19954,
+      "tcpOpens": 1,
+      "udpDatagrams": 1,
+      "observations": {
+        "aEdges": 12071,
+        "bEdges": 12071,
+        "aSent": 12485,
+        "bSent": 12485,
+        "aTargets": 167,
+        "bTargets": 189,
+        "reciprocal": 0,
+        "oneSidedUpperBound": false
+      }
+    }
+  ]
+}

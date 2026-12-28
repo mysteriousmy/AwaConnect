@@ -65,7 +65,9 @@ source scripts/build-environment.sh
 
 默认下载到仓库内的 `.dotnet/` 和 `.rust-nightly/`。安装器检查归档摘要，不替换已有的不同工具链。`global.json` 锁定 SDK 11.0.101，工作负载集为 11.0.101.2，自包含运行时为 11.0.1。Rust 交叉构建用 [2026-12-23 的 nightly 组件清单](../scripts/rust-dist.sha256)，包含目标标准库和 `rust-src`。本机不需要另外装全局 Rustup。PowerShell 或其他 shell 中设置的 SDK 环境不一定传递到当前 Bash。
 
-`artifacts/linux-x64/server/` 是独立的 ASP.NET Core 中心。`desktop/AwaConnect` 和 `agent/awaconnect` 是两个不同的 NativeAOT 可执行文件。服务静态链接 Rust 核心。发布包中还包含字体、启动资源和可选的 `web/wwwroot`。保持相对目录结构。运行 `./scripts/demo.sh` 会启动临时环境并打开窗口。退出窗口后演示数据会清理。
+`artifacts/linux-x64/server/` 是独立的 ASP.NET Core 中心。构建暂存目录里的 `desktop/AwaConnect` 和 `agent/awaconnect` 是两个不同的 NativeAOT 可执行文件，服务静态链接 Rust 核心。运行 `./scripts/demo.sh` 会启动临时环境并打开窗口。退出窗口后演示数据会清理。
+
+本地试用包和发布包使用同一条命令 `scripts/awa package desktop linux-x64`，Windows 换成对应的 `win-x64` 或 `win-arm64`。请使用打包器生成的归档，避免直接压缩暂存目录。Windows 和 Linux 桌面包解压到独立文件夹后，主程序 `AwaConnect.exe` 或 `AwaConnect` 位于根目录，旁边是 `agent/`、`fonts/`、可选的 `web/wwwroot/`、系统集成模板 `integration/` 和文档及许可 `help/`。
 
 **无需客户端 Web 控制台的构建**可省略 `wasm-tools` 和 `build-web.sh`，改用 `AWA_WITH_WEB=0 ./scripts/build-desktop.sh linux-x64`。精简包仍需字体。打包时使用 `scripts/awa package desktop linux-x64 --no-web`。如只需要手工运行 Linux 上的纯 Rust CLI，可用下列命令。
 

@@ -168,9 +168,14 @@ internal static partial class Lab
             a.Start();
             Until(a.Online);
             var list = a.Status().A("accesses");
-            Check(list.Length == 7 && list.All(x => x["bound"] == null && x.S("error") == "port_busy"));
+            // The group is atomic, but only the conflicting UDP listener is busy.
+            Check(list.Length == 7 && list.All(x => x["bound"] == null));
+            var failed = list.Single(x => x.S("error") == "port_busy");
+            Check(failed.S("listen") == "127.0.0.1:48010" && failed.At("share").S("protocol") == "udp");
+            Check(list.Count(x => x.S("error") == "bundle_pending") == 6);
         }
         a.Call("enable", new { id = group.Id() });
+        Check(a.Status().A("accesses").Count(x => x["bound"] != null && x["error"] == null) == 7);
         foreach (var cidr in new[] { "192.168.84.1/24", "192.168.84.2/32", "192.168.84.3/32" })
             Ip(pa, "addr", "add", cidr, "dev", "lo");
         const string bind = "192.168.84.1", source = "192.168.84.2";

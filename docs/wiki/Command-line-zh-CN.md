@@ -13,7 +13,7 @@ awaconnect start --name Desk
 awaconnect pair
 ```
 
-手机按[独立配对图解](First-connection-zh-CN.md)扫码并发送请求。终端太窄时，上一条改用 `awaconnect pair --png invite.png`。回到电脑执行 `awaconnect ls` 核对两端的八位配对码。确认后执行 `awaconnect accept 实际配对码`。不认识的设备执行 `awaconnect cancel-pair`。
+手机按[独立配对图解](First-connection-zh-CN.md)扫码。只有 IPv4 时优先回传应答文件，按[手动交换文件](../personal.md#手动交换文件)导入即可。同一可信 Wi-Fi 内也可点「尝试直接发送」并发送请求。终端太窄时，上一条改用 `awaconnect pair --png invite.png`。回到电脑执行 `awaconnect ls` 核对两端的八位配对码。确认后执行 `awaconnect accept 实际配对码`。不认识的设备执行 `awaconnect cancel-pair`。
 
 ```bash
 awaconnect share moonlight --to Phone --for 2h
@@ -36,7 +36,9 @@ awaconnect use Desk Moonlight
 
 ## 有中心账号
 
-使用 `awaconnect auth login.png`，核对中心指纹，输入 `yes` 和隐藏的设备密码。首台设备在管理后台确认。后续设备可由管理设备执行 `awaconnect approve Phone`，输入申请方提供的八位数字。命令行也能用 `awaconnect qr approval --png request.png` 生成确认码图片。
+使用 `awaconnect auth login.png`，核对中心指纹，输入 `yes` 和隐藏的设备密码。首台设备在管理后台确认。后续设备可由管理设备执行 `awaconnect approve Phone`，输入申请方提供的八位数字。
+
+**电脑用 CLI、手机用图形界面**。电脑登录后在等待确认期间执行 `awaconnect qr approval --png request.png`，把生成的 PNG 显示在屏幕上。[管理手机扫码](Personal-mode-zh-CN.md)或从相册识别，核对后点「确认加入」。用完删除图片。
 
 ## 高级选项
 
@@ -46,6 +48,8 @@ awaconnect use Desk Moonlight
 awaconnect ls --json
 printf '%s\n' '{"op":"diagnose"}' | awaconnect request
 ```
+
+使用中心或支持协调的独立辅助节点时，在发起端执行 `awaconnect paths --traversal-retries 2` 设置换端口重试次数。可选 0 到 4 次，默认 2 次，首次另计。连接后用 `awaconnect nat --json` 查看[每轮探测结果](../cli.md#查看中心模式的-ipv4-打洞过程)。
 
 更多用法见[高级命令索引](../cli.md#高级命令索引)。同一台电脑更换 CLI 和图形界面时，保持操作系统账号和数据目录一致。
 

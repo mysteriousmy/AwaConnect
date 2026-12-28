@@ -182,7 +182,11 @@ internal static partial class Lab
         string mode = options.Next();
         bool baseline = options.Flag("--baseline");
         bool parallel = options.Flag("--parallel");
+        bool randomHome = options.Flag("--random-home");
+        string? lease = options.Get("--lease");
         options.End();
+        Check(!randomHome || mode is "stacked-random" or "stacked-random-tcp" or "stacked-tcp" or "stacked-v6");
+        Check(lease == null || randomHome && mode == "stacked-random" && cold == 0 && lease is "home" or "carrier" or "both");
         Check(mode is "public" or "single" or "dual" or "stacked" or "stacked-dependent" or "rewrite" or "collision" or
             "restart" or "dependent" or "blocked" or "disabled" or "cut" or "overlap" or
             "public-dependent" or "one-dependent" or "stacked-random" or "stacked-rewrite" ||
@@ -195,8 +199,8 @@ internal static partial class Lab
         using var scope = new Scope();
         using var c = new Cluster(120, CenterIp, relay: mode != "disabled");
         Dictionary<int, Gateway> gateways = [];
-        int apid = Network(scope, 1, mode, c.Port, delay, loss, gateways);
-        int bpid = Network(scope, 2, mode, c.Port, peerDelay, loss, gateways);
+        int apid = Network(scope, 1, mode, c.Port, delay, loss, gateways, randomHome);
+        int bpid = Network(scope, 2, mode, c.Port, peerDelay, loss, gateways, randomHome, lease);
         Agent a, b;
         Echo echo, udp;
         using (Inside(apid)) a = c.Add("workstation", mode == "restart" ? [] : ["--udp-port", "41001"], Native);
@@ -213,6 +217,8 @@ internal static partial class Lab
             Until(() => TcpReady(a) && TcpReady(b));
         }
         var result = Fields(new { topology = mode, baseline, delayMs = delay, peerDelayMs = peerDelay, lossPercent = loss });
+        if (randomHome) result["randomHome"] = true;
+        if (lease != null) result["lease"] = lease;
         try
         {
             var (service, access, dest) = echo.Link(a, b);
@@ -221,6 +227,7 @@ internal static partial class Lab
             string expected = mode is "blocked" or "dependent" or "one-dependent" or "stacked-dependent"
                 or "stacked-random" or "stacked-v6-filtered" or "stacked-random-tcp"
                 || baseline && (NativeV6(mode) || PunchTcp(mode)) ? "relay" : "direct";
+            if (lease == "both") expected = "direct";
             using (Inside(apid))
             {
                 if (mode == "disabled")
@@ -288,6 +295,11 @@ internal static partial class Lab
                                 client.RoundTrip(RandomBytes(1000));
                                 result["selectiveRevoke"] = true;
                             }
+                        }
+                        if (randomHome && mode == "stacked-random")
+                        {
+                            Check(flow.S("path") == expected);
+                            if (expected == "direct") Check(flow.S("carrier") == "quic" && flow.S("family") == "ipv4");
                         }
                         if (NativeV6(mode) || PunchTcp(mode))
                         {

@@ -74,8 +74,11 @@ async function exercise() {
     }
     return req.continue();
   });
+  // AwAUI also labels the native input for IME. Only the accessibility
+  // mirror owns canvas bounds and data-awaui-focused across focus changes.
+  const mirror = page.locator("[data-awaui-a11y]");
   const node = (name, role = "button") =>
-    page.getByRole(role, {name, exact: typeof name === "string"}).first();
+    mirror.getByRole(role, {name, exact: typeof name === "string"}).first();
   const ready = (name, role) => node(name, role).waitFor({state: "attached"});
   const gone = (name, role) => node(name, role).waitFor({state: "detached"});
   // The AwAUI accessibility tree mirrors canvas nodes, including nested dialogs.
@@ -153,7 +156,7 @@ async function exercise() {
     // Confirm the centered editor belongs to this viewport before issuing a
     // time-limited code or moving the pointer.
     await page.waitForFunction(() => {
-      const field = document.querySelector('[role="textbox"][aria-label="一次性登录码"]');
+      const field = document.querySelector('[data-awaui-a11y] [role="textbox"][aria-label="一次性登录码"]');
       if (!field) return false;
       const mid = parseFloat(field.style.left) + parseFloat(field.style.width) / 2;
       return Math.abs(mid - innerWidth / 2) <= 1;
@@ -185,6 +188,7 @@ async function exercise() {
     const capture = async key => {
       const targets={
         preset:['远程桌面',['应用名称','textbox']],
+        stack:['双栈','双栈与发现',['MTU（选填）','textbox']],
         network:[['本机可路由的私有网段','textbox']],
         peer:[/^(连接此设备|查看共享)$/],
         catalog:['一键连接']
@@ -206,6 +210,17 @@ async function exercise() {
     await ready("本机可路由的私有网段", "textbox");
     await capture("network");
     await click("关闭");
+    if (process.env.AWA_GUIDE_DIR) {
+      const size = page.viewportSize();
+      await page.setViewportSize({width: 1210, height: 1120});
+      await click("添加映射");
+      await click("双机组网");
+      await click("高级选项");
+      await click("双栈与发现");
+      await capture("stack");
+      await click("关闭");
+      await page.setViewportSize(size);
+    }
     await click("我的设备");
     await ready("查看身份");
     await wait(450);

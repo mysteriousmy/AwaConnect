@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | Just a computer and a phone | [Independent pairing](First-connection.md) | A reachable path and access to both screens, at least during approval |
 | Several personal devices | [Windows or Linux](Self-hosting.md), then [Personal mode](Personal-mode.md) | An administrator and a separate device account |
+| Approve a computer without typing a confirmation code | [Use a phone as manager](Personal-mode.md) | A center account and a phone you control |
 | A new Docker host or NAS | [Docker and Compose](Docker.md) | Linux x64 or ARM64 and a reachable DNS name or IP |
 | A friend's device, separate trust policies or custom ports | [Advanced mode](Advanced-mode.md) | Device approval, verified identities and explicit grants |
 | A computer without a desktop | [CLI](Command-line.md) | A CLI archive for that OS and processor |

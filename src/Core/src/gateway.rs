@@ -72,6 +72,38 @@ pub(crate) fn routable(ip: Ipv4Addr) -> bool {
             [0 | 224..=255, _, _, _] | [100, 64..=127, _, _] | [198, 18 | 19, _, _]
         )
 }
+// Apply the same WAN policy before asking IGD for a lease and when
+// checking the lease that any of the three mapping protocols returned.
+fn lease_ip(kind: Transport, ip: Ipv4Addr) -> bool {
+    routable(ip) || (kind == Transport::Udp && crate::direct::internal(IpAddr::V4(ip)))
+}
+
+#[cfg(test)]
+#[test]
+fn only_consented_udp_may_retain_a_first_hop() {
+    for addr in [
+        "100.64.0.9",
+        "100.127.0.1",
+        "192.168.1.2",
+        "172.16.0.1",
+        "10.0.0.2",
+    ] {
+        let ip = addr.parse().unwrap();
+        assert!(lease_ip(Transport::Udp, ip));
+        assert!(!routable(ip));
+        assert!(!lease_ip(Transport::Tcp, ip));
+    }
+    for addr in [
+        "127.0.0.1",
+        "169.254.0.3",
+        "224.0.0.1",
+        "198.18.0.1",
+        "0.0.0.0",
+    ] {
+        assert!(!lease_ip(Transport::Udp, addr.parse().unwrap()));
+    }
+}
+
 struct Lease {
     driver: Driver,
     kind: Transport,
@@ -108,7 +140,9 @@ impl Lease {
         .await;
     }
     async fn check(self, r: &Router) -> Result<Self> {
-        if !matches!(self.endpoint.ip(),IpAddr::V4(ip) if routable(ip)) {
+        // A second NAT may still provide a usable binding. Keep the
+        // consented UDP lease, but never advertise a private WAN as public.
+        if !matches!(self.endpoint.ip(), IpAddr::V4(ip) if lease_ip(self.kind, ip)) {
             self.release(r).await;
             bail!("upstream_nat")
         }
@@ -157,17 +191,28 @@ pub struct Status {
     pub method: Option<&'static str>,
     pub expires: u64,
     pub error: Option<&'static str>,
+    #[serde(rename = "firstHop")]
+    pub first_hop: bool,
 }
 fn notify(node: &Engine, i: usize, l: Option<&Lease>, error: Option<&'static str>) {
     let mut st = node.state();
+    let endpoint = l
+        .map(|v| v.endpoint)
+        .filter(|a| matches!(a.ip(),IpAddr::V4(ip) if routable(ip)));
+    let first_hop = l.is_some() && endpoint.is_none();
     let status = Status {
+        first_hop,
         method: l.map(|v| v.driver.name()),
         expires: l.map_or(0, |v| v.expires),
         error,
     };
-    let endpoint = l.map(|v| v.endpoint);
-    if st.gateway[i].error != error || st.mapped[i] != endpoint {
-        if error.is_some() || endpoint.is_some() {
+    if st.gateway[i].error != error
+        || st.mapped[i] != endpoint
+        || st.gateway[i].first_hop != first_hop
+    {
+        if first_hop {
+            st.event("gateway_first_hop", None);
+        } else if error.is_some() || endpoint.is_some() {
             st.event(error.unwrap_or("gateway_mapped"), None);
         }
         st.offline.due = 0;
@@ -190,6 +235,9 @@ fn desired(node: &Engine, i: usize) -> Option<(String, u16)> {
         return None;
     }
     let port = if i == 0 {
+        if !st.profile.personal.transport.quic() {
+            return None;
+        }
         node.direct.get()?.ports()[0]
     } else {
         if !allowed.tcp || !st.profile.personal.tcp {

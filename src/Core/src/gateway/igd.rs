@@ -267,7 +267,7 @@ impl Service {
             .get("NewExternalIPAddress")
             .context("invalid_gateway")?
             .parse::<Ipv4Addr>()?;
-        ensure!(super::routable(ip), "upstream_nat");
+        ensure!(super::lease_ip(kind, ip), "upstream_nat");
         let any = self.kind == SERVICES[0] && old.is_none();
         if !any {
             self.owns(r, &entry, port).await?;

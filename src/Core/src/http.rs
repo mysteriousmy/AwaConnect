@@ -301,6 +301,36 @@ pub async fn control(identity: &Identity, endpoint: &str, run: &str) -> Result<(
     request.headers_mut().insert("Awa-Path", "tcp-v1".parse()?);
     request
         .headers_mut()
+        .insert("Awa-Traversal", "check-v1".parse()?);
+    request
+        .headers_mut()
+        .insert("Awa-Traversal-Plan", "reciprocal-v2".parse()?);
+    // A second observation reuses the main socket. Even a small router
+    // can handle optional observations without advertising a larger pool.
+    request
+        .headers_mut()
+        .insert("Awa-Traversal-Observer", "shared-v1".parse()?);
+    if cfg!(target_pointer_width = "64") {
+        request
+            .headers_mut()
+            .insert("Awa-Traversal-Pool", "24".parse()?);
+        request
+            .headers_mut()
+            .insert("Awa-Traversal-Adaptive", "1".parse()?);
+        request
+            .headers_mut()
+            .insert("Awa-Traversal-Rotation", "1".parse()?);
+        request
+            .headers_mut()
+            .insert("Awa-Traversal-Single", "1".parse()?);
+        if crate::direct::traversal::expanded_supported() {
+            request
+                .headers_mut()
+                .insert("Awa-Traversal-Mutual", "40".parse()?);
+        }
+    }
+    request
+        .headers_mut()
         .insert("Awa-Features", "personal-v1".parse()?);
     let config = WebSocketConfig::default()
         .read_buffer_size(16 * 1024)

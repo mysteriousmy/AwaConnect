@@ -25,7 +25,7 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 
 | 想做的事 | 建议读这篇 |
 | --- | --- |
-| 没有服务器，先试试电脑和手机 | [手机扫一次，电脑核对配对码](docs/wiki/First-connection-zh-CN.md) |
+| 没有服务器，先试试电脑和手机 | [扫码邀请、确认与应答](docs/wiki/First-connection-zh-CN.md) |
 | 在公司连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
 | 自建服务，统一管理设备 | [Docker Compose 一键部署](docs/wiki/Docker-zh-CN.md) · [Windows 和 Linux 安装向导](docs/wiki/Self-hosting-zh-CN.md) |
 | 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/cli.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
@@ -40,8 +40,8 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 
 | 平台 | 选择哪个包 | 如何启动 |
 | --- | --- | --- |
-| Windows x64 / ARM64 | `win-x64-setup.exe` 或 `win-arm64-setup.exe`，另有便携 ZIP | 安装后启动 AwaConnect。便携版需完整解压，保留同级目录 |
-| Linux x64 / ARM64 | `linux-x64.AppImage`、`.deb` 或 `.tar.gz`，ARM64 同理 | AppImage 添加执行权限。解压版运行 `./desktop/AwaConnect` |
+| Windows x64 / ARM64 | `win-x64-setup.exe` 或 `win-arm64-setup.exe`，另有便携 ZIP | 安装后打开 AwaConnect。便携版先全部解压到单独文件夹，双击里面的 **AwaConnect.exe** |
+| Linux x64 / ARM64 | `linux-x64.AppImage`、`.deb` 或 `.tar.gz`，ARM64 同理 | AppImage 添加执行权限，安装包从应用菜单打开，便携版完整解压到单独文件夹后运行 **`./AwaConnect`** |
 | Arch Linux x64 / ARM64 | `awaconnect-bin-版本号-1-x86_64.pkg.tar.zst` 或 `aarch64` | 下载后用 `sudo pacman -U ./文件名` 安装 |
 | macOS Intel / Apple 芯片 | `osx-universal.dmg` 或通用 ZIP | 拖入「应用程序」。通用包使用临时签名，未经 Apple 公证 |
 | Android | 多数手机选 `android-arm64.apk`，x86-64 设备选 `android-x64.apk` | 核对签名后覆盖安装，保留设备身份和配对 |
@@ -50,14 +50,24 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 | Windows 中心 · x64 / ARM64 | `win-*-server.zip` | Windows 11 或 Server 2022 及以上，运行 `server\awaconnect-server.exe`。无需另装 .NET 或 Wintun |
 | OpenWrt | `openwrt-apk.tar.gz` 含签名安装包，另有六种 ABI 的归档 | 查准确 ABI，按 [LuCI 与 Web 控制台图解](docs/wiki/OpenWrt-zh-CN.md)操作 |
 
+打开桌面界面时会自动启动本机后台，关闭窗口后连接继续保持，重新打开会复用正在运行的后台。便携版请保留主程序旁边的 `agent` 和 `fonts` 文件夹。手动停过已安装的系统服务时，可从界面重新启动。 说明文档和许可证在 `help` 文件夹。
+
 完整桌面版附带可选的本机 Web 控制台，`*-lean.*` 省去这部分资源。两种桌面包都能直接用 CLI。服务中心的管理后台已嵌入服务端程序。
 
 Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Windows 7 SP1 x64 虚拟机已验证安装、直连、Wintun、系统服务和永久防火墙规则。老硬件、驱动和 GPU 的实际可用性需单独确认。Windows 压缩包内的程序关闭了 CFG，可从源码构建保留 CFG 的未压缩版本。详见[实测与平台限制](docs/platforms.md)。
 
+## v0.2 新变化
+
+- **双端 IPv4 随机映射下的直连**。在[双端各两层网关的隔离实验](docs/verification/ipv4-resilient.md)中，每侧 16,384 个端口的映射池，中心协调 640 次，597 次完成 QUIC 直连和 TCP、UDP 应用回显，43 次使用中继。公网表现取决于实际网络。
+- **串流与流量**。中心提供 QUIC 和 HTTP/2 中继。首页能分别看总流量、每台设备的实时上下行，以及 Moonlight 本机入口。
+- **一台电脑连接多部手机**。独立配对可继续添加设备。虚拟组网默认隔离成员，按需开启[允许成员互访](docs/wiki/Advanced-mode-zh-CN.md)，转发和直连使用相同的虚拟 IP。
+
 ## 第一次连接
 
-1. 家中电脑打开「独立配对」，生成邀请二维码并保留邀请窗口。在 Android 上扫码，点「发送配对请求」。
-2. 比对两端的配对码。完全一致才在电脑确认。邀请有效 10 分钟，成功后的配对期限可选 24 小时、7 天或 30 天。
+**有中心时**，建议先[把手机设为管理设备](docs/wiki/Personal-mode-zh-CN.md)。新电脑登录后点「显示确认二维码」，用管理手机扫码、核对指纹并点「确认加入」。不用手输确认码，直接从第 3 步开始。
+
+1. **无中心时**，家中电脑打开「独立配对」，生成邀请二维码并保留邀请窗口，Android 手机扫码。
+2. 若可直达，手机发送请求，核对两边的配对码后在电脑确认。纯 IPv4 跨网时，优先把应答二维码或文件私下发回电脑，电脑导入并核对完整指纹。邀请 10 分钟内有效，配对期限可选 24 小时、7 天或 30 天。
 3. 在家中电脑点「共享此设备」，选择应用，只勾选希望授权的设备。比如电脑已运行 Sunshine，就选「串流」。
 4. 手机会弹出「可用服务」。点「一键连接」，在本机入口核对监听端口后，打开 Moonlight 手动添加 `127.0.0.1:47989`，再在 Sunshine 中确认 PIN。只用应用映射时无需启动系统 VPN。
 
@@ -97,15 +107,15 @@ cd awaconnect-center
 docker compose ps
 ```
 
-已有校验过的 Linux 服务端包，解压后在顶层目录执行 `sh start.sh connect.example.org` 即可。两种方式都会在本机构建镜像、初始化 SQLite 并生成两套密码。使用远程域名时会在所有 IPv4 网卡发布 **7443/TCP 和 UDP**，后台只发布到服务器本机 [127.0.0.1:7450](http://127.0.0.1:7450/)。把 `.secrets/admin` 中的管理员 `admin` 密码和 `.secrets/personal` 中的设备账号 `devices` 密码分别转存到密码管理器。设备首次登录后，在后台核对并批准。
+已有校验过的 Linux 服务端包，解压后在顶层目录执行 `sh start.sh connect.example.org` 即可。两种方式都会在本机构建镜像、初始化 SQLite 并生成两套密码。使用远程域名时会在所有 IPv4 网卡发布 **TCP 7443、UDP 7443 和 UDP 7444**，后台只发布到服务器本机 [127.0.0.1:7450](http://127.0.0.1:7450/)。把 `.secrets/admin` 中的管理员 `admin` 密码和 `.secrets/personal` 中的设备账号 `devices` 密码分别转存到密码管理器。设备首次登录后，在后台核对并批准。
 
-想自己设置站点名、账号、数据库和中继上限，可以将 `example.env` 复制为 `.env`，权限设为 `600`，填好域名、绑定地址和密码，再执行 `docker compose up -d --build --wait`。已有实例沿用原配置。密码文件、外部数据库、单独使用 Docker、可选 QUIC 中继以及升级步骤见 [Docker 图文教程](docs/wiki/Docker-zh-CN.md)。
+想自己设置站点名、账号、数据库和中继上限，可以将 `example.env` 复制为 `.env`，权限设为 `600`，填好域名、绑定地址和密码，再执行 `docker compose up -d --build --wait`。已有实例沿用原配置。密码文件、外部数据库、单独使用 Docker、QUIC 中继设置以及升级步骤见 [Docker 图文教程](docs/wiki/Docker-zh-CN.md)。
 
 ### Windows 或 Linux 直接运行
 
 从解压目录运行 Windows 的 `.\server\awaconnect-server.exe` 或 Linux 的 `./server/awaconnect-server`。默认使用当前工作目录下的 `./data`，在本机浏览器打开 [127.0.0.1:7450](http://127.0.0.1:7450/)。**首次能打开向导的人可以创建管理员。** 初次安装在可信本机或受保护的管理网络完成，远程主机也可以临时用 SSH 转发。
 
-默认使用 SQLite。在高级设置中可选 MySQL、MariaDB、PostgreSQL。填写设备实际可达的地址，勾选允许其他设备连接。常用设备端口为 TCP 7443 和 UDP 7443，管理页面单独走 7450。完整步骤见[带标注的安装教程](docs/wiki/Self-hosting-zh-CN.md)。
+默认使用 SQLite。在高级设置中可选 MySQL、MariaDB、PostgreSQL。填写设备实际可达的地址，勾选允许其他设备连接。新版中心新装默认用 TCP 7443 做设备控制和兼容中继、UDP 7443 做地址探测、UDP 7444 做 QUIC 中继。新版客户端还能复用这个中继端口对照 IPv4 映射，无需第三方服务。管理页面单独走 7450。已有实例可在「实例设置 → QUIC 中继」开启并放行相应 UDP 端口。完整步骤见[带标注的安装教程](docs/wiki/Self-hosting-zh-CN.md)。
 
 ![个人中心管理三台设备和两个应用的授权](docs/wiki/images/center-hero.png)
 

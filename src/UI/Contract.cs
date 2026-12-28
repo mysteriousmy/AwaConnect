@@ -26,11 +26,15 @@ public sealed record Instance(string Endpoint, long Expires)
     [JsonPropertyName("instance")] public string Fingerprint { get; init; } = "";
 }
 public sealed record CatalogNotice(string Id,string Change);
+public readonly record struct PeerTraffic(long Sent,long Received);
 public sealed record PeerContact(long At,string Path,string Carrier,bool QuicOpen,string? Failure=null,
-    bool Interrupted=false,CatalogNotice? Catalog=null);
+    bool Interrupted=false,CatalogNotice? Catalog=null,bool RelayVerified=false,PeerTraffic? Traffic=null);
 public sealed record Device(string Id, string Name, bool Online, bool Trusted, bool Approved, long? LastSeen,
     bool Offline=false,PeerContact? Contact=null,long? PairUntil=null);
-internal readonly record struct PeerStatus(string Text,bool Connected=false,bool Connecting=false,int Streams=0,bool Interrupted=false);
+internal readonly record struct PeerStatus(string Text,bool Connected=false,bool Connecting=false,int Streams=0,bool Interrupted=false,bool Ready=false,bool Verified=false)
+{
+    public bool CanBrowse => Connected || Ready || Verified;
+}
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record Share(int Version, string Instance, string Peer, string Mapping, int Revision, string Name, string Protocol,
     NetworkSpec? Network = null, Bundle? Bundle = null)
@@ -117,7 +121,7 @@ public sealed record NetworkSpec(string Host, string Client, string? Subnet, boo
 public sealed record Bundle(string Id, string App, int Slot);
 public sealed record Offering(string Name, string Mapping, int Revision, string Peer, string Protocol, NetworkSpec? Network,
     string? Preset, int[] Ports, string Code);
-public sealed record Catalog(Offering[] Items);
+public sealed record Catalog(Offering[] Items,string? Path=null,string? Carrier=null);
 public sealed record NetworkPlan(string Id, string Device, string Peer, int Revision, bool Publish, NetworkSpec Network);
 public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, string Local, string Remote, bool Active)
 {
@@ -186,7 +190,7 @@ public sealed record Service(string Id, string Name, string Target, string Proto
     string[] Allow, long Expires, NetworkSpec? Network=null, Bundle? Bundle=null);
 public sealed record Access(string Id, Share Share, string Listen, string? Bound, bool Enabled, string Mode, string? Error, string? Source=null, bool Withdrawn=false);
 public sealed record AccessAttempt(string Route, long At, long? GrantUs, string? Path, long? ChannelUs,
-    long? TargetUs, long? ReplyUs, bool Finished, string? Error);
+    long? TargetUs, long? ReplyUs, bool Finished, string? Error, string? Carrier=null);
 public sealed record QuicPath(long MinRttUs, long Cwnd, int Mtu, long PacketsSent, long PacketsLost, long CongestionEvents);
 public sealed record Session(string Id, string Peer, string Route, string Path, bool Outgoing, string Protocol,
     long Started, long Until, long Sent, long Received, long? RttUs, long SetupUs, string? Family, bool Draining,
@@ -194,9 +198,16 @@ public sealed record Session(string Id, string Peer, string Route, string Path, 
 public sealed record Pressure(int PendingControl, int LiveTasks, int ReadyGlobal, int Workers, int QuicConnections);
 public sealed record Totals(long Sent, long Received, long Dropped, long Failed, long Direct, long Relay);
 public sealed record NatSample(string Mapping, string Filtering, string Reason, long Age);
-public sealed record Ipv4Discovery(string Provider, string State, Dictionary<string,string> Peers);
+public sealed record NatComparison(string State, long Age=0, bool? Preserved=null, bool Active=false);
+public sealed record Observation(string Mapping,int Points,bool Preserved,long Age,bool CanRetry=false);
+public sealed record TraversalRound(int Round,int Sockets,int Candidates,int Sent,int Received,int Changed,string? Pattern,string? PeerMapping,
+    long? PeersMs=null,int PairSent=0,int Paired=0,int CrossSent=0,int CrossReceived=0,string? Strategy=null,int Listening=0,
+    int LocalSockets=0,int LocalSent=0,int LocalListening=0);
+public sealed record TraversalSummary(long At,long Age,bool Outgoing,long? DurationMs,string? Hit,string? Path,TraversalRound[] Rounds,
+    bool Retry=false,int RetryIndex=0,int RetryLimit=0,bool PreparingApp=false,int? CooldownMs=null);
+public sealed record Ipv4Discovery(string Provider, string State, Dictionary<string,string> Peers, bool TcpObservation=false);
 public sealed record NatStatus(bool Enabled, string State, NatSample? Sample, Dictionary<string,NatSample> Peers, bool Observed, bool Mapped,
-    Ipv4Discovery? Ipv4=null);
+    Ipv4Discovery? Ipv4=null, NatComparison? Comparison=null, Observation? Profile=null, TraversalSummary? Traversal=null);
 public sealed record UdpDrops(long Oversized, long Capacity, long Expired, long Closed);
 public sealed record Incident(long At, string Code, string? Route);
 
@@ -207,9 +218,9 @@ public sealed record PersonalAccount(string Account,bool Manager,string[] Member
     long Synced,bool Pending,long Expires,string? Code=null,string? Failure=null);
 public sealed record GatewayInfo(string Ip,string Token,string Local);
 public sealed record HelperState(string Address,string Fingerprint,bool Connected,bool Relay,string[] Active,string[] Observed,
-    bool Coordinated=false,bool ObservedIpv4=false);
+    bool Coordinated=false,bool ObservedIpv4=false,bool Checks=false,int TcpPeers=0);
 public sealed record MappingConsent(string Token,bool Tcp);
-public sealed record MappingStatus(string? Method,long Expires,string? Error);
+public sealed record MappingStatus(string? Method,long Expires,string? Error,bool FirstHop=false);
 public sealed class PersonalSettings
 {
     public bool? Simple { get; init; }
@@ -222,6 +233,7 @@ public sealed class PersonalSettings
     public bool Tcp { get; init; }
     public string? Transport { get; init; }
     public string Carrier { get; init; } = "auto";
+    public int? TraversalRetries { get; init; }
     public int[] TcpPorts { get; init; } = [];
     public bool Pair { get; init; }
     public long? PairUntil { get; init; }
@@ -277,6 +289,8 @@ public sealed class Snapshot
     public string[] ObservedFamilies { get; init; } = [];
     public Pressure? Pressure { get; init; }
     public bool Relay { get; init; }
+    public int? RelayQuicPort { get; init; }
+    public bool RelayQuicDeferred { get; init; }
     public long? PingUs { get; init; }
     public Instance? Center { get; init; }
     public bool AdapterAvailable { get; init; }
@@ -316,6 +330,26 @@ public sealed class Snapshot
     }
     public string Presence(Device peer) => LinkTo(peer).Text;
     public bool PairExpired(Device peer) => Independent && (peer.PairUntil is long until ? until<=Now : Phase=="pair_expired");
+    // Listener readiness is local. An idle relay has no open application
+    // stream, and a directory read alone never verifies a service.
+    internal bool EntryReady(Access entry)
+    {
+        static bool Listening(Access a) => a is {Enabled:true,Withdrawn:false,Bound:not null,Error:null,Source:null,Share.Network:null};
+        if (!Listening(entry)) return false;
+        if (entry.Share.Bundle is not { } bundle) return true;
+        if (!System.Net.IPEndPoint.TryParse(entry.Listen,out var endpoint)) return false;
+        int slots=0;
+        foreach(var route in Accesses)
+        {
+            if (route.Source!=null || route.Share.Peer!=entry.Share.Peer ||
+                route.Share.Bundle is not { } other || other.Id!=bundle.Id || other.App!=bundle.App ||
+                !System.Net.IPEndPoint.TryParse(route.Listen,out var address) || !address.Address.Equals(endpoint.Address)) continue;
+            if (!Listening(route) || route.Share.Revision!=entry.Share.Revision || other.Slot is <0 or >6) return false;
+            slots|=1<<other.Slot;
+        }
+        return slots== (bundle.App switch { "moonlight"=>127,"rdp"=>3,_=>1 });
+    }
+
     private PeerStatus DescribePeer(Device peer)
     {
         if (PairExpired(peer)) return new("配对已过期");
@@ -326,13 +360,13 @@ public sealed class Snapshot
         int streams=0;
         foreach (var s in Sessions)
         {
-            if (s.Peer!=peer.Id) continue;
+            if (s.Peer!=peer.Id || s.Protocol=="catalog") continue;
             if (s.Interrupted) { interrupted=true; continue; }
             if (s.Path=="opening") { opening=true; continue; }
             if (s.Path=="direct") direct=direct==null||direct==s.Carrier?s.Carrier??"":"mixed";
             else if (s.Path=="relay") relay=relay==null||relay==s.Carrier?s.Carrier??"":"mixed";
             else continue;
-            if (s.Protocol!="catalog") ++streams;
+            ++streams;
         }
         var contact=peer.Contact;
         if (direct!=null || relay!=null)
@@ -346,6 +380,10 @@ public sealed class Snapshot
         bool useCached=Personal.Transport is not ("tcp" or "relay");
         if (useCached && contact is { QuicOpen:true, At:>0 }) return new("已连接 · QUIC 直连",Connected:true);
         if (opening) return new(contact is { At:>0 }?"正在重连":"正在连接",Connecting:true);
+        if (!interrupted && Online && peer.Online && Relay && Personal.Transport is not ("tcp" or "quic") &&
+            contact is { At:>0, Path:"relay", RelayVerified:true, Failure:null } &&
+            (Personal.Carrier=="auto" || Personal.Carrier==contact.Carrier))
+            return new("已连通 · "+Labels.Transport("relay",contact.Carrier),Verified:true);
         if (interrupted || useCached && contact?.Interrupted==true) return new("未连接 · 等待网络恢复",Interrupted:true);
         if (contact?.Failure=="connection_lost")
         {
@@ -354,6 +392,9 @@ public sealed class Snapshot
         else if (contact?.Failure!=null) return new("连接失败 · 可重试");
         if (contact is { At:>0 })
         {
+            if ((Online && peer.Online || Independent && peer.Offline) &&
+                Accesses.Any(a=>a.Share.Peer==peer.Id && a.Share.Bundle is null or {Slot:0} && EntryReady(a)))
+                return new("入口就绪 · 按需连接",Ready:true);
             var stamp=Labels.LocalTime(contact.At,Now-contact.At>=86400?"MM-dd HH:mm":"HH:mm");
             return new((peer.Online?"在线":"未连接")+" · 上次 "+Labels.Transport(contact.Path,contact.Carrier)+" "+stamp);
         }
@@ -390,6 +431,9 @@ public sealed record Request(string? Op = null)
     public string? Helper { get; init; }
     public bool? HelperRelay { get; init; }
     public bool? NatCheck { get; init; }
+    public bool? Compare { get; init; }
+    public bool? Retry { get; init; }
+    public int? TraversalRetries { get; init; }
     public string? AutoIpv4 { get; init; }
     public bool? Refresh { get; init; }
     public string? Card { get; init; }

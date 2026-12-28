@@ -1,0 +1,4343 @@
+{
+  "date": "2026-12-28",
+  "platform": "Linux x64, isolated network namespaces; two stacked randomized gateways per side. No live ISP traffic.",
+  "prior": {
+    "file": "ipv4-expanded.json",
+    "sha256": "f4e97bbd8ab8b19e4768495281438615fa154d22ced0a987a0b8de1d26e42c74"
+  },
+  "definitions": {
+    "units": "Times in ms unless suffixed. Wilson intervals use percentage points. KiB and MiB are binary units.",
+    "direct": "Authenticated direct QUIC plus application TCP and UDP. Helper also requires a UDP echo after the helper exits. All attempted application outcomes are counted.",
+    "recording": "Checks are 20-byte probes logged on one side of each fixture. Distinct edges are gateway-translated tuples. Only the direct application flow is a successful trial. Shapes suppress all feedback and are synthetic offline comparisons.",
+    "controls": "previous is the prior local bundle on a shared observer, 4096 then 16384. clean-* uses the original high-resource schedule on a shared observer where applicable. last-* is the final build with descriptor-aware scheduling. limited-* is the first build with the process limit locked at 1024. Other batches are separate and never added to these rates.",
+    "exclusion": "During exploratory concurrent batches, the host ARP overflow counter rose. All three exploratory batches were discarded, including successes, before restarting. No increase was observed in any clean, validation or fixture batch. Counts fixed by manifests before launch."
+  },
+  "primaryTrials": 1680,
+  "confirmationTrials": 776,
+  "builds": {
+    "previous": {
+      "server": "725d63d79418a33ba94b5cc7e5db31e57468c97b97cb2a22a92e83e27d1e7874",
+      "client": "33938d70fde6cb0a2d0e78eb3820a1715039501f54416a17aee7280f1865c4c6",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 144,
+      "start": "2026-12-28T19:51:29+08:00",
+      "end": "2026-12-28T19:54:20+08:00"
+    },
+    "clean-center": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 896,
+      "start": "2026-12-28T19:59:21+08:00",
+      "end": "2026-12-28T20:07:05+08:00",
+      "arpTableFullDelta": 0
+    },
+    "mod-shared": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 16,
+      "start": "2026-12-28T20:04:17+08:00",
+      "end": "2026-12-28T20:06:12+08:00",
+      "arpTableFullDelta": 0
+    },
+    "clean-file": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 416,
+      "start": "2026-12-28T20:07:05+08:00",
+      "end": "2026-12-28T20:09:49+08:00",
+      "arpTableFullDelta": 0
+    },
+    "mod-file": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 16,
+      "start": "2026-12-28T20:06:16+08:00",
+      "end": "2026-12-28T20:07:37+08:00",
+      "arpTableFullDelta": 0
+    },
+    "clean-helper": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 368,
+      "start": "2026-12-28T20:09:49+08:00",
+      "end": "2026-12-28T20:13:04+08:00",
+      "arpTableFullDelta": 0
+    },
+    "mod-helper": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 16,
+      "start": "2026-12-28T20:07:41+08:00",
+      "end": "2026-12-28T20:09:36+08:00",
+      "arpTableFullDelta": 0
+    },
+    "limited-shared": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 32,
+      "start": "2026-12-28T20:08:19+08:00",
+      "end": "2026-12-28T20:11:46+08:00",
+      "arpTableFullDelta": 0
+    },
+    "limited-file": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "4c77ee2f2e469002d6f458ee14f95a142cae391b8fb16497039ea0365d62a0b4",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 32,
+      "start": "2026-12-28T20:11:47+08:00",
+      "end": "2026-12-28T20:14:23+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-coord-low": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 88,
+      "start": "2026-12-28T20:14:26+08:00",
+      "end": "2026-12-28T20:15:28+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-file-low": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "2ccec59995442665ed9a34f875b9dd10cb743b4cb243618f551f7112321de261",
+      "count": 88,
+      "start": "2026-12-28T20:15:28+08:00",
+      "end": "2026-12-28T20:16:27+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-file-mid": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "6e3fb47013f772005d5356df87346c532f15782509cd75307e7700bb1f053b31",
+      "count": 88,
+      "start": "2026-12-28T20:16:27+08:00",
+      "end": "2026-12-28T20:17:17+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-center": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "6e3fb47013f772005d5356df87346c532f15782509cd75307e7700bb1f053b31",
+      "count": 192,
+      "start": "2026-12-28T20:17:17+08:00",
+      "end": "2026-12-28T20:19:15+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-file": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "6e3fb47013f772005d5356df87346c532f15782509cd75307e7700bb1f053b31",
+      "count": 160,
+      "start": "2026-12-28T20:19:15+08:00",
+      "end": "2026-12-28T20:20:23+08:00",
+      "arpTableFullDelta": 0
+    },
+    "last-helper": {
+      "server": "facc735a13aaff569d2a847b07d329183e918093bdd70ab809a8ff30ef3e87b6",
+      "client": "fffb204103c843bc9d9f221af610603af22a16b3fa6131a3ae3c5854db91faae",
+      "harness": "6e3fb47013f772005d5356df87346c532f15782509cd75307e7700bb1f053b31",
+      "count": 160,
+      "start": "2026-12-28T20:20:23+08:00",
+      "end": "2026-12-28T20:22:06+08:00",
+      "arpTableFullDelta": 0
+    }
+  },
+  "comparisons": [
+    {
+      "medium": "center",
+      "pool": 1024,
+      "before": {
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "allMedianMs": 972,
+        "allP95Ms": 2023,
+        "perEndpoint": {
+          "peakEdges": 2470,
+          "peakTargets": 81,
+          "peakChecks": 2524,
+          "meanChecks": 1042.1
+        }
+      },
+      "after": {
+        "group": "clean-center",
+        "file": "trials/clean-center-1024.jsonl",
+        "sha256": "511fda5bf6e639456cf54b5c872b9edb5d8deca881de88e5a256402c21484dfb",
+        "trials": 48,
+        "quic": 48,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          92.6,
+          100
+        ],
+        "directMedianMs": 967,
+        "directP95Ms": 1974,
+        "allMedianMs": 967,
+        "allP95Ms": 1974,
+        "first": 44,
+        "quicByRetry": [
+          48,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 48,
+        "reciprocal": 48,
+        "perEndpoint": {
+          "peakEdges": 2288,
+          "peakTargets": 81,
+          "peakChecks": 2341,
+          "meanChecks": 980
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 2048,
+      "before": {
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "allMedianMs": 2046,
+        "allP95Ms": 4714,
+        "perEndpoint": {
+          "peakEdges": 5911,
+          "peakTargets": 121,
+          "peakChecks": 6067,
+          "meanChecks": 2066.8
+        }
+      },
+      "after": {
+        "group": "clean-center",
+        "file": "trials/clean-center-2048.jsonl",
+        "sha256": "479157709f77e043f9b08d2e70bc620c6c2bdd84ca87a5b12e567d29398fa0a6",
+        "trials": 48,
+        "quic": 48,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          92.6,
+          100
+        ],
+        "directMedianMs": 1974,
+        "directP95Ms": 2221,
+        "allMedianMs": 1974,
+        "allP95Ms": 2221,
+        "first": 21,
+        "quicByRetry": [
+          48,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 48,
+        "reciprocal": 48,
+        "perEndpoint": {
+          "peakEdges": 4400,
+          "peakTargets": 81,
+          "peakChecks": 4455,
+          "meanChecks": 2120.5
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 4096,
+      "before": {
+        "trials": 160,
+        "quic": 158,
+        "relay": 2,
+        "failed": 0,
+        "pct": 98.75,
+        "wilson95": [
+          95.6,
+          99.7
+        ],
+        "allMedianMs": 4852,
+        "allP95Ms": 10051,
+        "perEndpoint": {
+          "peakEdges": 9841,
+          "peakTargets": 121,
+          "peakChecks": 10143,
+          "meanChecks": 4142.1
+        }
+      },
+      "after": {
+        "group": "clean-center",
+        "file": "trials/clean-center-4096.jsonl",
+        "sha256": "691e60375deb1ae5cd4e747c5149987d8a496d9c904ca945269d28ce895ef845",
+        "trials": 160,
+        "quic": 160,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          97.7,
+          100
+        ],
+        "directMedianMs": 2233,
+        "directP95Ms": 2788,
+        "allMedianMs": 2233,
+        "allP95Ms": 2788,
+        "first": 22,
+        "quicByRetry": [
+          157,
+          3,
+          0,
+          0,
+          0
+        ],
+        "captured": 160,
+        "reciprocal": 160,
+        "perEndpoint": {
+          "peakEdges": 9241,
+          "peakTargets": 121,
+          "peakChecks": 9306,
+          "meanChecks": 3930.6
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "center",
+      "pool": 16384,
+      "before": {
+        "trials": 640,
+        "quic": 202,
+        "relay": 438,
+        "failed": 0,
+        "pct": 31.56,
+        "wilson95": [
+          28.1,
+          35.3
+        ],
+        "allMedianMs": 11841,
+        "allP95Ms": 11847,
+        "perEndpoint": {
+          "peakEdges": 9841,
+          "peakTargets": 121,
+          "peakChecks": 10143,
+          "meanChecks": 9020.9
+        }
+      },
+      "after": {
+        "group": "clean-center",
+        "file": "trials/clean-center-16384.jsonl",
+        "sha256": "bce8a4e83e505fb95aab75d8b5c65d9c002b43ef0c23b737438cebe2f4827ebb",
+        "trials": 640,
+        "quic": 597,
+        "relay": 43,
+        "failed": 0,
+        "wilson95": [
+          91.1,
+          95
+        ],
+        "directMedianMs": 5307,
+        "directP95Ms": 10329,
+        "allMedianMs": 5391,
+        "allP95Ms": 11853,
+        "first": 4,
+        "quicByRetry": [
+          142,
+          361,
+          94,
+          0,
+          0
+        ],
+        "captured": 640,
+        "reciprocal": 599,
+        "perEndpoint": {
+          "peakEdges": 25841,
+          "peakTargets": 121,
+          "peakChecks": 26143,
+          "meanChecks": 14134.8
+        },
+        "pct": 93.28,
+        "unconverted": 2
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 1024,
+      "before": {
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "allMedianMs": 1163,
+        "allP95Ms": 1814,
+        "perEndpoint": {
+          "peakEdges": 1975,
+          "peakTargets": 7,
+          "peakChecks": 1990,
+          "meanChecks": 947.8
+        }
+      },
+      "after": {
+        "group": "clean-file",
+        "file": "trials/clean-file-1024.jsonl",
+        "sha256": "8220680025d2bd2859d4a6d85bc7a29bcc815c545e0ae8e4dfc13811857e7319",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 910,
+        "directP95Ms": 1476,
+        "allMedianMs": 910,
+        "allP95Ms": 1476,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 2309,
+          "peakTargets": 7,
+          "peakChecks": 2311,
+          "meanChecks": 919.1
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 2048,
+      "before": {
+        "trials": 48,
+        "quic": 48,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          92.6,
+          100
+        ],
+        "allMedianMs": 2051,
+        "allP95Ms": 3629,
+        "perEndpoint": {
+          "peakEdges": 4229,
+          "peakTargets": 7,
+          "peakChecks": 4253,
+          "meanChecks": 1912
+        }
+      },
+      "after": {
+        "group": "clean-file",
+        "file": "trials/clean-file-2048.jsonl",
+        "sha256": "54675eb9c60344dc7bad4786aa2cb9d34e498ba67b38c634e10f080f06c09d53",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 1399,
+        "directP95Ms": 2096,
+        "allMedianMs": 1399,
+        "allP95Ms": 2096,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 4048,
+          "peakTargets": 7,
+          "peakChecks": 4062,
+          "meanChecks": 1883.2
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 4096,
+      "before": {
+        "trials": 96,
+        "quic": 95,
+        "relay": 0,
+        "failed": 1,
+        "pct": 98.96,
+        "wilson95": [
+          94.3,
+          99.8
+        ],
+        "allMedianMs": 3009,
+        "allP95Ms": 6891,
+        "perEndpoint": {
+          "peakEdges": 8415,
+          "peakTargets": 7,
+          "peakChecks": 8443,
+          "meanChecks": 3322.1
+        }
+      },
+      "after": {
+        "group": "clean-file",
+        "file": "trials/clean-file-4096.jsonl",
+        "sha256": "b420e41bdee3a7aed1a211c13d2c5fd0d2e545b4e2b968c1548bb66795841af7",
+        "trials": 96,
+        "quic": 96,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          96.2,
+          100
+        ],
+        "directMedianMs": 1950,
+        "directP95Ms": 3513,
+        "allMedianMs": 1950,
+        "allP95Ms": 3513,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 96,
+        "reciprocal": 96,
+        "perEndpoint": {
+          "peakEdges": 9924,
+          "peakTargets": 7,
+          "peakChecks": 9929,
+          "meanChecks": 3670.7
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "before": {
+        "trials": 224,
+        "quic": 56,
+        "relay": 0,
+        "failed": 168,
+        "pct": 25,
+        "wilson95": [
+          19.8,
+          31.1
+        ],
+        "allMedianMs": 8846,
+        "allP95Ms": 8862,
+        "perEndpoint": {
+          "peakEdges": 8415,
+          "peakTargets": 7,
+          "peakChecks": 8445,
+          "meanChecks": 7594.5
+        }
+      },
+      "after": {
+        "group": "clean-file",
+        "file": "trials/clean-file-16384.jsonl",
+        "sha256": "14bc5db5148356846398c8160a463434431515d633d008210c4bf8b2e7a3d8cf",
+        "trials": 256,
+        "quic": 207,
+        "relay": 0,
+        "failed": 49,
+        "wilson95": [
+          75.6,
+          85.2
+        ],
+        "directMedianMs": 4936,
+        "directP95Ms": 7756,
+        "allMedianMs": 5530,
+        "allP95Ms": 9010,
+        "first": 0,
+        "quicByRetry": null,
+        "captured": 256,
+        "reciprocal": 207,
+        "perEndpoint": {
+          "peakEdges": 21617,
+          "peakTargets": 7,
+          "peakChecks": 21646,
+          "meanChecks": 13956.8
+        },
+        "pct": 80.86,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 1024,
+      "before": {
+        "trials": 24,
+        "quic": 24,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          86.2,
+          100
+        ],
+        "allMedianMs": 2000,
+        "allP95Ms": 2557,
+        "perEndpoint": {
+          "peakEdges": 1942,
+          "peakTargets": 64,
+          "peakChecks": 1970,
+          "meanChecks": 1018.8
+        }
+      },
+      "after": {
+        "group": "clean-helper",
+        "file": "trials/clean-helper-1024.jsonl",
+        "sha256": "7e1c92d9b2af1eb8f11c33404c44bfab04c8e0912a90b4782b75c032415c0261",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 1915,
+        "directP95Ms": 2027,
+        "allMedianMs": 1915,
+        "allP95Ms": 2027,
+        "first": 5,
+        "quicByRetry": [
+          32,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 1921,
+          "peakTargets": 64,
+          "peakChecks": 1950,
+          "meanChecks": 1117
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 2048,
+      "before": {
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "allMedianMs": 2572,
+        "allP95Ms": 6066,
+        "perEndpoint": {
+          "peakEdges": 4759,
+          "peakTargets": 121,
+          "peakChecks": 4861,
+          "meanChecks": 2216.2
+        }
+      },
+      "after": {
+        "group": "clean-helper",
+        "file": "trials/clean-helper-2048.jsonl",
+        "sha256": "c5c66b89de7a4eb74a0f1f7cb9ec3d334631c18fb1f0ed67238228fcddf83000",
+        "trials": 32,
+        "quic": 32,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          89.3,
+          100
+        ],
+        "directMedianMs": 2089,
+        "directP95Ms": 2288,
+        "allMedianMs": 2089,
+        "allP95Ms": 2288,
+        "first": 4,
+        "quicByRetry": [
+          32,
+          0,
+          0,
+          0,
+          0
+        ],
+        "captured": 32,
+        "reciprocal": 32,
+        "perEndpoint": {
+          "peakEdges": 4932,
+          "peakTargets": 64,
+          "peakChecks": 4960,
+          "meanChecks": 2109.3
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 4096,
+      "before": {
+        "trials": 80,
+        "quic": 80,
+        "relay": 0,
+        "failed": 0,
+        "pct": 100,
+        "wilson95": [
+          95.4,
+          100
+        ],
+        "allMedianMs": 5067,
+        "allP95Ms": 9054,
+        "perEndpoint": {
+          "peakEdges": 7429,
+          "peakTargets": 121,
+          "peakChecks": 7675,
+          "meanChecks": 3795.2
+        }
+      },
+      "after": {
+        "group": "clean-helper",
+        "file": "trials/clean-helper-4096.jsonl",
+        "sha256": "c05c3804e27ccaebc7922dd3ff18d75f2e150b01689d04967763dc1e391638dc",
+        "trials": 80,
+        "quic": 80,
+        "relay": 0,
+        "failed": 0,
+        "wilson95": [
+          95.4,
+          100
+        ],
+        "directMedianMs": 2264,
+        "directP95Ms": 4601,
+        "allMedianMs": 2264,
+        "allP95Ms": 4601,
+        "first": 1,
+        "quicByRetry": [
+          75,
+          5,
+          0,
+          0,
+          0
+        ],
+        "captured": 80,
+        "reciprocal": 80,
+        "perEndpoint": {
+          "peakEdges": 8742,
+          "peakTargets": 104,
+          "peakChecks": 8772,
+          "meanChecks": 3738.8
+        },
+        "pct": 100,
+        "unconverted": 0
+      }
+    },
+    {
+      "medium": "helper",
+      "pool": 16384,
+      "before": {
+        "trials": 160,
+        "quic": 41,
+        "relay": 0,
+        "failed": 119,
+        "pct": 25.63,
+        "wilson95": [
+          19.5,
+          32.9
+        ],
+        "allMedianMs": 12001,
+        "allP95Ms": 12013,
+        "perEndpoint": {
+          "peakEdges": 8770,
+          "peakTargets": 121,
+          "peakChecks": 9055,
+          "meanChecks": 8194.8
+        }
+      },
+      "after": {
+        "group": "clean-helper",
+        "file": "trials/clean-helper-16384.jsonl",
+        "sha256": "ef197492739d05d320fc87c3ab9099532e655a59116c8f0138d1b93fdfd6ee34",
+        "trials": 224,
+        "quic": 210,
+        "relay": 0,
+        "failed": 14,
+        "wilson95": [
+          89.8,
+          96.2
+        ],
+        "directMedianMs": 5440,
+        "directP95Ms": 10492,
+        "allMedianMs": 5525,
+        "allP95Ms": 12133,
+        "first": 0,
+        "quicByRetry": [
+          35,
+          125,
+          50,
+          0,
+          0
+        ],
+        "captured": 224,
+        "reciprocal": 210,
+        "perEndpoint": {
+          "peakEdges": 24770,
+          "peakTargets": 121,
+          "peakChecks": 25056,
+          "meanChecks": 14183
+        },
+        "pct": 93.75,
+        "unconverted": 0
+      }
+    }
+  ],
+  "controls": [
+    {
+      "group": "previous",
+      "file": "trials/previous-4096.jsonl",
+      "sha256": "e0444f313bfbd214d4b45c02306ca277e65971b09dcc2771c0a4222456853039",
+      "trials": 32,
+      "quic": 32,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        89.3,
+        100
+      ],
+      "directMedianMs": 2810,
+      "directP95Ms": 8736,
+      "allMedianMs": 2810,
+      "allP95Ms": 8736,
+      "first": 7,
+      "quicByRetry": [
+        18,
+        12,
+        2,
+        0,
+        0
+      ],
+      "captured": 32,
+      "reciprocal": 32,
+      "perEndpoint": {
+        "peakEdges": 7500,
+        "peakTargets": 121,
+        "peakChecks": 7708,
+        "meanChecks": 3545.9
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "group": "previous",
+      "file": "trials/previous-16384.jsonl",
+      "sha256": "dec4cab100c114109442f790848b243ddf9defd83079793b26d191a79b65bf52",
+      "trials": 112,
+      "quic": 40,
+      "relay": 72,
+      "failed": 0,
+      "wilson95": [
+        27.4,
+        44.9
+      ],
+      "directMedianMs": 6689,
+      "directP95Ms": 10879,
+      "allMedianMs": 11858,
+      "allP95Ms": 11896,
+      "first": 1,
+      "quicByRetry": [
+        4,
+        19,
+        17,
+        0,
+        0
+      ],
+      "captured": 112,
+      "reciprocal": 41,
+      "perEndpoint": {
+        "peakEdges": 9841,
+        "peakTargets": 121,
+        "peakChecks": 10143,
+        "meanChecks": 8821.3
+      },
+      "pct": 35.71,
+      "unconverted": 1
+    }
+  ],
+  "validation": [
+    {
+      "medium": "center",
+      "pool": 16384,
+      "limit": 1024,
+      "group": "limited-shared",
+      "file": "trials/limited-shared-16384.jsonl",
+      "sha256": "4b446f1e0e479456b75a3f4ec1b2cce52df915be8ff7fd1f33972db89f247310",
+      "trials": 32,
+      "quic": 11,
+      "relay": 21,
+      "failed": 0,
+      "wilson95": [
+        20.4,
+        51.7
+      ],
+      "directMedianMs": 9038,
+      "directP95Ms": 10936,
+      "allMedianMs": 11854,
+      "allP95Ms": 11858,
+      "first": 1,
+      "quicByRetry": [
+        1,
+        3,
+        7,
+        0,
+        0
+      ],
+      "captured": 32,
+      "reciprocal": 11,
+      "perEndpoint": {
+        "peakEdges": 9841,
+        "peakTargets": 121,
+        "peakChecks": 10143,
+        "meanChecks": 9196.9
+      },
+      "pct": 34.38,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "limit": 1024,
+      "group": "limited-file",
+      "file": "trials/limited-file-16384.jsonl",
+      "sha256": "c96149b225f69ed5cf58d852cb891cfcec8c763be0153697d40cfff45504461c",
+      "trials": 32,
+      "quic": 4,
+      "relay": 0,
+      "failed": 28,
+      "wilson95": [
+        5,
+        28.1
+      ],
+      "directMedianMs": 4465,
+      "directP95Ms": 7750,
+      "allMedianMs": 8816,
+      "allP95Ms": 8823,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 32,
+      "reciprocal": 5,
+      "perEndpoint": {
+        "peakEdges": 4068,
+        "peakTargets": 7,
+        "peakChecks": 4097,
+        "meanChecks": 3921.3
+      },
+      "pct": 12.5,
+      "unconverted": 1
+    },
+    {
+      "medium": "center",
+      "pool": 4096,
+      "limit": 1024,
+      "group": "last-coord-low",
+      "file": "trials/last-coord-low-4096.jsonl",
+      "sha256": "3b851e69cbbd6c599821bed1fdc5c0f0b4d7f6c7f16422ae0f537195ff9b49a8",
+      "trials": 24,
+      "quic": 24,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        86.2,
+        100
+      ],
+      "directMedianMs": 2130,
+      "directP95Ms": 2470,
+      "allMedianMs": 2130,
+      "allP95Ms": 2470,
+      "first": 2,
+      "quicByRetry": [
+        24,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 24,
+      "reciprocal": 24,
+      "perEndpoint": {
+        "peakEdges": 6350,
+        "peakTargets": 81,
+        "peakChecks": 6406,
+        "meanChecks": 3308.7
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "center",
+      "pool": 16384,
+      "limit": 1024,
+      "group": "last-coord-low",
+      "file": "trials/last-coord-low-16384.jsonl",
+      "sha256": "45b46365c1729c08944bfc9680c7264c0bc28253efbfa5bbbf171ca47ae7474c",
+      "trials": 64,
+      "quic": 61,
+      "relay": 3,
+      "failed": 0,
+      "wilson95": [
+        87.1,
+        98.4
+      ],
+      "directMedianMs": 5398,
+      "directP95Ms": 10725,
+      "allMedianMs": 6126,
+      "allP95Ms": 10943,
+      "first": 1,
+      "quicByRetry": [
+        15,
+        30,
+        16,
+        0,
+        0
+      ],
+      "captured": 64,
+      "reciprocal": 62,
+      "perEndpoint": {
+        "peakEdges": 25841,
+        "peakTargets": 121,
+        "peakChecks": 26143,
+        "meanChecks": 15220.9
+      },
+      "pct": 95.31,
+      "unconverted": 1
+    },
+    {
+      "medium": "file",
+      "pool": 4096,
+      "limit": 1024,
+      "group": "last-file-low",
+      "file": "trials/last-file-low-4096.jsonl",
+      "sha256": "009620bcae6a78172ca59f03bcc6ea1daf332d958d1de6c6e08c0ab26341054f",
+      "trials": 24,
+      "quic": 24,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        86.2,
+        100
+      ],
+      "directMedianMs": 2531,
+      "directP95Ms": 3987,
+      "allMedianMs": 2531,
+      "allP95Ms": 3987,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 24,
+      "reciprocal": 24,
+      "perEndpoint": {
+        "peakEdges": 11504,
+        "peakTargets": 7,
+        "peakChecks": 11746,
+        "meanChecks": 5459
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "limit": 1024,
+      "group": "last-file-low",
+      "file": "trials/last-file-low-16384.jsonl",
+      "sha256": "5faba809a22daa94481aa84ca06330f86a08cc020e0148b17406d6be1e134ad4",
+      "trials": 64,
+      "quic": 25,
+      "relay": 0,
+      "failed": 39,
+      "wilson95": [
+        28.1,
+        51.3
+      ],
+      "directMedianMs": 5816,
+      "directP95Ms": 7647,
+      "allMedianMs": 9009,
+      "allP95Ms": 9063,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 64,
+      "reciprocal": 53,
+      "perEndpoint": {
+        "peakEdges": 20966,
+        "peakTargets": 7,
+        "peakChecks": 21646,
+        "meanChecks": 18139.7
+      },
+      "pct": 39.06,
+      "unconverted": 28
+    },
+    {
+      "medium": "file",
+      "pool": 4096,
+      "limit": 2048,
+      "group": "last-file-mid",
+      "file": "trials/last-file-mid-4096.jsonl",
+      "sha256": "ac1d3b1def93d0b6badc786a2e0d8d1765a2cddcbe607b20439e3b0467d30123",
+      "trials": 24,
+      "quic": 24,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        86.2,
+        100
+      ],
+      "directMedianMs": 2226,
+      "directP95Ms": 3525,
+      "allMedianMs": 2226,
+      "allP95Ms": 3525,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 24,
+      "reciprocal": 24,
+      "perEndpoint": {
+        "peakEdges": 8658,
+        "peakTargets": 7,
+        "peakChecks": 8663,
+        "meanChecks": 4318.9
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "limit": 2048,
+      "group": "last-file-mid",
+      "file": "trials/last-file-mid-16384.jsonl",
+      "sha256": "2fb04856d6985c8d819a6555149c4d63e165d1934012340790fc514774bc9eae",
+      "trials": 64,
+      "quic": 52,
+      "relay": 0,
+      "failed": 12,
+      "wilson95": [
+        70,
+        88.9
+      ],
+      "directMedianMs": 4947,
+      "directP95Ms": 7880,
+      "allMedianMs": 5389,
+      "allP95Ms": 9011,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 64,
+      "reciprocal": 55,
+      "perEndpoint": {
+        "peakEdges": 21225,
+        "peakTargets": 7,
+        "peakChecks": 21646,
+        "meanChecks": 14026.8
+      },
+      "pct": 81.25,
+      "unconverted": 3
+    },
+    {
+      "medium": "center",
+      "pool": 1024,
+      "limit": 4096,
+      "group": "last-center",
+      "file": "trials/last-center-1024.jsonl",
+      "sha256": "f7116d68fcc2371a09f1f5aebb4b72210889997ce838f100747eba47da6c37ee",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 909,
+      "directP95Ms": 2103,
+      "allMedianMs": 909,
+      "allP95Ms": 2103,
+      "first": 13,
+      "quicByRetry": [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 2949,
+        "peakTargets": 81,
+        "peakChecks": 3003,
+        "meanChecks": 1070.9
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "center",
+      "pool": 2048,
+      "limit": 4096,
+      "group": "last-center",
+      "file": "trials/last-center-2048.jsonl",
+      "sha256": "0101ba9623863115566b3ed5a25b9b7d03c33d7bbea5c1b9362b68032fd04a72",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 1426,
+      "directP95Ms": 2114,
+      "allMedianMs": 1426,
+      "allP95Ms": 2114,
+      "first": 8,
+      "quicByRetry": [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 3039,
+        "peakTargets": 81,
+        "peakChecks": 3092,
+        "meanChecks": 1912.8
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "center",
+      "pool": 4096,
+      "limit": 4096,
+      "group": "last-center",
+      "file": "trials/last-center-4096.jsonl",
+      "sha256": "bbdc093739644c8cce99ef87a0a5c7894e0cd5aa8e6cee69c776d3d0aefdafe9",
+      "trials": 32,
+      "quic": 32,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        89.3,
+        100
+      ],
+      "directMedianMs": 2239,
+      "directP95Ms": 2749,
+      "allMedianMs": 2239,
+      "allP95Ms": 2749,
+      "first": 4,
+      "quicByRetry": [
+        31,
+        1,
+        0,
+        0,
+        0
+      ],
+      "captured": 32,
+      "reciprocal": 32,
+      "perEndpoint": {
+        "peakEdges": 10610,
+        "peakTargets": 121,
+        "peakChecks": 10676,
+        "meanChecks": 3999.6
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "center",
+      "pool": 16384,
+      "limit": 4096,
+      "group": "last-center",
+      "file": "trials/last-center-16384.jsonl",
+      "sha256": "8ac1132d4af12e30d6e797ecac695350ad0fbfd2d874f1930d4e03ac28258525",
+      "trials": 128,
+      "quic": 122,
+      "relay": 6,
+      "failed": 0,
+      "wilson95": [
+        90.2,
+        97.8
+      ],
+      "directMedianMs": 5396,
+      "directP95Ms": 10312,
+      "allMedianMs": 5463,
+      "allP95Ms": 10915,
+      "first": 2,
+      "quicByRetry": [
+        28,
+        69,
+        25,
+        0,
+        0
+      ],
+      "captured": 128,
+      "reciprocal": 122,
+      "perEndpoint": {
+        "peakEdges": 25841,
+        "peakTargets": 121,
+        "peakChecks": 26143,
+        "meanChecks": 14379.8
+      },
+      "pct": 95.31,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 1024,
+      "limit": 4096,
+      "group": "last-file",
+      "file": "trials/last-file-1024.jsonl",
+      "sha256": "2b526943495228ebba6ef3220daee8d81717ec59d553cb4e7c88d54d6c294193",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 1162,
+      "directP95Ms": 1829,
+      "allMedianMs": 1162,
+      "allP95Ms": 1829,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 3236,
+        "peakTargets": 7,
+        "peakChecks": 3248,
+        "meanChecks": 1327.7
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 2048,
+      "limit": 4096,
+      "group": "last-file",
+      "file": "trials/last-file-2048.jsonl",
+      "sha256": "7051e8854fa701dbce9ea225502aabf9a2b2d93b6eb9bc6cb3e2e3a3190aba0a",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 1095,
+      "directP95Ms": 1553,
+      "allMedianMs": 1095,
+      "allP95Ms": 1553,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 2353,
+        "peakTargets": 7,
+        "peakChecks": 2364,
+        "meanChecks": 1155.8
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 4096,
+      "limit": 4096,
+      "group": "last-file",
+      "file": "trials/last-file-4096.jsonl",
+      "sha256": "e00c7c404f55438e901e56e530a5f4b4c5d4c3d6bfc2eaeb43f0812ed557cd41",
+      "trials": 32,
+      "quic": 32,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        89.3,
+        100
+      ],
+      "directMedianMs": 1898,
+      "directP95Ms": 2974,
+      "allMedianMs": 1898,
+      "allP95Ms": 2974,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 32,
+      "reciprocal": 32,
+      "perEndpoint": {
+        "peakEdges": 7699,
+        "peakTargets": 7,
+        "peakChecks": 7702,
+        "meanChecks": 3648.3
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "file",
+      "pool": 16384,
+      "limit": 4096,
+      "group": "last-file",
+      "file": "trials/last-file-16384.jsonl",
+      "sha256": "6621e4584b69cb24df9e5318175f45c732afba2911e6e7bf6bfe101686def5a2",
+      "trials": 96,
+      "quic": 89,
+      "relay": 0,
+      "failed": 7,
+      "wilson95": [
+        85.7,
+        96.4
+      ],
+      "directMedianMs": 5009,
+      "directP95Ms": 7228,
+      "allMedianMs": 5348,
+      "allP95Ms": 9002,
+      "first": 0,
+      "quicByRetry": null,
+      "captured": 96,
+      "reciprocal": 89,
+      "perEndpoint": {
+        "peakEdges": 21617,
+        "peakTargets": 7,
+        "peakChecks": 21646,
+        "meanChecks": 12647.3
+      },
+      "pct": 92.71,
+      "unconverted": 0
+    },
+    {
+      "medium": "helper",
+      "pool": 1024,
+      "limit": 4096,
+      "group": "last-helper",
+      "file": "trials/last-helper-1024.jsonl",
+      "sha256": "364791813c40dff5c3a6425d1f05f057215d666429136b269ef32b51f6ceed18",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 1917,
+      "directP95Ms": 2138,
+      "allMedianMs": 1917,
+      "allP95Ms": 2138,
+      "first": 2,
+      "quicByRetry": [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 2552,
+        "peakTargets": 64,
+        "peakChecks": 2579,
+        "meanChecks": 1284.6
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "helper",
+      "pool": 2048,
+      "limit": 4096,
+      "group": "last-helper",
+      "file": "trials/last-helper-2048.jsonl",
+      "sha256": "a02493551c8a6160c8808f0e84b8d36847acbbf3d8b34aceff57fbcea4ec9430",
+      "trials": 16,
+      "quic": 16,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        80.6,
+        100
+      ],
+      "directMedianMs": 1983,
+      "directP95Ms": 2289,
+      "allMedianMs": 1983,
+      "allP95Ms": 2289,
+      "first": 1,
+      "quicByRetry": [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      "captured": 16,
+      "reciprocal": 16,
+      "perEndpoint": {
+        "peakEdges": 3512,
+        "peakTargets": 64,
+        "peakChecks": 3540,
+        "meanChecks": 1886.5
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "helper",
+      "pool": 4096,
+      "limit": 4096,
+      "group": "last-helper",
+      "file": "trials/last-helper-4096.jsonl",
+      "sha256": "5414abeb6b0944b5f450455bd216407a8336f1c7b951e47d4c3dcc2b5921b1a1",
+      "trials": 32,
+      "quic": 32,
+      "relay": 0,
+      "failed": 0,
+      "wilson95": [
+        89.3,
+        100
+      ],
+      "directMedianMs": 2396,
+      "directP95Ms": 4613,
+      "allMedianMs": 2396,
+      "allP95Ms": 4613,
+      "first": 0,
+      "quicByRetry": [
+        30,
+        2,
+        0,
+        0,
+        0
+      ],
+      "captured": 32,
+      "reciprocal": 32,
+      "perEndpoint": {
+        "peakEdges": 9992,
+        "peakTargets": 104,
+        "peakChecks": 10023,
+        "meanChecks": 4237.7
+      },
+      "pct": 100,
+      "unconverted": 0
+    },
+    {
+      "medium": "helper",
+      "pool": 16384,
+      "limit": 4096,
+      "group": "last-helper",
+      "file": "trials/last-helper-16384.jsonl",
+      "sha256": "59bfd688cb94906f9badf23b4e645159492b767a807faf21ff0347830b34f6ba",
+      "trials": 96,
+      "quic": 82,
+      "relay": 0,
+      "failed": 14,
+      "wilson95": [
+        77,
+        91.1
+      ],
+      "directMedianMs": 5292,
+      "directP95Ms": 9269,
+      "allMedianMs": 5942,
+      "allP95Ms": 12158,
+      "first": 0,
+      "quicByRetry": [
+        9,
+        60,
+        13,
+        0,
+        0
+      ],
+      "captured": 96,
+      "reciprocal": 82,
+      "perEndpoint": {
+        "peakEdges": 24770,
+        "peakTargets": 121,
+        "peakChecks": 25056,
+        "meanChecks": 14617.8
+      },
+      "pct": 85.42,
+      "unconverted": 0
+    }
+  ],
+  "replays": [
+    {
+      "medium": "center",
+      "width": 16384,
+      "both": true,
+      "retries": 2,
+      "fixtures": 16,
+      "draws": 131072,
+      "seed": 20261228,
+      "awa": 120124,
+      "limited": 104345,
+      "complete": 104345,
+      "meanRight": 25841,
+      "idealProbability": 0.7934747926861203,
+      "equalProbability": 0.793474792686114,
+      "file": "fixtures/center-16384.jsonl",
+      "sha256": "a6ddce04a60330373c4f9cdb92f74b55e952ad03396d407c7ef832bcec6a8e06"
+    },
+    {
+      "medium": "file",
+      "width": 16384,
+      "both": true,
+      "retries": 2,
+      "fixtures": 16,
+      "draws": 131072,
+      "seed": 20261228,
+      "awa": 108931,
+      "limited": 96059,
+      "complete": 96059,
+      "meanRight": 21617,
+      "idealProbability": 0.7327265016513713,
+      "equalProbability": 0.7327265016513643,
+      "file": "fixtures/file-16384.jsonl",
+      "sha256": "14f9ef556946c97c0ed107346771f409ccfec15324994b4675457dbf86a6b0ad"
+    },
+    {
+      "medium": "helper",
+      "width": 16384,
+      "both": true,
+      "retries": 2,
+      "fixtures": 16,
+      "draws": 131072,
+      "seed": 20261228,
+      "awa": 117890,
+      "limited": 102186,
+      "complete": 102186,
+      "meanRight": 24770,
+      "idealProbability": 0.7795217014391741,
+      "equalProbability": 0.7795217014391671,
+      "file": "fixtures/helper-16384.jsonl",
+      "sha256": "57f41fd29d828514c727be4ad958d4ce1311f48133a16d108f712acdd4c91b8b"
+    }
+  ],
+  "resources": [
+    {
+      "medium": "center",
+      "limit": 256,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 92,
+      "settledFds": 22,
+      "peakChecks": 3513,
+      "peakTargets": 70,
+      "file": "resources/center-256-auto.json",
+      "sha256": "ee6c1e0f93e374226dbaa50b04323077d6af0e46543acad16716cd99b128432a"
+    },
+    {
+      "medium": "center",
+      "limit": 1024,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 542,
+      "settledFds": 22,
+      "peakChecks": 26143,
+      "peakTargets": 121,
+      "file": "resources/center-1024-auto.json",
+      "sha256": "7927050f578ff6f0d8e4ce82240d37109197408202030759982bd0fe0424f2fd"
+    },
+    {
+      "medium": "center",
+      "limit": 2048,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 542,
+      "settledFds": 22,
+      "peakChecks": 26143,
+      "peakTargets": 121,
+      "file": "resources/center-2048-auto.json",
+      "sha256": "3d9ff949f8ad6ad9ca95a1d7d737195a9957550a6b3ac49298b93a233a74b33a"
+    },
+    {
+      "medium": "center",
+      "limit": 4096,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 542,
+      "settledFds": 22,
+      "peakChecks": 26143,
+      "peakTargets": 121,
+      "file": "resources/center-4096-auto.json",
+      "sha256": "00377551150582507d92a0876c0a743597b29c30979b5a4329afa7b9ad1ef2ed"
+    },
+    {
+      "medium": "center",
+      "limit": 4096,
+      "peerRetries": 0,
+      "retries": 0,
+      "withdraw": false,
+      "peakFds": 102,
+      "settledFds": 22,
+      "peakChecks": 3381,
+      "peakTargets": 81,
+      "file": "resources/center-4096-off.json",
+      "sha256": "1d3bc0fbc8293cd87b8d27ac1e9c3f28db45b646c51905a2a63a99cd9f8fd644"
+    },
+    {
+      "medium": "center",
+      "limit": 4096,
+      "peerRetries": 0,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 542,
+      "settledFds": 22,
+      "peakChecks": 26143,
+      "peakTargets": 121,
+      "file": "resources/center-4096-peer-off.json",
+      "sha256": "4dcf2e39e3db0ee9881e1a2bcf7c98438e8a6871bb72028be5a9abf8245fbc16"
+    },
+    {
+      "medium": "file",
+      "limit": 256,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 116,
+      "settledFds": 27,
+      "peakChecks": 675,
+      "peakTargets": 7,
+      "file": "resources/file-256-auto.json",
+      "sha256": "b20b8dca10bdfcd4f4bcbff500458ae83fe0b99bddf2281115a8d0c12cced1b5"
+    },
+    {
+      "medium": "file",
+      "limit": 1024,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 542,
+      "settledFds": 27,
+      "peakChecks": 21648,
+      "peakTargets": 7,
+      "file": "resources/file-1024-auto.json",
+      "sha256": "0c0e7c116ce4943328a6bd0296a4b8a8ea598cc1dc71abc5b793106d53fcd10f"
+    },
+    {
+      "medium": "file",
+      "limit": 2048,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 1246,
+      "settledFds": 27,
+      "peakChecks": 21647,
+      "peakTargets": 7,
+      "file": "resources/file-2048-auto.json",
+      "sha256": "5d900cc598b0d10e6ffd6628b25c5ccd889e13877f6e843710bda1b844240523"
+    },
+    {
+      "medium": "file",
+      "limit": 4096,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 3112,
+      "settledFds": 27,
+      "peakChecks": 21648,
+      "peakTargets": 7,
+      "file": "resources/file-4096-auto.json",
+      "sha256": "f6993c8e5ef8bb1422c86b05bbd04a94aabce92dcab1963f83173b2c0bdaec3e"
+    },
+    {
+      "medium": "file",
+      "limit": 4096,
+      "peerRetries": 0,
+      "retries": 0,
+      "withdraw": false,
+      "peakFds": 60,
+      "settledFds": 27,
+      "peakChecks": 278,
+      "peakTargets": 7,
+      "file": "resources/file-4096-off.json",
+      "sha256": "d900dd96457a97d5e773ac950069c33104e7a96f08e5024187ebcfb2818589ff"
+    },
+    {
+      "medium": "file",
+      "limit": 4096,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": true,
+      "peakFds": 3112,
+      "settledFds": 27,
+      "peakChecks": 21648,
+      "peakTargets": 7,
+      "file": "resources/file-4096-withdraw.json",
+      "sha256": "6faa2bbbbf0b30ac62368a9656d6cf41cab7d8d18cec4e5c4c5969c0d251bfc3"
+    },
+    {
+      "medium": "file",
+      "limit": 1024,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": true,
+      "peakFds": 542,
+      "settledFds": 27,
+      "peakChecks": 21648,
+      "peakTargets": 7,
+      "file": "resources/file-1024-withdraw.json",
+      "sha256": "70cc433218c7d675144e77b79ac8713526cf440afc06238f044ad07f08196165"
+    },
+    {
+      "medium": "helper",
+      "limit": 4096,
+      "peerRetries": 2,
+      "retries": 2,
+      "withdraw": false,
+      "peakFds": 543,
+      "settledFds": 22,
+      "peakChecks": 25055,
+      "peakTargets": 121,
+      "file": "resources/helper-4096-auto.json",
+      "sha256": "6fb879c043eafee547f41b2150e5a288f3496b3b9a4cf7779394cdb49ad5bd11"
+    }
+  ],
+  "streams": [
+    {
+      "medium": "center",
+      "trials": 3,
+      "quic": 3,
+      "relay": 0,
+      "failed": 0,
+      "frames": 3600,
+      "complete": 3600,
+      "intact": 3600,
+      "requests": 0,
+      "localDrops": 0,
+      "p95Ms": [
+        4.679,
+        4.867,
+        4.846
+      ],
+      "file": "streams/center.jsonl",
+      "sha256": "f4a81b3760ec0339712744c5f59c90f1346ae6f57b97c5cdaadb0a0ac6bf62f5"
+    },
+    {
+      "medium": "file",
+      "trials": 3,
+      "quic": 3,
+      "relay": 0,
+      "failed": 0,
+      "frames": 3600,
+      "complete": 3600,
+      "intact": 3600,
+      "requests": 0,
+      "localDrops": 0,
+      "p95Ms": [
+        4.917,
+        4.716,
+        4.777
+      ],
+      "file": "streams/file.jsonl",
+      "sha256": "4f291c69085ecb612485e6ef84c9922205fed85b97342994777bf6304daa432c"
+    },
+    {
+      "medium": "helper",
+      "trials": 3,
+      "quic": 3,
+      "relay": 0,
+      "failed": 0,
+      "frames": 3600,
+      "complete": 3600,
+      "intact": 3600,
+      "requests": 0,
+      "localDrops": 0,
+      "p95Ms": [
+        4.857,
+        4.704,
+        4.62
+      ],
+      "file": "streams/helper.jsonl",
+      "sha256": "a0484682f1424951902ddb83f087ca3eec861fe67b88ee53468af2cfef72dc0d"
+    }
+  ],
+  "checks": [
+    {
+      "name": "disjoint",
+      "path": "relay",
+      "carrier": "h2",
+      "elapsedMs": 11850,
+      "file": "cases/disjoint.json",
+      "sha256": "db5ddc1de153a20b3d22dcff60c6e10a16b418baf80adf900271055a6de4dd6b"
+    },
+    {
+      "name": "interrupt",
+      "elapsedMs": 450,
+      "remaining": 0,
+      "file": "cases/interrupt.json",
+      "sha256": "69ac8f84c7c94ef2b7057792871e5c252537a439db7896d9917407b35b5a7ad3"
+    },
+    {
+      "name": "single",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2237,
+      "file": "cases/single.json",
+      "sha256": "e13f25c4bf066d222f9b2ad0faeee571ef9f9074bdafe06accbad74fb6f0c287"
+    },
+    {
+      "name": "blocked",
+      "path": "relay",
+      "carrier": "h2",
+      "elapsedMs": 12346,
+      "file": "cases/blocked.json",
+      "sha256": "7d3a9211bde29b152c56f55e2c1e3e2b3a4c9d297970c9cc1c52ec483dc535e1"
+    },
+    {
+      "name": "switch",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2117,
+      "file": "cases/switch.json",
+      "sha256": "25016a49a7cbfe073e843050f0fc559e80fea400b31f2fb6a184cd2c608cc4ba"
+    },
+    {
+      "name": "older",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 4741,
+      "file": "cases/older.json",
+      "sha256": "419e1035149817d884422159ef8b81c6c9a822e32da6f9d095eec28ae3c00dae"
+    },
+    {
+      "name": "dedicate",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 1343,
+      "file": "cases/dedicate.json",
+      "sha256": "cb4679ee22240f656b4005467fddf7a0eea14281ef1e32f3851ab1b6711f27e1"
+    },
+    {
+      "name": "control-loss",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2492,
+      "file": "cases/control-loss.json",
+      "sha256": "e27ea8a5e3f26cdd698b63b266184c037eecf1c3ab55926415874d5b710ae2bd"
+    },
+    {
+      "name": "control-delay",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 3330,
+      "file": "cases/control-delay.json",
+      "sha256": "801cd9828051a27ab6afdc5e1c6c75f1e3df802077122c68332482d72ab60203"
+    },
+    {
+      "name": "delay-reply",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 1618,
+      "file": "cases/delay-reply.json",
+      "sha256": "da29e95e4750bb6f95f88c28adfd7b6d246617d120b415f0726eb437b5dffb37"
+    },
+    {
+      "name": "file-open",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2058,
+      "file": "cases/file-open.json",
+      "sha256": "0949bb8d38b063b8f068fba1103f149ec7b0eaeed7105658bfc38d3cff7998ef"
+    },
+    {
+      "name": "updates",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2677,
+      "file": "cases/updates.json",
+      "sha256": "1532aa8dc8227d5d69f3e195e7d7ac2ffd2c27cd4ea0ac6b9c65dc1365f94a1b"
+    },
+    {
+      "name": "file-revoke",
+      "path": "direct",
+      "carrier": "quic",
+      "elapsedMs": 2542,
+      "file": "cases/file-revoke.json",
+      "sha256": "cd3d2bcc552cbecc276b23c44e1b5191e35f37f67d616452cf57437a022e5435"
+    }
+  ],
+  "android": {
+    "settings": {
+      "api": 37,
+      "requestedMiB": 4096,
+      "pageBytes": 16384,
+      "unit": "KiB"
+    },
+    "medians": {
+      "legacy": {
+        "initial": {
+          "count": 3,
+          "uiRows": 3,
+          "uiPss": 111516,
+          "agentPss": 63092,
+          "combinedPss": 174686
+        },
+        "reopen": {
+          "count": 9,
+          "uiRows": 9,
+          "uiPss": 108368,
+          "agentPss": 43668,
+          "combinedPss": 153424
+        },
+        "hidden4": {
+          "count": 9,
+          "uiRows": 8,
+          "uiPss": 107955,
+          "agentPss": 44396,
+          "combinedPss": 152799.5
+        },
+        "hidden12": {
+          "count": 3,
+          "uiRows": 3,
+          "uiPss": 107932,
+          "agentPss": 45277,
+          "combinedPss": 153426
+        },
+        "coldMs": 725,
+        "resumeMs": 47,
+        "hotMs": 45,
+        "agentStable": 3,
+        "uiStable": 2,
+        "lowMemory": [
+          "ui"
+        ]
+      },
+      "new": {
+        "initial": {
+          "count": 3,
+          "uiRows": 3,
+          "uiPss": 114151,
+          "agentPss": 28898,
+          "combinedPss": 143049
+        },
+        "reopen": {
+          "count": 9,
+          "uiRows": 9,
+          "uiPss": 72377,
+          "agentPss": 29560,
+          "combinedPss": 101952
+        },
+        "hidden4": {
+          "count": 9,
+          "uiRows": 9,
+          "uiPss": 72144,
+          "agentPss": 29297,
+          "combinedPss": 101248
+        },
+        "hidden12": {
+          "count": 3,
+          "uiRows": 3,
+          "uiPss": 72554,
+          "agentPss": 30060,
+          "combinedPss": 102666
+        },
+        "coldMs": 595,
+        "resumeMs": 42,
+        "hotMs": 42,
+        "agentStable": 3,
+        "uiStable": 3,
+        "lowMemory": []
+      }
+    },
+    "memory": {
+      "file": "android/pss.json",
+      "sha256": "706678c0e80978c24f8f95225ead9ba7d9e8ac0e12b372ea87d24a1f9bc47a4a"
+    },
+    "apkChecks": [
+      {
+        "scenario": "lab4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "scenario": "granted4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "scenario": "upgrade4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      }
+    ],
+    "lifecycle": [
+      {
+        "androidVersion": 16,
+        "seconds": 24.47,
+        "rounds": 95,
+        "revokeMs": 569.07,
+        "sameAgent": true,
+        "openedTargets": 2,
+        "paths": [
+          "direct",
+          "relay"
+        ],
+        "uiRestart": true,
+        "verifiedPayloadBytes": 1753088,
+        "automatic": true,
+        "onlineSeconds": 1.237,
+        "recoveredSeconds": 1.81,
+        "drainObservedSeconds": 1.829,
+        "targetConnections": 4,
+        "sameIdentity": true,
+        "oldStreamsClosed": true,
+        "credentialsRotated": true,
+        "stillStopped": true,
+        "file": "android/lifecycle-16.json",
+        "sha256": "7abe0f5d55ed65f2fbb7d26e9c0d10ea8bb99ba2e6ac5f02a5477d0e00e2f814"
+      },
+      {
+        "androidVersion": 17,
+        "seconds": 24.76,
+        "rounds": 94,
+        "revokeMs": 379.35,
+        "sameAgent": true,
+        "openedTargets": 2,
+        "paths": [
+          "direct",
+          "relay"
+        ],
+        "uiRestart": true,
+        "verifiedPayloadBytes": 1736704,
+        "automatic": true,
+        "onlineSeconds": 1.267,
+        "recoveredSeconds": 1.486,
+        "drainObservedSeconds": 1.526,
+        "targetConnections": 4,
+        "sameIdentity": true,
+        "oldStreamsClosed": true,
+        "credentialsRotated": true,
+        "stillStopped": true,
+        "file": "android/lifecycle-17.json",
+        "sha256": "9cc8c5b5ec72bb1de2bb07e17d8b29af3decf2b0ae1c9445a608a5664aa91c5c"
+      }
+    ],
+    "repeated": {
+      "memory": {
+        "file": "android/pss-last.json",
+        "sha256": "9b18541509140f653aa92c049eb9e214699d374e0408f438e3a1e0fb71507f29"
+      },
+      "medians": {
+        "legacy": {
+          "initial": {
+            "count": 3,
+            "uiRows": 3,
+            "uiPss": 110572,
+            "agentPss": 62467,
+            "combinedPss": 173039
+          },
+          "reopen": {
+            "count": 9,
+            "uiRows": 9,
+            "uiPss": 103977,
+            "agentPss": 43461,
+            "combinedPss": 148988
+          },
+          "hidden4": {
+            "count": 9,
+            "uiRows": 8,
+            "uiPss": 103886,
+            "agentPss": 43845,
+            "combinedPss": 148254.5
+          },
+          "hidden12": {
+            "count": 3,
+            "uiRows": 2,
+            "uiPss": 107423.5,
+            "agentPss": 45160,
+            "combinedPss": 152474
+          },
+          "coldMs": 348,
+          "resumeMs": 31,
+          "hotMs": 30.5,
+          "agentStable": 3,
+          "uiStable": 2,
+          "lowMemory": [
+            "ui",
+            "ui"
+          ]
+        },
+        "new": {
+          "initial": {
+            "count": 3,
+            "uiRows": 3,
+            "uiPss": 116166,
+            "agentPss": 28170,
+            "combinedPss": 145660
+          },
+          "reopen": {
+            "count": 9,
+            "uiRows": 9,
+            "uiPss": 72900,
+            "agentPss": 28659,
+            "combinedPss": 101932
+          },
+          "hidden4": {
+            "count": 9,
+            "uiRows": 9,
+            "uiPss": 72623,
+            "agentPss": 28647,
+            "combinedPss": 101739
+          },
+          "hidden12": {
+            "count": 3,
+            "uiRows": 3,
+            "uiPss": 73231,
+            "agentPss": 29590,
+            "combinedPss": 102824
+          },
+          "coldMs": 371,
+          "resumeMs": 28,
+          "hotMs": 28,
+          "agentStable": 3,
+          "uiStable": 3,
+          "lowMemory": []
+        }
+      }
+    },
+    "finalLifecycle": [
+      {
+        "androidVersion": 16,
+        "seconds": 20.4,
+        "rounds": 79,
+        "revokeMs": 518.2,
+        "sameAgent": true,
+        "openedTargets": 2,
+        "paths": [
+          "direct",
+          "relay"
+        ],
+        "uiRestart": true,
+        "verifiedPayloadBytes": 1490944,
+        "automatic": true,
+        "onlineSeconds": 1.272,
+        "recoveredSeconds": 1.795,
+        "drainObservedSeconds": 1.813,
+        "targetConnections": 4,
+        "sameIdentity": true,
+        "oldStreamsClosed": true,
+        "credentialsRotated": true,
+        "stillStopped": true,
+        "file": "android/lifecycle-last-16.json",
+        "sha256": "f8d2d1832e39ce5a921936c7bf078de0a89cb5a190ba1ef3cf830f574d791562"
+      },
+      {
+        "androidVersion": 17,
+        "seconds": 20.62,
+        "rounds": 79,
+        "revokeMs": 326.47,
+        "sameAgent": true,
+        "openedTargets": 2,
+        "paths": [
+          "direct",
+          "relay"
+        ],
+        "uiRestart": true,
+        "verifiedPayloadBytes": 1490944,
+        "automatic": true,
+        "onlineSeconds": 1.209,
+        "recoveredSeconds": 1.409,
+        "drainObservedSeconds": 1.429,
+        "targetConnections": 4,
+        "sameIdentity": true,
+        "oldStreamsClosed": true,
+        "credentialsRotated": true,
+        "stillStopped": true,
+        "file": "android/lifecycle-last-17.json",
+        "sha256": "4fc47416b0be9cc8b2be16da9e2a67c395b10a4f143f6e204437dd1e692b7c84"
+      }
+    ],
+    "finalApkChecks": [
+      {
+        "scenario": "lab4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "scenario": "granted4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "scenario": "upgrade4",
+        "repetitions": 3,
+        "serviceRetained": [
+          true,
+          true,
+          true
+        ]
+      }
+    ],
+    "apkSha256": {
+      "oldRegularX64": "c09aed39599f0916d3d76d42c31e3f2e066ef505657535b82b8f791aac27dda4",
+      "firstRegularX64": "b7f2efbc4ab1e3bfa80590dc5ea1ec3d190cb876b8becbae3f298c23fb4bbab9",
+      "finalRegularX64": "999e3467927fb1c6f99a44181cf5fc5e617657fa720051c45ab557886acc3fc2",
+      "arm64": "02e9215f610c5934916c903b2d7147f3aa054193a327327388bedb4067011958",
+      "x64": "14b8055f9a12c56dd803510f18ae6aa6b447ebe8958f96080cc3753830441999"
+    }
+  },
+  "relay": {
+    "notes": "All tests used relay-pinned, encrypted connections with synthetic frames at 120 FPS and 1040-byte video payloads. The deadlines are 120 ms from the start of sending each frame, complete >=80% packets, intact 100%. First full key time starts on media playback. Reported P95s and times are medians of runs. Requests, frame counts, local drops and total bytes are sums. Wire counts are both directions at both center NICs and exclude the separate directory call.",
+    "prototypeBuild": {
+      "before": "2cad6567802ca3575dcc1914919ec7ff1094754da255cb3c4aa426b7c92e3a19",
+      "after": "7ed9c9b4c0ffaa544d4475db7ff9a418f6fd68e39a00e2aa575fd98bb50db087",
+      "server": "725d63d79418a33ba94b5cc7e5db31e57468c97b97cb2a22a92e83e27d1e7874"
+    },
+    "core": [
+      {
+        "key": "h-main",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            182,
+            183,
+            184,
+            185
+          ],
+          "file": "relay/core-h-main-base.jsonl",
+          "sha256": "8b4e46da5cde3753d9fbf2b04fcc30b58bdc803682784b4023953228dfcb446c",
+          "frames": 3000,
+          "complete": 2936,
+          "intact": 2926,
+          "intactInFirstSecond": 526,
+          "firstKeyPackets": 605,
+          "firstFullKeyMs": 380.377,
+          "firstSecondP95Ms": 122.297,
+          "p95Ms": 89.406,
+          "audio95Ms": 31.067,
+          "control95Ms": 61.449,
+          "requests": 30,
+          "dropped": 2488,
+          "setupMs": 856.188,
+          "setupToFirstKeyMs": 1239.251,
+          "directoryMs": 278,
+          "setupWireBytes": 101449,
+          "totalWireBytes": 277061212,
+          "centerWireBytes": 276555370,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            182,
+            183,
+            184,
+            185
+          ],
+          "file": "relay/core-h-main-hz.jsonl",
+          "sha256": "9c63d53ff067236afea8106231a47ae75389566b7141350f83160abe45cd51bf",
+          "frames": 3000,
+          "complete": 3000,
+          "intact": 3000,
+          "intactInFirstSecond": 600,
+          "firstKeyPackets": 900,
+          "firstFullKeyMs": 98.712,
+          "firstSecondP95Ms": 84.771,
+          "p95Ms": 58.892,
+          "audio95Ms": 31.774,
+          "control95Ms": 61.442,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 850.294,
+          "setupToFirstKeyMs": 949.126,
+          "directoryMs": 277,
+          "setupWireBytes": 207129,
+          "totalWireBytes": 273760579,
+          "centerWireBytes": 272725020,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-instant",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183,
+            185
+          ],
+          "file": "relay/core-h-instant-base.jsonl",
+          "sha256": "ea45f54073592fabe5ef68bdc6f7750bd75f39838370b8992fb0b31fc122ac9e",
+          "frames": 1800,
+          "complete": 1698,
+          "intact": 1691,
+          "intactInFirstSecond": 251,
+          "firstKeyPackets": 297,
+          "firstFullKeyMs": 363.679,
+          "firstSecondP95Ms": 135.379,
+          "p95Ms": 99.838,
+          "audio95Ms": 31.042,
+          "control95Ms": 61.404,
+          "requests": 49,
+          "dropped": 4771,
+          "setupMs": 851.073,
+          "setupToFirstKeyMs": 1214.752,
+          "directoryMs": 278,
+          "setupWireBytes": 101272,
+          "totalWireBytes": 168625083,
+          "centerWireBytes": 168321062,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183,
+            185
+          ],
+          "file": "relay/core-h-instant-hz.jsonl",
+          "sha256": "fc73450b15ed832004377b953eab6b0d6a754d0f2ac87d0d690684cf53ef3229",
+          "frames": 1800,
+          "complete": 1800,
+          "intact": 1800,
+          "intactInFirstSecond": 360,
+          "firstKeyPackets": 540,
+          "firstFullKeyMs": 102.396,
+          "firstSecondP95Ms": 91.335,
+          "p95Ms": 58.654,
+          "audio95Ms": 31.018,
+          "control95Ms": 61.367,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 848.321,
+          "setupToFirstKeyMs": 950.717,
+          "directoryMs": 277,
+          "setupWireBytes": 206628,
+          "totalWireBytes": 164249239,
+          "centerWireBytes": 163628781,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-down",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/core-h-down-base.jsonl",
+          "sha256": "e4225a75c85016aa183bdc40aad8e6a0705f8bfaee670a2d0fdf81596c77ca12",
+          "frames": 1200,
+          "complete": 1178,
+          "intact": 1173,
+          "intactInFirstSecond": 213,
+          "firstKeyPackets": 242,
+          "firstFullKeyMs": 360.381,
+          "firstSecondP95Ms": 121.977,
+          "p95Ms": 59.241,
+          "audio95Ms": 32.062,
+          "control95Ms": 61.424,
+          "requests": 12,
+          "dropped": 1006,
+          "setupMs": 847.565,
+          "setupToFirstKeyMs": 1207.945,
+          "directoryMs": 277,
+          "setupWireBytes": 101936,
+          "totalWireBytes": 109775647,
+          "centerWireBytes": 109571775,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/core-h-down-hz.jsonl",
+          "sha256": "12eae8c2e843cf17f2383021aff681de8ce2a98a9fdf17177d80bf8824be19da",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 99.619,
+          "firstSecondP95Ms": 85.279,
+          "p95Ms": 38.381,
+          "audio95Ms": 32.042,
+          "control95Ms": 61.563,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 846.883,
+          "setupToFirstKeyMs": 946.502,
+          "directoryMs": 277,
+          "setupWireBytes": 207622,
+          "totalWireBytes": 108579119,
+          "centerWireBytes": 108163875,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-light",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            171,
+            173
+          ],
+          "file": "relay/core-h-light-base.jsonl",
+          "sha256": "d25188754c38cf7e8bc207e94340aad2d71c9b71c13400bc2a206b44be58d48e",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 74.343,
+          "firstSecondP95Ms": 64.526,
+          "p95Ms": 40.953,
+          "audio95Ms": 18.145,
+          "control95Ms": 31.861,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 445.052,
+          "setupToFirstKeyMs": 519.395,
+          "directoryMs": 141.5,
+          "setupWireBytes": 126622,
+          "totalWireBytes": 29655134,
+          "centerWireBytes": 29401890,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            171,
+            173
+          ],
+          "file": "relay/core-h-light-hz.jsonl",
+          "sha256": "be80fb8fc105d133924f18852316ecf92436962dca058b5305a0245dc187f93c",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 61.394,
+          "firstSecondP95Ms": 49.82,
+          "p95Ms": 39.144,
+          "audio95Ms": 18.263,
+          "control95Ms": 31.908,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 445.244,
+          "setupToFirstKeyMs": 506.637,
+          "directoryMs": 141.5,
+          "setupWireBytes": 219278.5,
+          "totalWireBytes": 29850632,
+          "centerWireBytes": 29412075,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-weak",
+        "before": {
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            175,
+            177
+          ],
+          "file": "relay/core-h-weak-base.jsonl",
+          "sha256": "1503148e48d21a4e50f3167a2f7886848eb7893f3d3c91af2595535d623e095c",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 105.57,
+          "firstSecondP95Ms": 100.371,
+          "p95Ms": 95.908,
+          "audio95Ms": 66.367,
+          "control95Ms": 82.698,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 487.33,
+          "setupToFirstKeyMs": 592.9,
+          "directoryMs": 142,
+          "setupWireBytes": 134804,
+          "totalWireBytes": 8301278,
+          "centerWireBytes": 8031670,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            175,
+            177
+          ],
+          "file": "relay/core-h-weak-hz.jsonl",
+          "sha256": "ab4b99f898285fd87245982d4fc33823f43144e921235fe766f03a6dcd2325d3",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 105.701,
+          "firstSecondP95Ms": 99.946,
+          "p95Ms": 95.947,
+          "audio95Ms": 62.357,
+          "control95Ms": 79.131,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 558.683,
+          "setupToFirstKeyMs": 664.384,
+          "directoryMs": 141.5,
+          "setupWireBytes": 240409,
+          "totalWireBytes": 8516819,
+          "centerWireBytes": 8036001,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-dip",
+        "before": {
+          "settings": {
+            "seconds": 7,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 4000
+          },
+          "seeds": [
+            179,
+            181
+          ],
+          "file": "relay/core-h-dip-base.jsonl",
+          "sha256": "23c6a15fb05aedfd93115b5ccda9638c4f84864a07f34ced479db04eef3d4e79",
+          "frames": 1680,
+          "complete": 1378,
+          "intact": 1377,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 70.423,
+          "firstSecondP95Ms": 56.498,
+          "p95Ms": 239.688,
+          "audio95Ms": 301.835,
+          "control95Ms": 277.96,
+          "requests": 92,
+          "dropped": 11835,
+          "setupMs": 554.158,
+          "setupToFirstKeyMs": 624.581,
+          "directoryMs": 144,
+          "setupWireBytes": 132724.5,
+          "totalWireBytes": 39608323,
+          "centerWireBytes": 39342874,
+          "recoveryMs": [
+            783.3,
+            641.7
+          ]
+        },
+        "after": {
+          "settings": {
+            "seconds": 7,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 4000
+          },
+          "seeds": [
+            179,
+            181
+          ],
+          "file": "relay/core-h-dip-hz.jsonl",
+          "sha256": "5e2453f29ae355558db355b925027d8e70429995292468165f8751052dc5fa15",
+          "frames": 1680,
+          "complete": 1374,
+          "intact": 1374,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 57.023,
+          "firstSecondP95Ms": 43.923,
+          "p95Ms": 237.899,
+          "audio95Ms": 297.703,
+          "control95Ms": 283.287,
+          "requests": 93,
+          "dropped": 11926,
+          "setupMs": 454.475,
+          "setupToFirstKeyMs": 511.498,
+          "directoryMs": 142.5,
+          "setupWireBytes": 235662,
+          "totalWireBytes": 40117359,
+          "centerWireBytes": 39646035,
+          "recoveryMs": [
+            816.7,
+            750
+          ]
+        }
+      },
+      {
+        "key": "q-main",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "quic",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/core-q-main-base.jsonl",
+          "sha256": "c8a88928f08d8ae4914eb89c82b17a367e0a72cb037619b7b8be9483ffccb145",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 59.911,
+          "firstSecondP95Ms": 56.381,
+          "p95Ms": 39.816,
+          "audio95Ms": 32.153,
+          "control95Ms": 61.317,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 848.818,
+          "setupToFirstKeyMs": 908.728,
+          "directoryMs": 297.5,
+          "setupWireBytes": 224553.5,
+          "totalWireBytes": 113242947,
+          "centerWireBytes": 112793840,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "quic",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/core-q-main-hz.jsonl",
+          "sha256": "a2b47fa3111ea23757a52c654a2654b6b34da845750a3fd04187cfea6ba2657f",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 59.419,
+          "firstSecondP95Ms": 58.494,
+          "p95Ms": 44.453,
+          "audio95Ms": 31.82,
+          "control95Ms": 61.351,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 855.292,
+          "setupToFirstKeyMs": 914.711,
+          "directoryMs": 305,
+          "setupWireBytes": 224488,
+          "totalWireBytes": 113452135,
+          "centerWireBytes": 113003159,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-limited",
+        "before": {
+          "settings": {
+            "seconds": 6,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 14000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            173,
+            175
+          ],
+          "file": "relay/core-h-limited-base.jsonl",
+          "sha256": "0460d9df116ddcf7b61b689b02605a34ed23333ebe58a62d92535de1fdbd4702",
+          "frames": 1440,
+          "complete": 1440,
+          "intact": 1440,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 100.077,
+          "firstSecondP95Ms": 89.656,
+          "p95Ms": 89.45,
+          "audio95Ms": 33.781,
+          "control95Ms": 48.244,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 447.633,
+          "setupToFirstKeyMs": 547.71,
+          "directoryMs": 142,
+          "setupWireBytes": 131043.5,
+          "totalWireBytes": 35477718,
+          "centerWireBytes": 35215631,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 6,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 14000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            173,
+            175
+          ],
+          "file": "relay/core-h-limited-hz.jsonl",
+          "sha256": "96c825033dcd7c0cd302a2bd0f0fc59c644c9d16732755051d28391fd5b0d61b",
+          "frames": 1440,
+          "complete": 1440,
+          "intact": 1440,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 101.429,
+          "firstSecondP95Ms": 90.61,
+          "p95Ms": 91.502,
+          "audio95Ms": 32.536,
+          "control95Ms": 47.109,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 449.236,
+          "setupToFirstKeyMs": 550.665,
+          "directoryMs": 141.5,
+          "setupWireBytes": 233067.5,
+          "totalWireBytes": 35708509,
+          "centerWireBytes": 35242374,
+          "recoveryMs": []
+        }
+      }
+    ],
+    "packaged": [
+      {
+        "key": "h-main",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            182,
+            183,
+            184,
+            185
+          ],
+          "file": "relay/portable-h-main-original.jsonl",
+          "sha256": "e950fd0d629e0491afd7155c5e9f3246a633b61b291799cbd9647a7cb00866a0",
+          "frames": 3000,
+          "complete": 2935,
+          "intact": 2926,
+          "intactInFirstSecond": 526,
+          "firstKeyPackets": 605,
+          "firstFullKeyMs": 381.365,
+          "firstSecondP95Ms": 122.694,
+          "p95Ms": 91.291,
+          "audio95Ms": 31.004,
+          "control95Ms": 61.304,
+          "requests": 30,
+          "dropped": 2504,
+          "setupMs": 846.864,
+          "setupToFirstKeyMs": 1229.172,
+          "directoryMs": 278,
+          "setupWireBytes": 102142,
+          "totalWireBytes": 277096655,
+          "centerWireBytes": 276586429,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            182,
+            183,
+            184,
+            185
+          ],
+          "file": "relay/portable-h-main-last.jsonl",
+          "sha256": "10ec358e48d5422c6c9451d7e7b737eb8173df81fb076dde8773c86db56d3e70",
+          "frames": 3000,
+          "complete": 3000,
+          "intact": 3000,
+          "intactInFirstSecond": 600,
+          "firstKeyPackets": 900,
+          "firstFullKeyMs": 99.319,
+          "firstSecondP95Ms": 86.489,
+          "p95Ms": 59.287,
+          "audio95Ms": 31.887,
+          "control95Ms": 61.358,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 848.066,
+          "setupToFirstKeyMs": 947.944,
+          "directoryMs": 276,
+          "setupWireBytes": 208408,
+          "totalWireBytes": 273784584,
+          "centerWireBytes": 272742951,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-instant",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183,
+            185
+          ],
+          "file": "relay/portable-h-instant-original.jsonl",
+          "sha256": "7d2f9b45aed1079f840621c0ef4f20aefd1302ecfe42ad362503f0e2d952cbc2",
+          "frames": 1800,
+          "complete": 1738,
+          "intact": 1731,
+          "intactInFirstSecond": 291,
+          "firstKeyPackets": 308,
+          "firstFullKeyMs": 374.292,
+          "firstSecondP95Ms": 128.456,
+          "p95Ms": 92.695,
+          "audio95Ms": 31.026,
+          "control95Ms": 61.438,
+          "requests": 27,
+          "dropped": 2442,
+          "setupMs": 842.892,
+          "setupToFirstKeyMs": 1217.184,
+          "directoryMs": 277,
+          "setupWireBytes": 102121,
+          "totalWireBytes": 166936829,
+          "centerWireBytes": 166630467,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183,
+            185
+          ],
+          "file": "relay/portable-h-instant-last.jsonl",
+          "sha256": "03a4ad62cd09e1c1adaec016b8d8ca3c5e0c1e5427088b275439a1f3de368ec5",
+          "frames": 1800,
+          "complete": 1800,
+          "intact": 1800,
+          "intactInFirstSecond": 360,
+          "firstKeyPackets": 540,
+          "firstFullKeyMs": 102.831,
+          "firstSecondP95Ms": 94.731,
+          "p95Ms": 63.022,
+          "audio95Ms": 30.994,
+          "control95Ms": 61.311,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 844.582,
+          "setupToFirstKeyMs": 947.119,
+          "directoryMs": 276,
+          "setupWireBytes": 207956,
+          "totalWireBytes": 164309128,
+          "centerWireBytes": 163685564,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-down",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/portable-h-down-original.jsonl",
+          "sha256": "a7338900a3b9238bc6c68e3500ac0424265e6510b4dab74a88667c9f1d0fb55c",
+          "frames": 1200,
+          "complete": 1178,
+          "intact": 1172,
+          "intactInFirstSecond": 212,
+          "firstKeyPackets": 242,
+          "firstFullKeyMs": 360.456,
+          "firstSecondP95Ms": 123.131,
+          "p95Ms": 59.269,
+          "audio95Ms": 31.835,
+          "control95Ms": 61.145,
+          "requests": 12,
+          "dropped": 988,
+          "setupMs": 849.151,
+          "setupToFirstKeyMs": 1209.607,
+          "directoryMs": 277.5,
+          "setupWireBytes": 101081,
+          "totalWireBytes": 109784271,
+          "centerWireBytes": 109582109,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/portable-h-down-last.jsonl",
+          "sha256": "799f3d1c554646554db5ca7b1525b94b3262a48eaf3f3575a9733636edcdb462",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 99.33,
+          "firstSecondP95Ms": 86.374,
+          "p95Ms": 37.726,
+          "audio95Ms": 31.837,
+          "control95Ms": 61.131,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 850.425,
+          "setupToFirstKeyMs": 949.754,
+          "directoryMs": 279,
+          "setupWireBytes": 207893.5,
+          "totalWireBytes": 108579658,
+          "centerWireBytes": 108163871,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-light",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            171,
+            173,
+            175
+          ],
+          "file": "relay/portable-h-light-original.jsonl",
+          "sha256": "c63febca0fe7c4a0ad040da35bb203927ab46324add0d72c413ef8c5848060d0",
+          "frames": 1800,
+          "complete": 1800,
+          "intact": 1800,
+          "intactInFirstSecond": 360,
+          "firstKeyPackets": 390,
+          "firstFullKeyMs": 64.655,
+          "firstSecondP95Ms": 53.565,
+          "p95Ms": 41.35,
+          "audio95Ms": 18.265,
+          "control95Ms": 32.8,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 442.428,
+          "setupToFirstKeyMs": 507.263,
+          "directoryMs": 141,
+          "setupWireBytes": 76486,
+          "totalWireBytes": 44453695,
+          "centerWireBytes": 44223661,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            171,
+            173,
+            175
+          ],
+          "file": "relay/portable-h-light-last.jsonl",
+          "sha256": "4ebd92d65e738f569d280f87b459a47e8ccc007f2fcfcbbc63a8e571c0f4ada1",
+          "frames": 1800,
+          "complete": 1800,
+          "intact": 1800,
+          "intactInFirstSecond": 360,
+          "firstKeyPackets": 390,
+          "firstFullKeyMs": 54.539,
+          "firstSecondP95Ms": 43.108,
+          "p95Ms": 38.528,
+          "audio95Ms": 18.15,
+          "control95Ms": 32.029,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 448.31,
+          "setupToFirstKeyMs": 502.484,
+          "directoryMs": 142,
+          "setupWireBytes": 183153,
+          "totalWireBytes": 44789097,
+          "centerWireBytes": 44213879,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-weak",
+        "before": {
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            175,
+            177
+          ],
+          "file": "relay/portable-h-weak-original.jsonl",
+          "sha256": "7555cd5c47cc6e8fdd633a2ebe607b799dd423eb65d1df13c06e44e02b516b0e",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 104.959,
+          "firstSecondP95Ms": 99.071,
+          "p95Ms": 94.932,
+          "audio95Ms": 66.647,
+          "control95Ms": 82.859,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 483.398,
+          "setupToFirstKeyMs": 588.357,
+          "directoryMs": 142.5,
+          "setupWireBytes": 91503.5,
+          "totalWireBytes": 8299766,
+          "centerWireBytes": 8116759,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            175,
+            177
+          ],
+          "file": "relay/portable-h-weak-last.jsonl",
+          "sha256": "2b832d3139022aae90e0a0c2aca4b7be732564ce99d11ae595b728ce762a1a4e",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 104.761,
+          "firstSecondP95Ms": 101.313,
+          "p95Ms": 97.176,
+          "audio95Ms": 61.326,
+          "control95Ms": 77.243,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 564.801,
+          "setupToFirstKeyMs": 669.562,
+          "directoryMs": 146,
+          "setupWireBytes": 182697.5,
+          "totalWireBytes": 8511946,
+          "centerWireBytes": 8146551,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-dip",
+        "before": {
+          "settings": {
+            "seconds": 7,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 4000
+          },
+          "seeds": [
+            179,
+            181
+          ],
+          "file": "relay/portable-h-dip-original.jsonl",
+          "sha256": "c6fe47b11244bd383e49ed5b739e8e4ee7934de51285b3c24af88516f7e33338",
+          "frames": 1680,
+          "complete": 1375,
+          "intact": 1375,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 68.866,
+          "firstSecondP95Ms": 56.167,
+          "p95Ms": 246.611,
+          "audio95Ms": 318.161,
+          "control95Ms": 278.099,
+          "requests": 90,
+          "dropped": 11662,
+          "setupMs": 453.037,
+          "setupToFirstKeyMs": 521.903,
+          "directoryMs": 142.5,
+          "setupWireBytes": 75775,
+          "totalWireBytes": 39747022,
+          "centerWireBytes": 39595472,
+          "recoveryMs": [
+            675,
+            741.7
+          ]
+        },
+        "after": {
+          "settings": {
+            "seconds": 7,
+            "key": 130,
+            "packets": 10,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": true,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 30000,
+            "loss": 0.3,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 4000
+          },
+          "seeds": [
+            179,
+            181
+          ],
+          "file": "relay/portable-h-dip-last.jsonl",
+          "sha256": "46e46d54853b9e1a3db9ca9c7dd983816d18e112107db9a768895b7438e33820",
+          "frames": 1680,
+          "complete": 1379,
+          "intact": 1379,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 260,
+          "firstFullKeyMs": 55.699,
+          "firstSecondP95Ms": 43.144,
+          "p95Ms": 217.839,
+          "audio95Ms": 324.1,
+          "control95Ms": 295.472,
+          "requests": 93,
+          "dropped": 11915,
+          "setupMs": 451.841,
+          "setupToFirstKeyMs": 507.54,
+          "directoryMs": 142.5,
+          "setupWireBytes": 183385,
+          "totalWireBytes": 40164863,
+          "centerWireBytes": 39798093,
+          "recoveryMs": [
+            750,
+            641.7
+          ]
+        }
+      },
+      {
+        "key": "q-main",
+        "before": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "quic",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/portable-q-main-original.jsonl",
+          "sha256": "2aa2c818be62476ee1c1964fa413a02ad07656b982752d55726922d1382783c9",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 58.513,
+          "firstSecondP95Ms": 56.21,
+          "p95Ms": 42.796,
+          "audio95Ms": 31.793,
+          "control95Ms": 61.284,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 856.995,
+          "setupToFirstKeyMs": 915.507,
+          "directoryMs": 294,
+          "setupWireBytes": 223987.5,
+          "totalWireBytes": 113153570,
+          "centerWireBytes": 112705595,
+          "recoveryMs": []
+        },
+        "after": {
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "quic",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            181,
+            183
+          ],
+          "file": "relay/portable-q-main-last.jsonl",
+          "sha256": "178efc91fb3d00d2a9aac13737c9053584d5637639b270131ea32937c0cffb94",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 55.976,
+          "firstSecondP95Ms": 55.775,
+          "p95Ms": 39.653,
+          "audio95Ms": 31.799,
+          "control95Ms": 61.26,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 849.135,
+          "setupToFirstKeyMs": 905.111,
+          "directoryMs": 293,
+          "setupWireBytes": 225494,
+          "totalWireBytes": 113555852,
+          "centerWireBytes": 113104864,
+          "recoveryMs": []
+        }
+      }
+    ],
+    "mixed": [
+      {
+        "previousComponent": "client",
+        "settings": {
+          "seconds": 5,
+          "key": 180,
+          "packets": 40,
+          "feedback": true,
+          "family": "ipv4",
+          "path": "relay",
+          "relay": "h2",
+          "downlink": false,
+          "shapeSetup": false,
+          "videoLast": false,
+          "delay": 30,
+          "initialDelay": 30,
+          "step": 0,
+          "kbit": 120000,
+          "loss": 0,
+          "limit": 200,
+          "congestion": "auto",
+          "dip": 0
+        },
+        "seeds": [
+          191
+        ],
+        "file": "relay/portable-compat-client.jsonl",
+        "sha256": "215f67a34e47b13f670c13f1de5bff1645c4c97b8eb2fbba1d71d6c780249c52",
+        "frames": 600,
+        "complete": 586,
+        "intact": 585,
+        "intactInFirstSecond": 105,
+        "firstKeyPackets": 121,
+        "firstFullKeyMs": 375.385,
+        "firstSecondP95Ms": 122.558,
+        "p95Ms": 91.054,
+        "audio95Ms": 30.968,
+        "control95Ms": 60.976,
+        "requests": 6,
+        "dropped": 494,
+        "setupMs": 841.692,
+        "setupToFirstKeyMs": 1217.077,
+        "directoryMs": 278,
+        "setupWireBytes": 102540,
+        "totalWireBytes": 55463410,
+        "centerWireBytes": 55360870,
+        "recoveryMs": []
+      },
+      {
+        "previousComponent": "host",
+        "settings": {
+          "seconds": 5,
+          "key": 180,
+          "packets": 40,
+          "feedback": true,
+          "family": "ipv4",
+          "path": "relay",
+          "relay": "h2",
+          "downlink": false,
+          "shapeSetup": false,
+          "videoLast": false,
+          "delay": 30,
+          "initialDelay": 30,
+          "step": 0,
+          "kbit": 120000,
+          "loss": 0,
+          "limit": 200,
+          "congestion": "auto",
+          "dip": 0
+        },
+        "seeds": [
+          191
+        ],
+        "file": "relay/portable-compat-host.jsonl",
+        "sha256": "4e5960d4617854b4d78bdfb058da0d5d89aec2ae41389bdc868e794044717713",
+        "frames": 600,
+        "complete": 587,
+        "intact": 584,
+        "intactInFirstSecond": 104,
+        "firstKeyPackets": 121,
+        "firstFullKeyMs": 392.592,
+        "firstSecondP95Ms": 123.445,
+        "p95Ms": 93.115,
+        "audio95Ms": 32.582,
+        "control95Ms": 65.12,
+        "requests": 6,
+        "dropped": 494,
+        "setupMs": 843.998,
+        "setupToFirstKeyMs": 1236.59,
+        "directoryMs": 276,
+        "setupWireBytes": 102801,
+        "totalWireBytes": 55416908,
+        "centerWireBytes": 55314107,
+        "recoveryMs": []
+      },
+      {
+        "previousComponent": "center",
+        "settings": {
+          "seconds": 5,
+          "key": 180,
+          "packets": 40,
+          "feedback": true,
+          "family": "ipv4",
+          "path": "relay",
+          "relay": "h2",
+          "downlink": false,
+          "shapeSetup": false,
+          "videoLast": false,
+          "delay": 30,
+          "initialDelay": 30,
+          "step": 0,
+          "kbit": 120000,
+          "loss": 0,
+          "limit": 200,
+          "congestion": "auto",
+          "dip": 0
+        },
+        "seeds": [
+          191
+        ],
+        "file": "relay/portable-compat-center.jsonl",
+        "sha256": "6ac2038eb95cc07faa9c04a4e7188a909e16d60da52c7b872c745beb6db00555",
+        "frames": 600,
+        "complete": 600,
+        "intact": 600,
+        "intactInFirstSecond": 120,
+        "firstKeyPackets": 180,
+        "firstFullKeyMs": 98.338,
+        "firstSecondP95Ms": 88.045,
+        "p95Ms": 64.713,
+        "audio95Ms": 32.598,
+        "control95Ms": 65.322,
+        "requests": 0,
+        "dropped": 0,
+        "setupMs": 844.801,
+        "setupToFirstKeyMs": 943.139,
+        "directoryMs": 276,
+        "setupWireBytes": 209251,
+        "totalWireBytes": 54709971,
+        "centerWireBytes": 54500720,
+        "recoveryMs": []
+      }
+    ],
+    "sampleSizes": [
+      {
+        "key": "h-main",
+        "smaller": {
+          "kib": 0,
+          "agent": "7ce8b4618ca63b4210a8f798823d3ac770fc136628a3ccea55fc6daf9e0e6266",
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            191,
+            193
+          ],
+          "file": "relay/core-h-main-sample-hs0.jsonl",
+          "sha256": "dc3c480bce4d2925575656a5c908d7ba2f3e80bebd96378a4dbcdf80963cbee4",
+          "frames": 1200,
+          "complete": 1172,
+          "intact": 1170,
+          "intactInFirstSecond": 210,
+          "firstKeyPackets": 242,
+          "firstFullKeyMs": 376.734,
+          "firstSecondP95Ms": 122.661,
+          "p95Ms": 91.362,
+          "audio95Ms": 31.022,
+          "control95Ms": 61.364,
+          "requests": 12,
+          "dropped": 999,
+          "setupMs": 848.663,
+          "setupToFirstKeyMs": 1225.397,
+          "directoryMs": 276.5,
+          "setupWireBytes": 101611.5,
+          "totalWireBytes": 110844651,
+          "centerWireBytes": 110641428,
+          "recoveryMs": []
+        },
+        "larger": {
+          "kib": 32,
+          "agent": "dde97226879d448a7c364543f061f6de631f461dae39d8b8e3a2fceb369823ad",
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": false,
+            "videoLast": false,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            191,
+            193
+          ],
+          "file": "relay/core-h-main-sample-hs32.jsonl",
+          "sha256": "b1b3ff1b5505b9de294af719a400e74bb2107ace396dca896e36216c748e4291",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 107.203,
+          "firstSecondP95Ms": 96.489,
+          "p95Ms": 67.534,
+          "audio95Ms": 31.739,
+          "control95Ms": 61.309,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 853.354,
+          "setupToFirstKeyMs": 960.558,
+          "directoryMs": 277.5,
+          "setupWireBytes": 173134,
+          "totalWireBytes": 109447977,
+          "centerWireBytes": 109101709,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-instant",
+        "smaller": {
+          "kib": 32,
+          "agent": "dde97226879d448a7c364543f061f6de631f461dae39d8b8e3a2fceb369823ad",
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            195,
+            196
+          ],
+          "file": "relay/core-h-instant-sample-hs32.jsonl",
+          "sha256": "f098745ed7526bb41c7b77c4bebe54edc87473a22f62bda14015487cbfebb57c",
+          "frames": 1200,
+          "complete": 1198,
+          "intact": 1198,
+          "intactInFirstSecond": 238,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 109.104,
+          "firstSecondP95Ms": 103.768,
+          "p95Ms": 71.534,
+          "audio95Ms": 31.464,
+          "control95Ms": 61.386,
+          "requests": 1,
+          "dropped": 0,
+          "setupMs": 849.379,
+          "setupToFirstKeyMs": 958.483,
+          "directoryMs": 276.5,
+          "setupWireBytes": 171156,
+          "totalWireBytes": 109761197,
+          "centerWireBytes": 109418885,
+          "recoveryMs": []
+        },
+        "larger": {
+          "kib": 48,
+          "agent": "8c3ac07783efe7b0ec01acd11d55f0816f8e261ccfa88ffe794d123a7964f65a",
+          "settings": {
+            "seconds": 5,
+            "key": 180,
+            "packets": 40,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 30,
+            "initialDelay": 30,
+            "step": 0,
+            "kbit": 120000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            195,
+            196
+          ],
+          "file": "relay/core-h-instant-sample-fin.jsonl",
+          "sha256": "fd8c47026d9acfefdc863f925e0790db99f7c5137f27dc83fdce1fa587f2019a",
+          "frames": 1200,
+          "complete": 1200,
+          "intact": 1200,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 360,
+          "firstFullKeyMs": 102.195,
+          "firstSecondP95Ms": 92.828,
+          "p95Ms": 60.069,
+          "audio95Ms": 30.978,
+          "control95Ms": 61.365,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 847.16,
+          "setupToFirstKeyMs": 949.354,
+          "directoryMs": 280.5,
+          "setupWireBytes": 207665,
+          "totalWireBytes": 109515017,
+          "centerWireBytes": 109099687,
+          "recoveryMs": []
+        }
+      },
+      {
+        "key": "h-weak",
+        "smaller": {
+          "kib": 32,
+          "agent": "dde97226879d448a7c364543f061f6de631f461dae39d8b8e3a2fceb369823ad",
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            197,
+            198
+          ],
+          "file": "relay/core-h-weak-sample-hs32.jsonl",
+          "sha256": "d2a905ecfff42150f9cb084f10075cf550807362652b923b3fa7b19ce2e7f45a",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 105.659,
+          "firstSecondP95Ms": 101.218,
+          "p95Ms": 96.336,
+          "audio95Ms": 62.421,
+          "control95Ms": 79.344,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 525.208,
+          "setupToFirstKeyMs": 630.866,
+          "directoryMs": 142,
+          "setupWireBytes": 203332,
+          "totalWireBytes": 8444760,
+          "centerWireBytes": 8038096,
+          "recoveryMs": []
+        },
+        "larger": {
+          "kib": 48,
+          "agent": "8c3ac07783efe7b0ec01acd11d55f0816f8e261ccfa88ffe794d123a7964f65a",
+          "settings": {
+            "seconds": 4,
+            "key": 38,
+            "packets": 3,
+            "feedback": true,
+            "family": "ipv4",
+            "path": "relay",
+            "relay": "h2",
+            "downlink": false,
+            "shapeSetup": true,
+            "videoLast": true,
+            "delay": 15,
+            "initialDelay": 15,
+            "step": 0,
+            "kbit": 4000,
+            "loss": 0,
+            "limit": 200,
+            "congestion": "auto",
+            "dip": 0
+          },
+          "seeds": [
+            197,
+            198
+          ],
+          "file": "relay/core-h-weak-sample-fin.jsonl",
+          "sha256": "5ef5f4a96c65d4588be643f3f4cc0a38707afb323cc27d27d50d05ccce7e5d98",
+          "frames": 960,
+          "complete": 960,
+          "intact": 960,
+          "intactInFirstSecond": 240,
+          "firstKeyPackets": 76,
+          "firstFullKeyMs": 105.121,
+          "firstSecondP95Ms": 99.408,
+          "p95Ms": 96.236,
+          "audio95Ms": 61.728,
+          "control95Ms": 78.58,
+          "requests": 0,
+          "dropped": 0,
+          "setupMs": 567.984,
+          "setupToFirstKeyMs": 673.104,
+          "directoryMs": 143,
+          "setupWireBytes": 242953.5,
+          "totalWireBytes": 8517252,
+          "centerWireBytes": 8031345,
+          "recoveryMs": []
+        }
+      }
+    ]
+  },
+  "longMedia": [
+    {
+      "medium": "center",
+      "quic": 1,
+      "relay": 0,
+      "failed": 0,
+      "file": "streams/last-center.jsonl",
+      "sha256": "8e6e19fa43583bfe1ad54b4797dedf6321b5bb5ef5c18db6f05820c82fc38526",
+      "localDrops": 0,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.463,
+      "audio95Ms": 4.558,
+      "control95Ms": 16.843
+    },
+    {
+      "medium": "file",
+      "quic": 1,
+      "relay": 0,
+      "failed": 0,
+      "file": "streams/last-file.jsonl",
+      "sha256": "a821c70b44bd8226fbc9f0b7dfcf6c5c5c33ec422aa8531c1b2feb4df1afb940",
+      "localDrops": 0,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.711,
+      "audio95Ms": 4.522,
+      "control95Ms": 17.2
+    },
+    {
+      "medium": "helper",
+      "quic": 1,
+      "relay": 0,
+      "failed": 0,
+      "file": "streams/last-helper.jsonl",
+      "sha256": "681bb4d08718c65037250aa2e0d43a3eaad0007688644a9876908577611b6ff6",
+      "localDrops": 0,
+      "frames": 7200,
+      "complete": 7200,
+      "intact": 7200,
+      "requests": 0,
+      "p95Ms": 5.703,
+      "audio95Ms": 4.546,
+      "control95Ms": 17.238
+    }
+  ]
+}

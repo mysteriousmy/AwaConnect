@@ -7,18 +7,18 @@ internal static class LinuxPackages
     private const string Url = "https://github.com/AppImage/type2-runtime/releases/download/20251108/";
     private const string Client = "opt/awaconnect/client";
 
-    // Only ordinary files under the release prefix. No archive-created links,
+    // Only ordinary files with relative names. No archive-created links,
     // absolute paths or extension entries may escape the staging directory.
-    internal static void Extract(string archive, string prefix, string dest)
+    internal static void Extract(string archive, string dest)
     {
         using var file = File.OpenRead(archive);
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var tar = new TarReader(gzip);
         while (tar.GetNextEntry() is { } entry)
         {
-            Require(entry.EntryType == TarEntryType.RegularFile && entry.Name.StartsWith(prefix + "/", StringComparison.Ordinal)
+            Require(entry.EntryType == TarEntryType.RegularFile && !IsPathRooted(entry.Name) && !entry.Name.Contains('\\')
                 && !entry.Name.Split('/').Any(p => p is "" or ".." or "."), "Unexpected desktop archive entry");
-            string path = Combine(dest, entry.Name[(prefix.Length + 1)..]);
+            string path = Combine(dest, entry.Name);
             using var output = File.Open(EnsureParent(path), FileMode.CreateNew, FileAccess.Write);
             entry.DataStream?.CopyTo(output);
             Mode(path, entry.Mode == Executable ? Executable : Public);
@@ -43,14 +43,14 @@ internal static class LinuxPackages
         string name = Downloads.Name(target), package = Combine(packages, name);
         using var work = new Scratch(dest);
         string tree = work.In("AppDir"), app = Combine(tree, Client);
-        Extract(package, name[..^7], app);
-        foreach (var binary in new[] { "agent/awaconnect", "desktop/AwaConnect" }) Mode(Combine(app, binary), Executable);
+        Extract(package, app);
+        foreach (var binary in new[] { "agent/awaconnect", "AwaConnect" }) Mode(Combine(app, binary), Executable);
         string entry = Combine(tree, "usr/share/applications/org.awaconnect.Desktop.desktop");
         string unit = Combine(tree, "usr/lib/systemd/user/awaconnect-agent.service");
-        foreach (string path in new[] { entry, unit }) File.Copy(Combine(app, GetFileName(path)), EnsureParent(path));
+        foreach (string path in new[] { entry, unit }) File.Copy(Combine(app, "integration", GetFileName(path)), EnsureParent(path));
         string legal = Combine(tree, "usr/share/doc/awaconnect/copyright");
-        File.WriteAllBytes(EnsureParent(legal), [..File.ReadAllBytes(Combine(app,"LICENSE")),10,
-            ..File.ReadAllBytes(Combine(app,"THIRD-PARTY-NOTICES.txt"))]);
+        File.WriteAllBytes(EnsureParent(legal), [..File.ReadAllBytes(Combine(app,"help","LICENSE")),10,
+            ..File.ReadAllBytes(Combine(app,"help","THIRD-PARTY-NOTICES.txt"))]);
         long size = Tree(tree).Sum(f => (new FileInfo(f).Length + 1023) / 1024);
         void Link(string command, string file)
         {
@@ -59,7 +59,10 @@ internal static class LinuxPackages
             Require(File.Exists(path), "Broken launcher");
         }
         Link("awaconnect", "agent/awaconnect");
-        Link("awaconnect-ui", "desktop/AwaConnect");
+        Link("awaconnect-ui", "AwaConnect");
+        // Earlier versions wrote this absolute location to per-user login
+        // entries. A package upgrade must keep those entries working.
+        File.CreateSymbolicLink(EnsureParent(Combine(app, "desktop/AwaConnect")), "../AwaConnect");
         string control = MakeDir(Combine(tree, "DEBIAN"));
         File.WriteAllText(Combine(control, "control"), $"""
             Package: awaconnect
@@ -91,10 +94,10 @@ internal static class LinuxPackages
         byte[] data = File.ReadAllBytes(runtime);
         Require(data.AsSpan(8, 3).SequenceEqual("AI\x02"u8), "Wrong AppImage runtime");
         const string icon = "awaconnect.svg";
-        File.Copy(Combine(app, icon), Combine(tree, icon));
+        File.Copy(Combine(app, "integration", icon), Combine(tree, icon));
         File.CreateSymbolicLink(Combine(tree, ".DirIcon"), icon);
         File.WriteAllText(Combine(tree, GetFileName(entry)), File.ReadAllText(entry)
-            .Replace("/" + Client + "/desktop/AwaConnect", "awaconnect-ui").Replace("/" + Client + "/" + icon, "awaconnect"), Utf8);
+            .Replace("/" + Client + "/AwaConnect", "awaconnect-ui").Replace("/" + Client + "/integration/" + icon, "awaconnect"), Utf8);
         string identity = VersionName + "-" + ShaFile(package)[..24];
         string start = Combine(tree, "AppRun");
         File.WriteAllText(start, File.ReadAllText(Combine(Root, "scripts/deploy/linux/AppRun")).Replace("@IDENTITY@", identity), Utf8);

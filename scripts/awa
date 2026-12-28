@@ -20,7 +20,9 @@ if [[ ! -f $dll || $root/Directory.Build.props -nt $dll || $root/global.json -nt
             exec 9>"$project/obj/compile.lock"
             flock 9
         fi
-        dotnet build "$project" -c Release -p:RestoreLockedMode=true --nologo -v:q >&2
+        # Only the waiting shell owns the lock. MSBuild and compiler
+        # servers may outlive this build and block later invocations.
+        dotnet build "$project" -c Release -p:RestoreLockedMode=true --nologo -v:q 9>&- >&2
     )
 fi
 export AWA_SOURCE_ROOT="$root"

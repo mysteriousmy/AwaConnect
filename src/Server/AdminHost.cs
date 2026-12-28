@@ -21,7 +21,8 @@ internal sealed record StopRelay(string Reference);
 /// <summary>Non-secret operator view of this instance and its current activity.</summary>
 internal sealed record AdminView(string Version, string Fingerprint, long Now, long HttpsExpires,
     Instance Config, NetworkView Network, Device[] Devices, DeviceLabel[] Labels, int Invitations, AuditItem[] Recent,
-    string Title, string Account, string Driver, int? QuicPort = null);
+    string Title, string Account, string Driver, int? QuicPort = null,
+    bool QuicFixed = false, bool QuicSupported = false, int StunAltPort = 0);
 
 internal sealed record AdminBinding(int Port, Uri Origin, bool Unix, bool Bridge = false)
 {
@@ -49,7 +50,8 @@ internal static class AdminHost
 
     // A separate Kestrel pipeline means that even a forged Host or proxy header
     // on the public mTLS listener can never select an administrative endpoint.
-    internal static WebApplication Build(AdminBinding binding, string home, Registry? store)
+    internal static WebApplication Build(AdminBinding binding, string home, Registry? store,
+        int? quicOverride = null, int stunAltPort = 0)
     {
         // A Docker bridge needs a non-loopback listener inside the container.
         // Never make an unauthenticated first-run wizard reachable this way.
@@ -140,12 +142,13 @@ internal static class AdminHost
         {
             var site = store?.Site;
             return Results.Json(new SiteInfo(site?.Title ?? "AwaConnect", site == null,
-                site?.Credential.Length > 0), Wire.Context.SiteInfo);
+                site?.Credential.Length > 0, site == null ? QuicRelay.Linked : null,
+                site == null ? quicOverride : null, site == null ? stunAltPort : null), Wire.Context.SiteInfo);
         });
         return app;
     }
 
-    internal static WebApplication Create(AdminBinding binding, Registry store, Broker broker, Certificates certs)
+    internal static WebApplication Create(AdminBinding binding, Registry store, Broker broker, Certificates certs, QuicListener quic)
     {
         var app = Build(binding, store.Home, store);
         app.MapPost("/api/session", (AdminLogin input) =>
@@ -203,7 +206,8 @@ internal static class AdminHost
             return Results.Json(new AdminView(Program.Version, store.Fingerprint, Wire.Now,
                 new DateTimeOffset(certs.Server.NotAfter).ToUnixTimeSeconds(), store.Config, broker.Network(),
                 store.Devices(), store.Labels(), store.InvitationCount(), store.History(8),
-                site.Title, site.Account, store.Driver, broker.QuicPort), Wire.Context.AdminView);
+                site.Title, site.Account, store.Driver, broker.QuicPort, quic.Fixed, QuicRelay.Linked,
+                broker.AlternatePort), Wire.Context.AdminView);
         }).WithName("Overview");
         api.MapPost("/owner", (OwnerChange change, HttpContext ctx) =>
             store.ChangeOwner(change, Token(ctx)) ? Results.NoContent() : Error("invalid_proof", 400))
@@ -221,6 +225,7 @@ internal static class AdminHost
             store.Annotate(request) ? Results.NoContent() : Error("invalid_label")).WithName("LabelDevice");
         actions.MapPost("/relay/limits", (RelayLimits request) =>
             broker.TrySetLimits(request) ? Results.NoContent() : Error("relay_busy", 409)).WithName("UpdateLimits");
+        actions.MapPost("/relay/quic", (QuicChange request) => quic.Change(request)).WithName("UpdateQuicRelay");
         actions.MapPost("/relay/stop", (StopRelay request) =>
             broker.StopRelay(request.Reference) ? Results.NoContent() : Error("relay_ended", 409)).WithName("StopRelay");
         return app;

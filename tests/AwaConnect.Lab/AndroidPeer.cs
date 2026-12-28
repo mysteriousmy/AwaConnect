@@ -126,7 +126,9 @@ internal static partial class AndroidLab
     {
         var status = phone.Status();
         Check(status.B("webAvailable") && status["web"] == null);
+        Check(!Marker("web"), "The optional web console was extracted on service startup");
         string host = phone.Call("webEnable").S("address");
+        Check(Marker("web"));
         Check(host.StartsWith("127.0.0.1:"));
         using var scope = new Scope();
         scope.Defer(() => phone.Call("webDisable"));
@@ -204,13 +206,24 @@ internal static partial class AndroidLab
         using var scope = new Scope();
         var (c, peer, echo) = Pair(scope, phone);
         var streams = Listeners(scope, phone, peer, echo, false).Select(dest => scope.Own(Connect(dest, 10))).ToArray();
+        int exchanges = 0;
         void Exchange()
         {
+            exchanges++;
             for (int i = 0; i < streams.Length; i++)
             {
                 var data = RandomBytes(8192);
                 data[0] = (byte)i;
-                streams[i].RoundTrip(data);
+                try { streams[i].RoundTrip(data); }
+                catch (Exception e) when (e is IOException or SocketException)
+                {
+                    // Isolated test devices only. Do not print payloads, addresses or identifiers.
+                    static string Paths(Agent agent) => string.Join(",",
+                        agent.Sessions.Select(s => $"{s.Opt("protocol")}/{s.Opt("path")}/{s.Opt("carrier")}"));
+                    Console.Error.WriteLine($"Android {Modes[i]} echo {exchanges} failed, " +
+                        $"phone=[{Paths(phone)}], peer=[{Paths(peer)}], target opens={echo.Hits}");
+                    throw;
+                }
             }
         }
         Exchange();

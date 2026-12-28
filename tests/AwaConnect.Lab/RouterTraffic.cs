@@ -18,7 +18,7 @@ internal sealed partial class RouterVm
         return [.. data[..2], .. Answer, .. query, .. Record, 192, 0, 2, 21];
     }
 
-    private static void RouterDns(Socket client, int cycle)
+    private static void RouterDns(Socket client, int cycle, string mode, Agent pc)
     {
         byte[] question = [.. "\u0006router"u8, .. Question];
         for (int i = 0; i < 8; i++)
@@ -27,8 +27,22 @@ internal sealed partial class RouterVm
             BinaryPrimitives.WriteUInt16BigEndian(tag, (ushort)(0x5100 + 16 * cycle + i));
             byte[] request = [.. tag, .. Request, .. question];
             byte[] expected = [.. tag, .. Answer, .. question, .. Record, 192, 0, 2, 20];
-            client.SendAll(request);
-            Check(client.ReadBytes(2048).SequenceEqual(expected), "DNS reply mismatch");
+            try
+            {
+                client.SendAll(request);
+                Check(client.ReadBytes(2048).SequenceEqual(expected), "DNS reply mismatch");
+            }
+            catch (SocketException ex)
+            {
+                // Never retry or change the deadline. Keep only counters so a
+                // timeout after a restart can be separated from failed setup.
+                Console.Error.WriteLine($"DNS cycle {cycle}, {mode}, request {i + 1}, {ex.SocketErrorCode}");
+                var state = pc.Status();
+                Console.Error.WriteLine($"Local UDP drops {state.At("udpDrops").ToJsonString()}");
+                foreach (var session in state.A("sessions").Where(s => s.Opt("protocol") == "udp" && s.Opt("path") == mode))
+                    Console.Error.WriteLine($"UDP bytes sent {session.L("sent")}, received {session.L("received")}");
+                throw;
+            }
         }
     }
 
@@ -98,7 +112,7 @@ internal sealed partial class RouterVm
                     response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult().SequenceEqual(sample), "HTTP payload mismatch");
                 httpMs[mode].Add(Math.Round((Now - start) * 1000, 2));
                 Check(pc.Status()["totals"].L(mode) == prior + 1);
-                RouterDns(client, cycle);
+                RouterDns(client, cycle, mode, pc);
                 Check(pc.Status()["totals"].L(mode) == prior + 2);
             }
             if (cycle == 1) Reply(fixture, "codes", Encoding.ASCII.GetBytes(string.Join('\n', codes) + "\n"));

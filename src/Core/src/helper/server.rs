@@ -16,6 +16,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 const FILE: &str = "assistant.json";
+mod checks;
 type Wire = tokio_rustls::server::TlsStream<TcpStream>;
 
 #[derive(clap::Args)]
@@ -64,6 +65,11 @@ fn public_card(address: SocketAddr, c: &Credential) -> Result<Value> {
     Ok(json!({"card":text,"fingerprint":card.fingerprint(),"endpoint":address}))
 }
 struct Device {
+    checks: checks::Participation,
+    rotating: bool,
+    expanded: bool,
+    tcp: bool,
+    last_tcp: Option<Instant>,
     run: String,
     observed: Option<(SocketAddr, Instant)>,
     coordinated: bool,
@@ -85,6 +91,7 @@ struct Pending {
 }
 #[derive(Default)]
 struct Book {
+    checks: checks::Batches,
     devices: BTreeMap<String, Device>,
     waiting: BTreeMap<String, Pending>,
 }
@@ -115,8 +122,39 @@ impl Book {
                 let _ = device.send.try_send(Event::Withdraw { peer: me.into() });
             }
         }
+        self.checks.withdraw(me);
+        for device in self.devices.values_mut() {
+            device.checks.forget(me);
+        }
         self.devices.remove(me);
         self.waiting.retain(|_, w| w.to != me && w.from != me);
+    }
+    // This is the actual TCP four-tuple of each current TLS watch.
+    // The request carries only a target identity. A client can never
+    // supply an IP, port, service name, mapping or destination range.
+    fn offer_stream(&mut self, me: &str, peer: &str, connect: bool) {
+        if !self.mutual(me, peer, false)
+            || ![me, peer].iter().all(|&k| {
+                let d = &self.devices[k];
+                d.tcp && crate::stun::refresh::public(d.addr)
+            })
+        {
+            return;
+        }
+        if connect {
+            let d = self.devices.get_mut(peer).unwrap();
+            if d.last_tcp
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(2))
+            {
+                return;
+            }
+            d.last_tcp = Some(Instant::now());
+        }
+        let _ = self.devices[peer].send.try_send(Event::TcpPeer {
+            peer: me.into(),
+            address: self.devices[me].addr,
+            connect,
+        });
     }
     fn refresh(&mut self, device: &str) {
         let relay = self
@@ -134,6 +172,10 @@ impl Book {
         }
     }
     fn observed(&mut self, nonce: &str, addr: SocketAddr) {
+        if self.checks.contains(nonce) {
+            self.observe_check(nonce, addr);
+            return;
+        }
         let Some((me, origin)) = self.devices.iter_mut().find(|(_, d)| {
             d.challenge == nonce
                 && d.addr.ip() == addr.ip()
@@ -193,8 +235,16 @@ struct Server {
     tls: tokio_rustls::TlsAcceptor,
 }
 impl Server {
-    async fn register(&self, mut io: Wire, request: Request, addr: SocketAddr) -> Result<()> {
-        let coordinated = io.get_ref().1.alpn_protocol() == Some(V2);
+    async fn register(
+        self: &Arc<Self>,
+        mut io: Wire,
+        request: Request,
+        addr: SocketAddr,
+    ) -> Result<()> {
+        let expanded = io.get_ref().1.alpn_protocol() == Some(V6);
+        let rotating = expanded || io.get_ref().1.alpn_protocol() == Some(V5);
+        let checks = rotating || matches!(io.get_ref().1.alpn_protocol(), Some(V3 | V4));
+        let coordinated = checks || io.get_ref().1.alpn_protocol() == Some(V2);
         let (send, mut rx) = mpsc::channel(160);
         let run = id(16);
         let me = request.device;
@@ -204,6 +254,11 @@ impl Server {
             book.devices.insert(
                 me.clone(),
                 Device {
+                    checks: Default::default(),
+                    rotating,
+                    expanded,
+                    tcp: request.tcp,
+                    last_tcp: None,
                     run: run.clone(),
                     addr,
                     network: request.network,
@@ -228,6 +283,8 @@ impl Server {
                 .collect();
             for k in active {
                 book.refresh(&k);
+                book.offer_stream(&me, &k, false);
+                book.offer_stream(&k, &me, false);
             }
         }
         let live = async {
@@ -239,9 +296,39 @@ impl Server {
                 Ok::<(), anyhow::Error>(())
             };
             let mut last = None;
+            let mut previous_check = None::<Instant>;
+            let mut previous_tcp = None::<Instant>;
             let receive = async {
                 loop {
                     let action = timeout(Duration::from_secs(32), input.read_u8()).await??;
+                    if request.tcp && action == 5 {
+                        ensure!(
+                            previous_tcp.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)),
+                            "rate_limited"
+                        );
+                        previous_tcp = Some(Instant::now());
+                        let mut body = [0; 32];
+                        timeout(Duration::from_secs(3), input.read_exact(&mut body)).await??;
+                        let mut book = self.book.lock().unwrap();
+                        ensure!(
+                            book.devices.get(&me).is_some_and(|d| d.run == run),
+                            "not_ready"
+                        );
+                        book.offer_stream(&me, &hex::encode(body), true);
+                        continue;
+                    }
+                    if checks && matches!(action, 3 | 4) {
+                        ensure!(
+                            previous_check
+                                .is_none_or(|at| at.elapsed() >= Duration::from_millis(600)),
+                            "rate_limited"
+                        );
+                        previous_check = Some(Instant::now());
+                        let mut body = [0; 49];
+                        timeout(Duration::from_secs(3), input.read_exact(&mut body)).await??;
+                        self.check_ready(&me, &run, action - 2, body)?;
+                        continue;
+                    }
                     let target = match action {
                         1 => None,
                         2 if coordinated => {
@@ -383,13 +470,17 @@ impl Server {
         }
         tokio::select! {r=copy(a,d)=>r,r=copy(c,b)=>r}
     }
-    async fn handle(&self, socket: TcpStream, addr: SocketAddr) -> Result<()> {
+    async fn handle(self: &Arc<Self>, socket: TcpStream, addr: SocketAddr) -> Result<()> {
         let (io, request) = timeout(Duration::from_secs(6), async {
             socket.set_nodelay(true)?;
             let mut io = self.tls.accept(socket).await?;
             let protocol = io.get_ref().1.alpn_protocol();
-            ensure!(matches!(protocol, Some(ALPN) | Some(V2)), "helper_protocol");
-            let coordinated = protocol == Some(V2);
+            ensure!(
+                matches!(protocol, Some(ALPN | V2 | V3 | V4 | V5 | V6)),
+                "helper_protocol"
+            );
+            let coordinated = matches!(protocol, Some(V2 | V3 | V4 | V5 | V6));
+            let tcp = matches!(protocol, Some(V4 | V5 | V6));
             let mut challenge = [0; 32];
             getrandom::fill(&mut challenge).map_err(|_| anyhow::anyhow!("not_ready"))?;
             io.write_all(&challenge).await?;
@@ -398,6 +489,7 @@ impl Server {
             let req = signed.request;
             ensure!(
                 self.allowed.contains(&req.device)
+                    && (!req.tcp || tcp && matches!(req.action, Action::Watch))
                     && is_hex(&req.network, 64)
                     && !req.targets.contains(&req.device)
                     && (1..=64).contains(&req.targets.len())
@@ -457,7 +549,14 @@ pub async fn serve(root: PathBuf, options: Options, stop: CancellationToken) -> 
         vec![CertificateDer::from(STANDARD.decode(c.certificate)?)],
         PrivatePkcs8KeyDer::from(store.key()?.serialize_der()).into(),
     )?;
-    tls.alpn_protocols = vec![V2.into(), ALPN.into()];
+    tls.alpn_protocols = vec![
+        V6.into(),
+        V5.into(),
+        V4.into(),
+        V3.into(),
+        V2.into(),
+        ALPN.into(),
+    ];
     tls.send_tls13_tickets = 0;
     let state = Arc::new(Server {
         allowed,

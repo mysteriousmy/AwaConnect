@@ -60,8 +60,15 @@ ssh -N -L 127.0.0.1:7450:127.0.0.1:7450 user@your-server
 | Default | Purpose | Exposure |
 | --- | --- | --- |
 | TCP 7443 | Authenticated device control and supported relay paths | Reachable by enrolled devices |
-| UDP 7443 | Address discovery | Allow when enabled. This is separate from an optional QUIC relay listener. |
+| UDP 7443 | Address discovery | Allow when enabled. Keep it separate from QUIC relay. |
+| UDP 7444 | QUIC relay | On for new installations of the updated release with relay enabled. Publish this UDP port through the host, cloud firewall and container. |
 | TCP 7450 | Browser admin and center login information | Loopback. Use an authenticated and protected administration endpoint if publishing it. |
+
+Use **实例设置** or **中继服务 → QUIC 中继 → 设置端口** to enable QUIC for an existing instance, retry a failed bind or choose another port. Wait until active QUIC relays finish first. An explicit `--quic-port` or `AWA_QUIC_PORT` locks the control until you change the startup configuration and restart. Update [container mappings](Docker.md) to match.
+
+![Enable QUIC relay, check the UDP port and save](images/admin-quic.png)
+
+Check **①** to enable QUIC relay, enter its UDP port at **②** and save with **③**. Publish that same port on your host. If UDP is unavailable, automatic mode can fall back to HTTP/2 over the device TCP port.
 
 A TLS reverse proxy for the management page is an option after setup. Use a separate hostname, valid origin certificate, and the documented host and origin handling. Keep all device connections on the actual device endpoint. An HTTP proxy alone cannot forward UDP. See [deployment options](../deployment.md) and [admin access](../center-admin.md).
 

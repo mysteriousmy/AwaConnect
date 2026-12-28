@@ -23,8 +23,9 @@
 | `--endpoint` | `https://127.0.0.1:7443` | 写入邀请并作为 HTTPS 证书名称的地址。真实设备请用可达的固定域名或 IP，支持 `https://[IPv6]:端口` |
 | `--listen` | `127.0.0.1` | 本机绑定 IP。指定 `0.0.0.0` 或 `::` 前先确认入站防火墙、暴露范围与端口占用 |
 | TCP 端口 | 与 `endpoint` 相同 | TLS 1.3，登记、控制、设备续期和自有中继共用此入口。不要在前面终止 TLS，也不要暴露 Docker 管理端口 |
-| `--stun-port` | 与 TCP 同号 | 可选 UDP 地址探测，`0` 关闭。复用设备的 QUIC 套接字向自有中心探测。仅 TCP 可使用自有中继 |
-| `--quic-port` | 关闭 | 运行中心时可指定独立的 UDP 端口启用 Quinn 中继，例如 `--quic-port 7444`。必须区别于 UDP 探测端口，防火墙或容器单独放行。仅在静态发布包中提供 |
+| `--stun-port` | 与 TCP 同号 | 可选 UDP 地址探测，`0` 关闭。复用设备的 QUIC 套接字向自有中心探测。仅能访问 TCP 时仍可使用 HTTP/2 等中继 |
+| `--quic-port` | UDP 7444 | 新版内置 Quinn 的中心新建实例且允许中继时启用。`init` 写入设置。`serve` 指定此参数或环境变量 `AWA_QUIC_PORT` 会覆盖保存值并锁定后台设置，`0` 关闭。应与显式配置的主、备用 STUN 端口区分，云安全组、主机和容器都需要放行 |
+| `--stun-alt-port` | 0 | `serve` 的可选专用观察端口，也可用 `AWA_STUN_ALT_PORT`。主 STUN 须开启。指定时需使用与主 STUN、QUIC 中继不同的 UDP 端口并单独放行。留空或 0 时，兼容客户端可复用已启用的 QUIC 中继端口 |
 | `--lease-seconds` | 120 秒 | 5 至 300 秒，控制在线短许可。默认失联后只使用剩余时长。按共享选择的[离线预授权](personal.md#中心停机时保持连接)另计 |
 | `--no-relay` | 未设置 | 初始化时可禁用中继。若 QUIC 与可选的 TCP 直连均不可达，就无法使用本中心转发 |
 
@@ -48,7 +49,7 @@ if [[ -e /var/lib/awaconnect || -L /var/lib/awaconnect ]]; then exit 1; fi
 sudo useradd --system --user-group --no-create-home --home-dir /var/lib/awaconnect \
     --shell /usr/sbin/nologin awaconnect
 sudo install -d -o awaconnect -g awaconnect -m 0700 /var/lib/awaconnect
-release=/opt/awaconnect/versions/0.1.2
+release=/opt/awaconnect/versions/0.2.0
 sudo install -d -o root -g root -m 0755 /opt/awaconnect /opt/awaconnect/versions "$release"
 test ! -e "$release/server"
 sudo install -d -o root -g root -m 0755 "$release/server"
@@ -90,7 +91,7 @@ awacenter_native health
 
 ```bash
 set -euo pipefail
-export AWA_IMAGE=awaconnect-server:0.1.2
+export AWA_IMAGE=awaconnect-server:0.2.0
 export AWA_STATE_DIR=/var/lib/awacontainer
 export AWA_BIND=127.0.0.1
 export AWA_PORT=7443

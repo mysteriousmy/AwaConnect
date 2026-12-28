@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -18,6 +18,7 @@ const children = []
 const errors = []
 const appearance = process.argv.includes('--appearance')
 const mixed = process.argv.includes('--mixed')
+const traffic = process.argv.includes('--traffic')
 const manual = process.argv.includes("--manual")
 let browser
 
@@ -31,7 +32,7 @@ async function device(name) {
     timeout:8000, stdio:['ignore','pipe','ignore']
   })).data
   call('init','--name',name)
-  if (mixed && name === '家中电脑') {
+  if ((mixed && name === '家中电脑') || (traffic && name !== 'Linux')) {
     // No UI, browser login, Web bundle or HTTP listener on this device.
     const proc = spawn(agent,[...args,'run','--advertise','127.0.0.1'], {stdio:['ignore','ignore','inherit']})
     children.push(proc)
@@ -54,7 +55,7 @@ async function device(name) {
     if (!r.url().startsWith(origin+'/') && !r.url().startsWith('blob:')) errors.push('external request')
   })
   tab.setDefaultTimeout(10000)
-  const control = (label,role='button') => tab.getByRole(role,{name:label,exact:true}).first()
+  const control = (label,role='button') => tab.locator('[data-awaui-a11y]').getByRole(role,{name:label,exact:true}).first()
   const ready = async (label,role) => control(label,role).waitFor({state:'attached'})
   async function press(label,role) {
     await ready(label,role)
@@ -87,8 +88,17 @@ async function device(name) {
     await ready('核对配对信息','dialog')
     assert.equal(await tab.evaluate(()=>/awa(qr|pair)1\./.test(document.body.innerHTML)),false)
     assert.equal(call('status').devices.length,0)
-    if (!manual) return
-    if (buffer) await press('手动生成应答二维码或文件')
+    if (buffer) {
+      // IPv4-only invitation: no requests or identity changes on scan.
+      await ready('生成应答二维码')
+      assert.equal(await control('发送配对请求').count(),0)
+      assert(!call('status').pairExchange)
+      await guide(tab,'pair-ipv4',['生成应答二维码','同一 Wi-Fi 或有公网入口？尝试直接发送'])
+      if (!manual) {
+        await press('同一 Wi-Fi 或有公网入口？尝试直接发送')
+        return
+      }
+    }
     assert.equal(await control('我已在对端设备上核对完整指纹','switch').getAttribute('aria-checked'),'false')
     // The dialog panel moves as the fingerprint block is laid out.
     await wait(500)
@@ -148,6 +158,85 @@ async function eventually(condition) {
     await wait(125)
   }
   assert.fail('Timed out waiting for peer state')
+}
+
+// Two independent paired keys and two actual encrypted TCP streams, with
+// deliberately different directions and rates. No synthetic status replies.
+async function deviceTraffic(home) {
+  const flows = []
+  const servers = []
+  const snapshots = process.env.AWA_SCREENSHOTS
+  const {tab,press,status} = home
+  const snap = async name => {
+    await wait(850)
+    if (snapshots) await tab.screenshot({path:join(snapshots,name+'.png')})
+  }
+  try {
+    for (const name of ['Android','Windows']) {
+      const client = await device(name)
+      const id = client.status().id
+      const offer = join(dir,name+'.awapair'), response = join(dir,name+'-reply.awapair')
+      const fp = home.call('pair-export','--out',offer,'--days','7').fingerprint
+      const proof = client.call('pair-import','--file',offer,'--fingerprint',fp,'--out',response)
+      home.call('pair-import','--file',response,'--fingerprint',proof.fingerprint)
+      const server = createServer(socket => socket.resume()).listen(0,'127.0.0.1')
+      servers.push(server)
+      await once(server,'listening')
+      const route = home.call('publish','--name',name+' demo','--protocol','tcp',
+        '--target','127.0.0.1:'+server.address().port,'--allow',id)
+      const code = route.code ?? home.call('export','--id',route.id).code
+      const {bound} = client.call('attach','--code',code,'--mode','direct')
+      const incoming = once(server,'connection')
+      const app = createConnection(Number(bound.split(':').at(-1)),'127.0.0.1')
+      app.resume()
+      await once(app,'connect')
+      app.write(Buffer.alloc(1))
+      const [host] = await Promise.race([incoming,wait(7000).then(()=>[])])
+      assert(host,'no forwarded socket for '+name)
+      const flow = {id,host,app,sent:0,received:1}
+      flows.push(flow)
+      let tick=0
+      const buf = Buffer.alloc(80*1024)
+      flow.timer=setInterval(()=>{
+        const factor=1+0.25*Math.sin(++tick/17)
+        const up=Math.round((name==='Android'?54000:1300)*factor)
+        const down=Math.round((name==='Android'?380:18500)/factor)
+        host.write(buf.subarray(0,up))
+        app.write(buf.subarray(0,down))
+        flow.sent+=up
+        flow.received+=down
+      },40)
+    }
+    await eventually(()=>status().devices.filter(d=>d.contact?.traffic?.sent>0).length===2)
+    await wait(snapshots?7500:1800)
+    await snap('traffic-wide')
+    await tab.setViewportSize({width:970,height:876})
+    await snap('traffic')
+    await guide(tab,'traffic-peers',['Android','Windows'])
+    await press('Android')
+    await home.ready('网络诊断')
+    await snap('traffic-peer')
+    await press('关闭')
+    await tab.setViewportSize({width:360,height:812})
+    await snap('traffic-phone')
+    for(const f of flows) clearInterval(f.timer)
+    const exact = () => {
+      const view=status()
+      return flows.every(f=>{
+        const counters=view.devices.find(d=>d.id===f.id)?.contact?.traffic
+        return counters?.sent===f.sent && counters.received===f.received
+      }) && ['sent','received'].every(k=>view.totals[k]===flows[0][k]+flows[1][k])
+    }
+    await eventually(exact)
+    for(const f of flows) { f.app.end(); f.host.end() }
+    await eventually(()=>!status().sessions.some(s=>s.protocol==='tcp'))
+    assert(exact(),'closed sessions must remain in the per-device totals')
+    assert.deepEqual(errors,[])
+    console.log('OK: two live peer histories and totals match bidirectional payloads through teardown')
+  } finally {
+    for (const f of flows) { clearInterval(f.timer); f.app.destroy(); f.host.destroy() }
+    for (const server of servers) server.close()
+  }
 }
 
 async function discovery(phone,home) {
@@ -263,8 +352,9 @@ async function mixedPair(home) {
 
 try {
   browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  const home = await device('家中电脑')
-  if (appearance) await theme(home)
+  const home = await device(traffic?'Linux':'家中电脑')
+  if (traffic) await deviceTraffic(home)
+  else if (appearance) await theme(home)
   else if (mixed) await mixedPair(home)
   else {
   await guide(home.tab,'invitation',['生成邀请二维码','导入邀请或应答'])
@@ -389,7 +479,7 @@ try {
     await home.ready('查看连接')
     phone.call('remove','--id',added.id)
     await home.tab.getByRole('button',{name:'一键连接',exact:true}).waitFor({state:'detached'})
-    await home.tab.getByText(/暂无可用服务/).first().waitFor({state:'attached'})
+    await home.tab.getByText(/对方暂未向本机共享服务/).first().waitFor({state:'attached'})
     await home.press('关闭')
     for(let i=0;i<60 && !home.status().accesses[0].withdrawn;i++)await wait(100)
     assert.equal(home.status().accesses[0].withdrawn,true)

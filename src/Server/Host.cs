@@ -10,7 +10,7 @@ namespace AwaConnect.Server;
 
 internal static class Host
 {
-    public static async Task RunAsync(Registry storage, AdminBinding? binding = null, int quicPort = 0)
+    public static async Task RunAsync(Registry storage, AdminBinding? binding = null, int? quicPort = null, int stunAltPort = 0)
     {
         using var exclusive = storage.AcquireServiceLock();
         storage.PreparePersonal();
@@ -147,11 +147,13 @@ internal static class Host
         app.MapGet("/v1/path/tcp", ObserveTcp).RequireRateLimiting("path");
         app.MapGet("/v1/relay", RelayAsync);
         app.MapPost("/v1/relay", RelayAsync);
-        using var quic = QuicRelay.Start(quicPort, storage, certificates, app.Services.GetRequiredService<Broker>(),
-            app.Lifetime.ApplicationStopping);
+        var coordinator = app.Services.GetRequiredService<Broker>();
+        coordinator.AlternatePort = stunAltPort;
+        using var firewall = new ServerFirewall(storage.Home);
+        using var quic = new QuicListener(storage, certificates, coordinator, firewall, quicPort, app.Lifetime.ApplicationStopping);
+        quic.Start();
         Console.WriteLine($"AwaConnect · {config.Endpoint} · {storage.Fingerprint}");
-        await using var admin = binding == null ? null : AdminHost.Create(binding, storage,
-            app.Services.GetRequiredService<Broker>(), certificates);
+        await using var admin = binding == null ? null : AdminHost.Create(binding, storage, coordinator, certificates, quic);
         storage.ResetAdmin(admin != null);
         try
         {
@@ -160,8 +162,7 @@ internal static class Host
                 await admin.StartAsync();
                 Console.WriteLine($"管理后台 · {binding!.Origin}");
             }
-            using var firewall = new ServerFirewall(storage.Home);
-            using var started = app.Lifetime.ApplicationStarted.Register(() => firewall.Publish(config,quicPort));
+            using var started = app.Lifetime.ApplicationStarted.Register(() => quic.PublishFirewall());
             await app.RunAsync();
         }
         finally
@@ -217,7 +218,17 @@ internal static class Host
             context.Response.Headers["Awa-Path"] = "tcp-v1";
         using var ws = await context.WebSockets.AcceptWebSocketAsync(Wire.Version);
         var client = new Control(id, ws, new DateTimeOffset(context.Connection.ClientCertificate!.NotAfter).ToUnixTimeSeconds(),
-            run.Length == 0 ? null : run) { Extended = context.Request.Headers["Awa-Features"].ToString() == "personal-v1" };
+            run.Length == 0 ? null : run) {
+            Extended = context.Request.Headers["Awa-Features"].ToString() == "personal-v1",
+            Traversal = context.Request.Headers["Awa-Traversal"].ToString() == "check-v1",
+            ReciprocalV2 = context.Request.Headers["Awa-Traversal-Plan"].ToString() == "reciprocal-v2",
+            AdaptiveChecks = context.Request.Headers["Awa-Traversal-Adaptive"].ToString() == "1",
+            RotatingChecks = context.Request.Headers["Awa-Traversal-Rotation"].ToString() == "1",
+            SingleObserverChecks = context.Request.Headers["Awa-Traversal-Single"].ToString() == "1",
+            SharedObserver = context.Request.Headers["Awa-Traversal-Observer"].ToString() == "shared-v1",
+            ExpandedChecks = context.Request.Headers["Awa-Traversal-Mutual"].ToString() == "40",
+            WideTraversal = context.Request.Headers["Awa-Traversal-Pool"].ToString() == "24"
+        };
         broker.Add(client);
         try { await client.RunAsync(broker.Receive, context.RequestAborted); }
         finally { broker.Remove(client); }

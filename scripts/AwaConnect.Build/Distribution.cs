@@ -35,7 +35,7 @@ internal static class Distribution
         foreach (string name in new[] { "Docker.md", "Docker-zh-CN.md", "images/docker-login.png", "images/docker-devices.png" })
             pkg.Add("docs/wiki/" + name, Combine(Root, "docs/wiki", name));
         foreach (string name in new[] { "Dockerfile", ".dockerignore", "compose.yaml", "admin.yaml",
-            "quic.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml", "example.env", "start.sh" })
+            "quic.yaml", "no-quic.yaml", "stun-alt.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml", "example.env", "start.sh" })
             pkg.Add(name, Combine(Root, "scripts/deploy", "compose", name), executable: name == "start.sh");
         pkg.Add("awaconnect-server.service", Combine(Root, "scripts/deploy", "systemd", "awaconnect-server.service"));
     }
@@ -81,8 +81,8 @@ internal static class Distribution
         bool mac = rid.StartsWith("osx-"), win = rid.StartsWith("win-");
         const string app = "AwaConnect.app/Contents/";
         string control = win ? "AwaConnect.exe" : "AwaConnect";
-        string ui = mac ? app + "MacOS/" : win ? "" : "desktop/";
-        string assets = mac ? app + "Resources/" : ui;
+        string ui = mac ? app + "MacOS/" : "";
+        string assets = mac ? app + "Resources/" : "";
         pkg.Program(ui + control, Combine(src, "desktop", control), rid);
         Agent(pkg, rid, mac ? app + "Helpers/" : "agent/");
         foreach (string name in new[] { "Console.otf", "Mono.otf", "Names.otf", "OFL.txt" })
@@ -93,12 +93,12 @@ internal static class Distribution
             pkg.Add(assets + "awaconnect.icns", Combine(Root, "assets/awaconnect.icns"));
             pkg.Add("org.awaconnect.agent.plist", Combine(Root, "scripts/deploy/launchd/org.awaconnect.agent.plist"));
         }
-        else if (win) pkg.Add("StartAtSignIn.ps1", Combine(Root, "scripts/deploy/windows/StartAtSignIn.ps1"));
+        else if (win) pkg.Add("integration/StartAtSignIn.ps1", Combine(Root, "scripts/deploy/windows/StartAtSignIn.ps1"));
         else
         {
-            pkg.Add("awaconnect-agent.service", Combine(Root, "scripts/deploy/systemd/awaconnect-agent.service"));
-            pkg.Add("org.awaconnect.Desktop.desktop", Combine(Root, "scripts/deploy/linux/org.awaconnect.Desktop.desktop"));
-            pkg.Add("awaconnect.svg", Combine(Root, "assets/awaconnect.svg"));
+            pkg.Add("integration/awaconnect-agent.service", Combine(Root, "scripts/deploy/systemd/awaconnect-agent.service"));
+            pkg.Add("integration/org.awaconnect.Desktop.desktop", Combine(Root, "scripts/deploy/linux/org.awaconnect.Desktop.desktop"));
+            pkg.Add("integration/awaconnect.svg", Combine(Root, "assets/awaconnect.svg"));
         }
         if (web) Web(pkg, (mac ? assets : "web/") + "wwwroot/", Combine(src, "web", "wwwroot"));
     }
@@ -124,11 +124,15 @@ internal static class Distribution
     private static string Pack(string category, string rid, string directory, bool lean)
     {
         var pkg = new Package();
+        bool portable = category == "desktop" && !rid.StartsWith("osx-");
         if (category == "source") Sources(pkg);
         else
         {
+            // Keep the README, its relative links and the license inventory
+            // together. The launcher is the only loose file at the top level.
+            string guide = portable ? "help/" : "";
             foreach (string file in new[] { "THIRD-PARTY-NOTICES.txt", "dependencies.cdx.json" })
-                pkg.Add(file, Combine(Artifacts, "inventory", file));
+                pkg.Add(guide + file, Combine(Artifacts, "inventory", file));
             switch (category)
             {
                 case "web": Web(pkg, "wwwroot/", Combine(Artifacts, "web", "wwwroot")); break;
@@ -139,9 +143,9 @@ internal static class Distribution
                 default: throw new ArgumentException("Unknown package category");
             }
             foreach (string doc in File.ReadLines(Combine(Scripts, "package-docs.txt")))
-                pkg.Add(doc, Combine(Root, doc));
+                pkg.Add(guide + doc, Combine(Root, doc));
         }
-        return pkg.Write(directory, category == "source" ? "source" : category + (lean ? "-lean-" : "-") + rid);
+        return pkg.Write(directory, category == "source" ? "source" : category + (lean ? "-lean-" : "-") + rid, portable);
     }
 
     public static void RunCommand(Arguments args)

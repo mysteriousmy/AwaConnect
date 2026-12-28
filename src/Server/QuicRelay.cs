@@ -9,19 +9,109 @@ using System.Text;
 
 namespace AwaConnect.Server;
 
+internal sealed record QuicChange(int Port, int Previous);
+
+// A replacement can bind before the old socket is released. Native callbacks
+// must still claim an active grant on the currently published port.
+internal sealed class QuicListener(Registry store, Certificates certificates, Broker broker,
+    ServerFirewall firewall, int? portOverride, CancellationToken stopping) : IDisposable
+{
+    private readonly Lock gate = new();
+    private QuicRelay? current;
+    private bool disposed;
+    public bool Fixed => portOverride.HasValue;
+
+    public void Start()
+    {
+        int port = portOverride ?? store.Config.QuicPort;
+        Discovery.ValidatePort(broker.AlternatePort, store.Config, port);
+        try
+        {
+            current = QuicRelay.Start(port, store, certificates, broker, stopping);
+        }
+        catch (CommandError e) when (!Fixed && port != 0)
+        {
+            // A saved port can become occupied after a restart. Keep the
+            // dashboard reachable to repair it, without advertising the
+            // failed listener or changing the saved setting. An explicit
+            // command-line/environment override still fails fast.
+            Console.Error.WriteLine($"UDP {port} 未启用。{e.Message}。可在管理后台重新设置 QUIC 中继。");
+            port = 0;
+        }
+        broker.PublishQuic(port, persist: false);
+    }
+
+    public void PublishFirewall(bool suggest = true)
+    {
+        lock (gate)
+            if (!disposed) firewall.Publish(store.Config, broker.QuicPort ?? 0, broker.AlternatePort, suggest);
+    }
+
+    public IResult Change(QuicChange input)
+    {
+        lock (gate)
+        {
+            if (disposed || stopping.IsCancellationRequested) return AdminHost.Error("unavailable", 503);
+            if (Fixed) return AdminHost.Error("quic_fixed", 409);
+            if (!store.Config.Relay) return AdminHost.Error("relay_disabled", 409);
+            if (!QuicRelay.Linked) return AdminHost.Error("quic_unsupported", 409);
+            if (input.Previous != (broker.QuicPort ?? 0)) return AdminHost.Error("quic_changed", 409);
+            if (input.Port == input.Previous && input.Port == store.Config.QuicPort) return Results.NoContent();
+            try
+            {
+                QuicRelay.ValidatePort(input.Port, store.Config);
+                Discovery.ValidatePort(broker.AlternatePort, store.Config, input.Port);
+            }
+            catch (CommandError) { return AdminHost.Error("quic_invalid"); }
+
+            QuicRelay? replacement;
+            try { replacement = QuicRelay.Start(input.Port, store, certificates, broker, stopping); }
+            catch (CommandError) { return AdminHost.Error("quic_bind", 409); }
+            try
+            {
+                if (!broker.PublishQuic(input.Port, persist: true)) return AdminHost.Error("quic_busy", 409);
+                // Drop the previous listener outside the broker lock.
+                (current, replacement) = (replacement, current);
+            }
+            finally { replacement?.Dispose(); }
+            PublishFirewall(suggest: false);
+            store.Record("relay_quic");
+            return Results.NoContent();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            disposed = true;
+            current?.Dispose();
+        }
+    }
+}
+
 // A native Quinn endpoint avoids a shared libmsquic dependency on musl.
 // Only a private socket pair is passed up. No persistent local control listener.
 internal sealed partial class QuicRelay : SafeHandle
 {
-    private sealed record Context(Registry Storage, Certificates Certificates, Broker Broker, CancellationToken Stopping);
+    private sealed record Context(Registry Storage, Certificates Certificates, Broker Broker, int Port, CancellationToken Stopping);
+#if AWA_STATIC_QUINN
+    internal static bool Linked => true;
+#else
+    internal static bool Linked => false;
+#endif
+    internal const int DefaultPort = 7444;
+    internal static int InitialPort(bool relay, int? requested) =>
+        requested ?? (relay && Linked ? DefaultPort : 0);
     private GCHandle context;
     private QuicRelay() : base(0, true) { }
     public override bool IsInvalid => handle == 0;
 
-    [LibraryImport("awaconnect_quic_relay", EntryPoint="awa_quic_start_v1")]
+    [LibraryImport("awaconnect_quic_relay", EntryPoint="awa_quic_start_v2")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe partial nint StartNative(byte* address, nuint addressSize, byte* cert, nuint certSize,
-        byte* key, nuint keySize, byte* issuer, nuint issuerSize, delegate* unmanaged[Cdecl]<nint, nint, void> accept, nint context);
+        byte* key, nuint keySize, byte* issuer, nuint issuerSize, delegate* unmanaged[Cdecl]<nint, nint, void> accept,
+        delegate* unmanaged[Cdecl]<nint, uint, ushort, byte*, void> observe, nint context);
 
     [LibraryImport("awaconnect_quic_relay", EntryPoint="awa_quic_stop_v1")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
@@ -52,12 +142,13 @@ internal sealed partial class QuicRelay : SafeHandle
         var service = new QuicRelay();
         try
         {
-            service.context = GCHandle.Alloc(new Context(registry, certificates, broker, stopping));
+            service.context = GCHandle.Alloc(new Context(registry, certificates, broker, port, stopping));
+            delegate* unmanaged[Cdecl]<nint, uint, ushort, byte*, void> observe =
+                broker.AlternatePort == 0 && registry.Config.StunPort != 0 ? &Observe : null;
             fixed (byte* address = bind, cert = leaf, secret = key, ca = issuer)
                 service.SetHandle(StartNative(address, (nuint)bind.Length, cert, (nuint)leaf.Length, secret, (nuint)key.Length,
-                    ca, (nuint)issuer.Length, &Accept, GCHandle.ToIntPtr(service.context)));
+                    ca, (nuint)issuer.Length, &Accept, observe, GCHandle.ToIntPtr(service.context)));
             if (service.IsInvalid) throw new CommandError("QUIC 中继启动失败，请检查 UDP 端口和实例证书");
-            broker.QuicPort = port;
             return service;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
@@ -69,6 +160,21 @@ internal sealed partial class QuicRelay : SafeHandle
             CryptographicOperations.ZeroMemory(key);
             if (service.IsInvalid && service.context.IsAllocated) service.context.Free();
         }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void Observe(nint state, uint ip, ushort port, byte* nonce)
+    {
+        try
+        {
+            var target = (Context)GCHandle.FromIntPtr(state).Target!;
+            if (target.Stopping.IsCancellationRequested) return;
+            Span<byte> address = stackalloc byte[4];
+            BinaryPrimitives.WriteUInt32BigEndian(address, ip);
+            var key = Convert.ToHexStringLower(new ReadOnlySpan<byte>(nonce, 12));
+            target.Broker.Observe(key, new(new IPAddress(address), port), alternate: true, sharedPort: target.Port);
+        }
+        catch { /* Optional measurements must never unwind across the native boundary. */ }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -103,11 +209,11 @@ internal sealed partial class QuicRelay : SafeHandle
             string id = Certificates.Id(certificate);
             if (ctx.Storage.State(id) != "approved") return;
             var sid = Convert.ToHexStringLower(data.AsSpan(count));
-            if (ctx.Broker.Reserve(id,sid) is not { } pair) return;
+            if (ctx.Broker.Reserve(id,sid,ctx.Port) is not { } pair) return;
             try
             {
                 await stream.WriteAsync(new byte[]{1},limit.Token);
-                await pair.Item1.AttachAsync(pair.Item2,stream,ctx.Stopping);
+                await pair.Item1.AttachAsync(pair.Item2, new RelayTransport(stream), ctx.Stopping);
             }
             finally { pair.Item1.Stop(); }
         }

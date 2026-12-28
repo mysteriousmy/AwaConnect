@@ -5,6 +5,45 @@ import { OwnerDialog } from './Setup'
 import type { Center, Event, Limits } from './model'
 import { Button, CopyButton, Empty, Modal, More, Notice, PanelHead, StatusDot } from './ui'
 
+function QuicDialog({data, close}: {data: Center; close: () => void}) {
+  const [previous] = useState(data.quicPort ?? 0)
+  const [enabled,setEnabled] = useState(Boolean(previous || data.config.quicPort))
+  const [value,setValue] = useState(String(previous || data.config.quicPort || 7444))
+  const unavailable = [data.config.stunPort, data.stunAltPort].filter(Boolean)
+  return <Modal title="QUIC 中继" close={close} submit="保存并应用" action={async () => {
+    const port = enabled ? Number(value) : 0
+    if (enabled && unavailable.includes(port)) throw Error('该端口用于 UDP 探测，请选择其他端口。')
+    await change('relay/quic', {port, previous}, enabled ? 'QUIC 中继已监听 UDP ' + port : '已关闭 QUIC 中继')
+    close()
+  }}>
+    <label className="check-line"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>开启 QUIC 中继</label>
+    {enabled && <label>中继端口（UDP）<input type="number" min={1024} max={65535} required value={value} onChange={e=>setValue(e.target.value)}/>
+      {unavailable.length > 0 && <small>UDP 探测已占用 {unavailable.join('、')}。</small>}</label>}
+    <p>{enabled?'自动模式会优先尝试 QUIC 中继。请在防火墙和云安全组放行此 UDP 端口，容器需发布同号端口。':
+      'HTTP/2 等其他中继仍可用。固定为 QUIC 中继的设备需改为自动选择。'}</p>
+    {data.config.stunPort>0 && !data.stunAltPort && <p>{enabled?
+      '新版设备还会用这个端口对照 IPv4 映射，帮助建立直连。无需额外开端口。':
+      '关闭后，IPv4 直连探测只使用主观察端口。'}</p>}
+    <p>保存后立即生效。请等现有 QUIC 中继连接结束后再换端口或关闭。旧版设备重新连接中心后获取新设置。</p>
+  </Modal>
+}
+
+function QuicSetting({data}: {data: Center}) {
+  const [editing,edit] = useState(false)
+  const reason = !data.config.relay ? '中心中继已关闭' : !data.quicSupported ? '当前构建未内置 Quinn' :
+    data.quicFixed ? '由启动参数或 AWA_QUIC_PORT 指定' : null
+  const failed = !reason && !data.quicPort && data.config.quicPort
+  return <div className="split quic-setting">
+    <div><b>QUIC 中继</b><small>{failed ? '无法监听 UDP '+data.config.quicPort+'。请检查端口占用和证书，或换个端口后保存。' :
+      reason ?? '自动模式优先使用，UDP 不通时可回退'}</small></div>
+    <div className="inline">
+      <StatusDot status={data.quicPort?'online':'offline'} label={data.quicPort?'UDP '+data.quicPort:failed?'监听失败':'已关闭'}/>
+      {!reason && <Button variant="secondary" size="sm" onClick={()=>edit(true)}>设置端口</Button>}
+    </div>
+    {editing && <QuicDialog data={data} close={()=>edit(false)}/>}
+  </div>
+}
+
 export function RelayConfig({data, edit}: {data: Center; edit: () => void}) {
   const cfg = data.config
   const reserved = data.network.connections.filter(f => f.relayId).length
@@ -13,6 +52,7 @@ export function RelayConfig({data, edit}: {data: Center; edit: () => void}) {
     <div className="inset">
       <div className="split"><StatusDot status={cfg.relay ? 'online' : 'offline'} label={cfg.relay ? '允许回退到中继' : '中继已关闭'}/><small>{reserved} / {cfg.maxRelays} 条</small></div>
       <progress className="quota" max={cfg.maxRelays} value={reserved} aria-label="已占用中继配额"/>
+      <QuicSetting data={data}/>
       <dl className="spec">
         <dt>最大并发</dt><dd>{cfg.maxRelays} 条</dd>
         <dt>总带宽上限</dt><dd>{cfg.relayMbps ? cfg.relayMbps + ' Mbps' : '不限速'}</dd>
@@ -115,10 +155,11 @@ export function Settings({ data, expires, lock }: {data: Center; expires: number
           <dl className="spec">
             <dt>中心地址</dt><dd>{cfg.endpoint}</dd><dt>监听地址</dt><dd>{cfg.listen}</dd>
             <dt>设备连接 · TCP</dt><dd>{new URL(cfg.endpoint).port || '443'}</dd>
-            <dt>QUIC 中继 · UDP</dt><dd>{data.quicPort || '已关闭'}</dd>
+            {data.stunAltPort > 0 && <><dt>备用探测端口</dt><dd>{data.stunAltPort}</dd></>}
             <dt>UDP 探测端口</dt><dd>{cfg.stunPort || '已关闭'}</dd><dt>许可有效期</dt><dd>{cfg.leaseSeconds} 秒</dd>
             <dt>运行时间</dt><dd>{duration(data.network.uptime)}</dd>
           </dl>
+          <QuicSetting data={data}/>
           <details className="firewall-help">
             <summary>检查入站防火墙</summary>
             <p>在运行中心的服务器上执行。使用自定义目录时，在每条命令末尾加上 <code>--data 数据目录</code>。仅监听本机时无需放行。</p>

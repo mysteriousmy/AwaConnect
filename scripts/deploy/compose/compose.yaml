@@ -1,7 +1,7 @@
 name: awaconnect
 services:
   center:
-    image: "${AWA_IMAGE:-awaconnect-server:0.1.2}"
+    image: "${AWA_IMAGE:-awaconnect-server:0.2.0}"
     build: .
     pull_policy: never
     restart: unless-stopped
@@ -22,6 +22,7 @@ services:
     ports:
       - "${AWA_BIND:-127.0.0.1}:${AWA_PORT:-7443}:${AWA_PORT:-7443}/tcp"
       - "${AWA_BIND:-127.0.0.1}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}:${AWA_STUN_PORT:-${AWA_PORT:-7443}}/udp"
+      - "${AWA_BIND:-127.0.0.1}:${AWA_QUIC_PORT:-7444}:${AWA_QUIC_PORT:-7444}/udp"
       - "127.0.0.1:${AWA_ADMIN_PORT:-7450}:${AWA_ADMIN_PORT:-7450}/tcp"
     environment:
       AWA_SETUP: "${AWA_SETUP:-true}"
@@ -33,6 +34,8 @@ services:
       AWA_ENDPOINT:
       AWA_PORT: "${AWA_PORT:-7443}"
       AWA_STUN_PORT:
+      # An unset value leaves the listener under console control.
+      AWA_QUIC_PORT:
       AWA_TITLE:
       AWA_ADMIN_ACCOUNT:
       AWA_ADMIN_PASSWORD:

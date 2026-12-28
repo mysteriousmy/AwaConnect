@@ -2,6 +2,7 @@
 //! coordinator cannot enumerate targets, app templates or LAN prefixes.
 use crate::{
     api,
+    direct::traversal::Report,
     engine::{Engine, State},
     flow::{self, Link, Session},
     mesh,
@@ -21,9 +22,81 @@ use tokio::{
 
 pub const CATALOG: &str = "00000000000000000000000000000000";
 const LIMIT: usize = 64 * 1024;
+pub struct Directory {
+    list: Vec<Share>,
+    full: bool,
+    path: &'static str,
+    carrier: &'static str,
+}
 pub enum Response {
-    List(oneshot::Sender<(Vec<Share>, bool)>),
+    List(oneshot::Sender<Directory>, Search),
     Notify(Notice),
+}
+
+enum Fetched {
+    Directory(String, Directory),
+    // Attach the result of the real data grant to this exact probe, even
+    // when several listeners and peers are active at once.
+    Fallback(Option<Arc<Report>>),
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct Search {
+    pub index: u8,
+    pub limit: u8,
+    pub preparing_app: bool,
+}
+impl Search {
+    fn advance(&mut self, error: &str) -> bool {
+        if error != "retry_traversal" || self.index >= self.limit {
+            return false;
+        }
+        self.index += 1;
+        true
+    }
+
+    // A fresh set takes 3.6 s plus the pause and control round trips.
+    // Leave a separate final allowance for authorization and fallback.
+    fn budget(self) -> Duration {
+        Duration::from_secs((11 + 5 * u64::from(self.limit)).min(28))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn retries_only_advance_on_a_complete_pre_connection_miss() {
+    use crate::offline::Settings;
+    let saved: Settings = serde_json::from_str("{}").unwrap();
+    assert_eq!(saved.retry_limit(), 2);
+    assert!(
+        serde_json::to_value(&saved)
+            .unwrap()
+            .get("traversalRetries")
+            .is_none()
+    );
+    for limit in 0..=Settings::MAX_RETRIES {
+        let mut search = Search {
+            limit,
+            ..Default::default()
+        };
+        for error in [
+            "forbidden",
+            "expired",
+            "app_fallback",
+            "peer_tls",
+            "path_timeout",
+            "discovery_failed",
+        ] {
+            assert!(!search.advance(error));
+        }
+        assert_eq!(search.index, 0);
+        for index in 1..=limit {
+            assert!(search.advance("retry_traversal"));
+            assert_eq!(search.index, index);
+        }
+        assert!(!search.advance("retry_traversal"));
+        assert!(search.budget() < Duration::from_secs(30));
+    }
 }
 
 // A short invalidation, never a grant. The nonce is unrelated to the
@@ -172,6 +245,9 @@ impl Publisher {
         for (peer, kind) in changes {
             self.pending.remove(&peer);
             let notice = Notice::new(kind);
+            if kind == 1 && st.offline_peer(&peer) {
+                st.file_checks.shared_with(&peer);
+            }
             if let Some(mode) = st.queue_notice(&peer, notice) {
                 self.pending.insert(peer, (mode, notice));
             }
@@ -319,16 +395,90 @@ pub fn describe(list: &[Share]) -> Result<Value> {
     )
 }
 
+// The caller supplies an existing access ID, never a host, URL or port.
+// Go through the normal listener so permissions, pins, transport policy
+// and the per-route inspection record are identical to a Moonlight request.
+pub async fn check_moonlight(node: &Engine, id: &str) -> Result<Value> {
+    let (address, stop) = {
+        let st = node.state();
+        let entries = &st.profile.accesses;
+        let entry = entries
+            .iter()
+            .find(|a| a.id == id)
+            .context("unknown_route")?;
+        let bundle = entry.share.bundle.as_ref().context("moonlight_listener")?;
+        ensure!(
+            bundle.app == Preset::Moonlight
+                && entry.source.is_none()
+                && entry.enabled
+                && entry.listen.ip().is_loopback(),
+            "moonlight_listener"
+        );
+        let route = entries
+            .iter()
+            .find(|a| {
+                a.source.is_none()
+                    && a.enabled
+                    && a.share.peer == entry.share.peer
+                    && a.listen.ip() == entry.listen.ip()
+                    && a.listen.port() == 47989
+                    && a.share.protocol == Protocol::Tcp
+                    && a.share.bundle.as_ref().is_some_and(|b| {
+                        b.id == bundle.id && b.app == Preset::Moonlight && b.slot == 1
+                    })
+            })
+            .context("moonlight_listener")?;
+        let listener = st
+            .listeners
+            .get(&route.id)
+            .filter(|l| l.addr == route.listen && l.fault.is_none())
+            .context("moonlight_listener")?;
+        (listener.addr, listener.stop.clone())
+    };
+    let start = std::time::Instant::now();
+    let check = async {
+        let mut socket = tokio::net::TcpStream::connect(address)
+            .await
+            .context("moonlight_listener")?;
+        socket
+            .write_all(
+                b"GET /serverinfo HTTP/1.1\r\nHost: 127.0.0.1:47989\r\nConnection: close\r\n\r\n",
+            )
+            .await
+            .context("moonlight_unreachable")?;
+        // No redirects, credentials or response bodies in the control API.
+        let mut status = [0; 13];
+        socket
+            .read_exact(&mut status)
+            .await
+            .context("moonlight_unreachable")?;
+        ensure!(
+            matches!(&status[..9], b"HTTP/1.1 " | b"HTTP/1.0 ") && &status[9..] == b"200 ",
+            "moonlight_response"
+        );
+        let elapsed = start.elapsed().as_millis() as u64;
+        // Discard the small server-info document without holding a peer that
+        // keeps sending or ignores Connection: close.
+        let _ = timeout(
+            Duration::from_millis(250),
+            tokio::io::copy(&mut socket.take(32 * 1024), &mut tokio::io::sink()),
+        )
+        .await;
+        Ok(json!({"http":200, "elapsedMs":elapsed}))
+    };
+    tokio::select! {
+        biased;
+        _ = stop.cancelled() => anyhow::bail!("moonlight_listener"),
+        result = timeout(Duration::from_secs(29), check) => result.context("moonlight_unreachable")?,
+    }
+}
+
 fn open(
     node: &Arc<Engine>,
     peer: String,
     mode: Mode,
     response: Response,
-) -> Result<(
-    String,
-    Arc<crate::attempt::Attempt>,
-    tokio_util::sync::CancellationToken,
-)> {
+) -> Result<(String, Arc<Session>)> {
     let instance = node
         .state()
         .profile
@@ -341,7 +491,7 @@ fn open(
         peer: peer.clone(),
         mapping: CATALOG.into(),
         revision: match &response {
-            Response::List(_) => 1,
+            Response::List(..) => 1,
             Response::Notify(_) => NOTICE_REVISION,
         },
         name: "Catalog".into(),
@@ -358,33 +508,116 @@ fn open(
         enabled: true,
     };
     let attempt = Arc::new(crate::attempt::Attempt::new());
-    let stop = flow::open_local(node, &access, Port::Catalog(Some(response)), &attempt)?;
-    Ok((instance, attempt, stop))
+    let session = flow::open_local(node, &access, Port::Catalog(Some(response)), &attempt)?;
+    Ok((instance, session))
 }
 
-pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode) -> Result<Value> {
-    let (tag, ticket) = {
-        let st = node.state();
-        (st.config_tag.clone(), st.catalog_notice(&peer))
-    };
-    let (tx, rx) = oneshot::channel();
-    let (instance, attempt, stop) = open(node, peer.clone(), mode, Response::List(tx))?;
-    // A disconnected caller must not leave a discovery attempt running.
-    // On failure the response sender is dropped just before launch records
-    // the reason and cancels this session's token.
-    let guard = stop.clone().drop_guard();
-    let (list, full) = timeout(Duration::from_secs(11), async {
-        match rx.await {
-            Ok(list) => Ok(list),
-            Err(_) => {
-                stop.cancelled().await;
-                Err(anyhow::anyhow!(attempt.discovery_error()))
+// The automatic app preparation uses the same authenticated coordination
+// channel but never reconciles or edits listeners. Each application socket
+// still opens a separate, currently authorized stream on the winning path.
+async fn fetch(
+    node: &Arc<Engine>,
+    peer: &str,
+    mode: Mode,
+    mut search: Search,
+    generation: u64,
+    network: usize,
+) -> Result<Fetched> {
+    timeout(search.budget(), async {
+        loop {
+            if search.index > 0 || search.preparing_app {
+                let st = node.state();
+                ensure!(
+                    generation == st.generation
+                        && network == crate::connectivity::generation()
+                        && st.approved(peer)
+                        && st.profile.personal.transport == crate::offline::Outbound::Auto
+                        && st.profile.personal.retry_limit() == search.limit
+                        && !node.shutdown.is_cancelled(),
+                    "peer_unreachable"
+                );
             }
+            let (tx, rx) = oneshot::channel();
+            let (instance, session) =
+                open(node, peer.to_owned(), mode, Response::List(tx, search))?;
+            let guard = session.stop.clone().drop_guard();
+            if let Ok(directory) = rx.await {
+                guard.disarm();
+                return Ok::<_, anyhow::Error>(Fetched::Directory(instance, directory));
+            }
+            session.stop.cancelled().await;
+            let error = session
+                .attempt
+                .as_ref()
+                .context("discovery_failed")?
+                .discovery_error();
+            if search.preparing_app && error == "app_fallback" {
+                return Ok(Fetched::Fallback(session.traversal.lock().unwrap().clone()));
+            }
+            if !search.advance(error) {
+                return Err(anyhow::anyhow!(error));
+            }
+            let delay = Report::retry_delay(session.traversal.lock().unwrap().as_deref());
+            tokio::time::sleep(delay).await;
         }
     })
     .await
-    .context("discovery_failed")??;
-    guard.disarm();
+    .context("discovery_failed")?
+}
+
+pub(crate) async fn prepare_app(
+    node: &Arc<Engine>,
+    peer: &str,
+    limit: u8,
+    generation: u64,
+    network: usize,
+) -> Result<Option<Arc<Report>>, &'static str> {
+    let search = Search {
+        index: 0,
+        limit,
+        preparing_app: true,
+    };
+    match fetch(node, peer, Mode::Auto, search, generation, network).await {
+        Ok(Fetched::Directory(..)) => Ok(None),
+        Ok(Fetched::Fallback(trace)) => Ok(trace),
+        Err(e) => Err(crate::engine::reason(&e)),
+    }
+}
+
+pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode, retry: bool) -> Result<Value> {
+    let (tag, ticket, generation, limit) = {
+        let st = node.state();
+        (
+            st.config_tag.clone(),
+            st.catalog_notice(&peer),
+            st.generation,
+            if retry
+                && mode == Mode::Auto
+                && st.profile.personal.transport == crate::offline::Outbound::Auto
+            {
+                st.profile.personal.retry_limit()
+            } else {
+                0
+            },
+        )
+    };
+    let search = Search {
+        limit,
+        ..Default::default()
+    };
+    let network = crate::connectivity::generation();
+    let Fetched::Directory(
+        instance,
+        Directory {
+            list,
+            full,
+            path,
+            carrier,
+        },
+    ) = fetch(node, &peer, mode, search, generation, network).await?
+    else {
+        anyhow::bail!("discovery_failed")
+    };
     let (items, changes) = {
         let state = node.state();
         ensure!(
@@ -455,6 +688,10 @@ pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode) -> Result<Va
         }
         (items, changes)
     };
+    if path == "relay" {
+        node.state()
+            .relay_verified(&peer, carrier, generation, network);
+    }
     if let Some(close) = changes {
         // Complete the commit even when the requester goes away. A caller
         // that stays should see the repaired listeners before opening an app.
@@ -467,7 +704,7 @@ pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode) -> Result<Va
         }
         result?;
     }
-    Ok(json!({"items":items}))
+    Ok(json!({"items":items, "path":path, "carrier":carrier}))
 }
 
 fn listening(st: &State, a: &Access) -> bool {
@@ -623,6 +860,15 @@ pub async fn transfer(
     response: Option<Response>,
     mut link: Link,
 ) -> Result<()> {
+    // The list reader and the notice recipient write the last application
+    // byte. A relay can reset its tunnel when the local stream is dropped,
+    // even though the outer HTTP/2 driver has only queued that byte.
+    let network = crate::connectivity::generation();
+    let drain_ack = !link.direct
+        && matches!(
+            (&response, session.is_notice()),
+            (Some(Response::List(..)), false) | (None, true)
+        );
     timeout(Duration::from_secs(5), async {
         if !session.is_notice() && link.negotiated().groups() {
             let local = {
@@ -655,7 +901,7 @@ pub async fn transfer(
                 link.wire.write_u8(0).await?;
                 link.wire.flush().await?;
             }
-        } else if let Some(Response::List(response)) = response {
+        } else if let Some(Response::List(response, _)) = response {
             let size = link.wire.read_u32().await? as usize;
             ensure!((2..=LIMIT).contains(&size), "peer_protocol");
             let mut bytes = vec![0u8; size];
@@ -667,7 +913,12 @@ pub async fn transfer(
             // A center outage restricts the listing to cached grants. Its
             // omissions are never evidence that access was withdrawn.
             let full = !session.is_offline() || node.state().profile.personal.pair.is_some();
-            let _ = response.send((entries, full));
+            let _ = response.send(Directory {
+                list: entries,
+                full,
+                path: if link.direct { "direct" } else { "relay" },
+                carrier: link.carrier,
+            });
         } else {
             ensure!(response.is_none(), "peer_protocol");
             let protocol = link.negotiated();
@@ -703,11 +954,26 @@ pub async fn transfer(
             link.wire.write_all(&body).await?;
             link.wire.flush().await?;
             ensure!(link.wire.read_u8().await? == 0, "peer_protocol");
+            if !link.direct && session.valid() {
+                node.state().relay_verified(
+                    &session.peer,
+                    link.carrier,
+                    session.generation,
+                    network,
+                );
+            }
         }
         let _ = link.wire.shutdown().await;
         Ok::<(), anyhow::Error>(())
     })
-    .await?
+    .await??;
+    if drain_ack {
+        // The other endpoint closes its inner TLS stream only after reading
+        // the ACK. Keep the relay alive until then, without delaying delivery
+        // of the list or making a slow/legacy peer hold resources indefinitely.
+        let _ = timeout(Duration::from_secs(2), link.wire.read_u8()).await;
+    }
+    Ok(())
 }
 
 pub fn destination(host: std::net::IpAddr, port: u16) -> SocketAddr {

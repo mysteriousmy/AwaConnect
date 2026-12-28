@@ -6,9 +6,22 @@ using AwaConnect.UI;
 
 namespace AwaConnect.Desktop;
 
-internal sealed class DesktopClient(string directory, string? binary) : LocalClient(directory)
+internal sealed class DesktopClient(string directory, string? agentOverride) : LocalClient(directory)
 {
-    public override bool CanStart => binary != null && File.Exists(binary);
+    private string? bundled = FindAgent();
+    private string? Agent => agentOverride ?? (bundled ??= FindAgent());
+    private volatile string? startError;
+    public override bool CanStart => File.Exists(Agent);
+    protected override string UnavailableError =>
+        !CanStart ? "agent_missing" : startError ?? base.UnavailableError;
+    protected override string StatusTimeoutError => UnavailableError;
+
+    protected override void HandleSession(Request command, ControlResponse response)
+    {
+        // Keep a useful startup error across background polls, but never
+        // reuse it after a successful connection (including a manual start).
+        if (response.Ok) startError = null;
+    }
 
     public static string? DefaultDirectory()
     {
@@ -34,8 +47,16 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
         var directory = AppContext.BaseDirectory;
         if (OperatingSystem.IsMacOS() && InAppBundle)
             return Path.GetFullPath(Path.Combine(directory, "..", "Helpers", name));
-        return new[] { Path.Combine(directory, "agent", name), Path.GetFullPath(Path.Combine(directory, "..", "agent", name)) }
-            .FirstOrDefault(File.Exists);
+        var bundled = Path.Combine(directory, "agent", name);
+        if (File.Exists(bundled)) return bundled;
+        // Only the old split layout and the SDK's staging tree put the UI
+        // in desktop/. A standalone exe in Downloads must not run ../agent.
+        if (!Path.GetFileName(Path.TrimEndingDirectorySeparator(directory)).Equals("desktop",
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            || !File.Exists(Path.Combine(directory, "fonts", "Console.otf")))
+            return null;
+        var legacy = Path.GetFullPath(Path.Combine(directory, "..", "agent", name));
+        return File.Exists(legacy) ? legacy : null;
     }
 
     private static bool InAppBundle =>
@@ -50,7 +71,7 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
         // Never elevate the configurable --agent path or execute a command
         // supplied by a service. Only our adjacent helper and reviewed flags.
         var helper=FindAgent();
-        if(!ValidAdapter(launch)||helper==null||binary!=helper)return "adapter_denied";
+        if(!ValidAdapter(launch)||helper==null||Agent!=helper)return "adapter_denied";
         ProcessStartInfo start;
         if(OperatingSystem.IsWindows())
         {
@@ -99,13 +120,28 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
             or InvalidOperationException or UnauthorizedAccessException){return "adapter_denied";}
     }
 
-    public override bool CanManageHost { get; } = binary != null && binary == FindAgent();
+    public override bool CanManageHost => bundled != null && (agentOverride == null || agentOverride == bundled);
+
+    private ProcessStartInfo Cli(string binary, params string[] arguments)
+    {
+        var launch = new ProcessStartInfo(binary)
+        {
+            InheritedHandles = [], StartDetached = true, CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(binary)!
+        };
+        launch.ArgumentList.Add("--data");
+        launch.ArgumentList.Add(DirectoryPath);
+        launch.ArgumentList.Add("--json");
+        foreach (var arg in arguments) launch.ArgumentList.Add(arg);
+        return launch;
+    }
 
     public override async Task<HostReply> HostAsync(HostAction action, string? approval, CancellationToken cancel)
     {
         // Never elevate a configurable --agent executable. Only a fixed local
         // command and (for a rule change) an exact digest go to the CLI.
-        if (!CanManageHost || binary == null || binary != FindAgent()) return new(false, Error:"not_supported");
+        var binary = Agent;
+        if (binary == null || binary != FindAgent()) return new(false, Error:"not_supported");
         bool change = action is not (HostAction.Inspect or HostAction.ShowPublic or HostAction.ShowPrivate);
         if (action is HostAction.AllowPrivate or HostAction.AllowPublic or HostAction.RemoveRules
             && (approval?.Length != 24 || !approval.All(char.IsAsciiHexDigit)))
@@ -128,16 +164,9 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
             HostAction.RemoveRules => ["firewall", "remove", "--approve", approval!],
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
-        var launch = new ProcessStartInfo(binary)
-        {
-            InheritedHandles = [], StartDetached = true, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-        };
-        launch.ArgumentList.Add("--data");
-        launch.ArgumentList.Add(DirectoryPath);
-        launch.ArgumentList.Add("--json");
-        foreach (var arg in arguments) launch.ArgumentList.Add(arg);
+        var launch = Cli(binary, arguments);
+        launch.RedirectStandardOutput = launch.RedirectStandardError = true;
+        launch.StandardOutputEncoding = launch.StandardErrorEncoding = Encoding.UTF8;
         try
         {
             cancel.ThrowIfCancellationRequested();
@@ -159,23 +188,55 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
 
     public override async Task<bool> StartAsync(CancellationToken cancel)
     {
-        if (!CanStart) return false;
-        var command = new ProcessStartInfo(binary!) { InheritedHandles = [], StartDetached = true, CreateNoWindow = true };
+        startError = null;
+        var binary = Agent;
+        if (!File.Exists(binary)) return false;
         var name = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Mac" : "Linux";
-        if (CanManageHost)
+        if (binary == FindAgent())
         {
-            // The CLI checks for an installed boot service before starting.
-            // Both entry points therefore honor a deliberately stopped service.
-            foreach (var part in new[] { "--data", DirectoryPath, "--json", "start", "--name", name })
-                command.ArgumentList.Add(part);
-            try
+            // A busy first launch or another window racing for the service lock
+            // gets one retry. The CLI owns the lock and checks service registration.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromSeconds(14));
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                var exit = await Process.RunAsync(command, cancel).ConfigureAwait(false);
-                return !exit.Canceled && exit.ExitCode == 0;
+                try
+                {
+                    var launch = Cli(binary, "start", "--name", name);
+                    // Don't capture "start": on Windows its long-lived child can
+                    // keep a pipe open after the CLI has finished. Readiness is
+                    // always verified over the authenticated local channel.
+                    var exit = await Task.Run(() => Process.RunAsync(launch, timeout.Token), timeout.Token)
+                        .ConfigureAwait(false);
+                    if (exit.Canceled) break;
+                    if (exit.ExitCode != 0 && (await HostAsync(HostAction.Inspect, null, timeout.Token)
+                        .ConfigureAwait(false)).Data?.Service is { Installed: true, Running: false })
+                    {
+                        startError = "service_stopped";
+                        return false;
+                    }
+                }
+                catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { break; }
+                catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode is 5 or 13 or 740 or 1260)
+                {
+                    startError = "agent_blocked";
+                    return false;
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException
+                    or InvalidOperationException or NotSupportedException or UnauthorizedAccessException) { }
+                if (timeout.IsCancellationRequested) break;
+                var ready = await GetStatusAsync(timeout.Token).ConfigureAwait(false);
+                if (ready.Ok) return true;
+                if (ready.Error != "agent_unavailable") return false;
+                if (attempt == 0) await Task.Delay(500, cancel).ConfigureAwait(false);
             }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
-            { return false; }
+            cancel.ThrowIfCancellationRequested();
+            startError = timeout.IsCancellationRequested ? "agent_start_timeout" : "agent_start_failed";
+            return false;
         }
+        if (agentOverride == null) return false;
+        // Explicit developer overrides can be a foreground-only executable.
+        var command = new ProcessStartInfo(binary) { InheritedHandles = [], StartDetached = true, CreateNoWindow = true };
         foreach (var part in new[] {"run", "--data", DirectoryPath, "--init-name", name})
             command.ArgumentList.Add(part);
         try
@@ -187,7 +248,9 @@ internal sealed class DesktopClient(string directory, string? binary) : LocalCli
                 if (File.Exists(IpcPath) && (await GetStatusAsync(cancel)).Ok) return true;
             }
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException
+            or NotSupportedException or UnauthorizedAccessException) { }
+        startError = "agent_start_failed";
         return false;
     }
 }

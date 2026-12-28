@@ -19,6 +19,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../UI/AwaConnect.UI.csproj" />
-    <PackageReference Include="AwAUI.Browser.App" Version="0.3.22" />
+    <PackageReference Include="AwAUI.Browser.App" Version="0.3.28" />
   </ItemGroup>
 </Project>

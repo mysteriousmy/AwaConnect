@@ -82,6 +82,15 @@ try {
   assert.equal(await page.locator('input[autocomplete="one-time-code"]').count(),0)
   await field('设备连接地址').fill(endpoint)
   await field('自定义监听地址、中继与数据库').check()
+  const quic = field('开启 QUIC 中继')
+  const hasQuic = await quic.count() > 0
+  if (hasQuic) {
+    assert(await quic.isChecked())
+    assert.equal(await field('QUIC 中继端口（UDP）').inputValue(),'7444')
+    await quic.uncheck()
+    assert.equal(await field('QUIC 中继端口（UDP）').count(),0)
+    await quic.check()
+  }
   await field('UDP 探测端口').fill('0')
   await click('下一步')
   await page.getByRole('heading',{name:'选择数据源'}).waitFor()
@@ -133,6 +142,7 @@ try {
   await field('登录密码').waitFor()
   assert.equal(cmd('health'),'ok')
   const info = JSON.parse(cmd('info'))
+  if (hasQuic) assert.equal(info.config.quicPort,7444)
   const config = readFileSync(join(state,'instance.json'),'utf8')
   const meta = cmd('audit') + config + JSON.stringify(info)
   assert(!meta.includes(pass) && !meta.includes(newPass))

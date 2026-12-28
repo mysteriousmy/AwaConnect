@@ -122,7 +122,9 @@ impl State {
             .collect();
         json!({"enabled":pref.nat_check,"state":reason,"sample":sample.map(|(at,s)|s.view(at)),"peers":peers,
             "observed":st.observed[0].is_some(),"mapped":st.mapped[0].is_some(),
-            "ipv4":super::refresh::view(st,mode)})
+            "ipv4":super::refresh::view(st,mode), "comparison":st.comparison.view(st),
+            "profile":st.observer.as_ref().and_then(|o|o.view(st)),
+            "traversal":st.last_traversal.as_ref().and_then(|t|t.view(st))})
     }
     pub fn local(&self, st: &Runtime, mode: Mode) -> u8 {
         self.sample

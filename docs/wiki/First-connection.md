@@ -2,7 +2,11 @@
 
 [简体中文](First-connection-zh-CN.md) · [Handbook](Home.md) · [Download](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-Install the desktop app and the Android client. Use a trusted LAN for the first attempt. A wired PC and a Wi-Fi phone can share a LAN. Guest isolation can block them.
+Install the Android client and open AwaConnect on the computer. For a portable desktop, extract the entire archive into a new folder. Open **AwaConnect.exe** on Windows or run **`./AwaConnect`** on Linux from that folder. The app starts its own background service. Leave `agent` and `fonts` next to the executable.
+
+Use a trusted LAN for the first attempt. A wired PC and a Wi-Fi phone can share a LAN. Guest isolation can block them.
+
+With a center account, use [phone approval](Personal-mode.md) instead. This page covers independent peers.
 
 ## 1. Start an independent invitation on the PC
 
@@ -18,9 +22,13 @@ Choose a pairing lifetime of 24 hours, 7 days or 30 days. Select **① 生成邀
 
 Scan the entire code, including its white margin. If the camera is unavailable, choose the saved PNG on the phone. Check the name and fingerprint on the phone against the computer.
 
+![Return the response or opt into direct delivery](images/pair-ipv4.png)
+
+**IPv4 only, or no common public IPv6 candidate?** Verify the full invitation fingerprint first. Choose **① 生成应答二维码** or save the `.awapair` response file. Return it privately. On the computer choose **导入应答**, compare the full response fingerprint shown on the phone and confirm. Skip to step 4. This path starts no automatic hole punching. On a trusted shared Wi-Fi network or with a reachable public endpoint, **②** lets you try direct delivery.
+
 ![Send request or generate a manual response](images/pair-request.png)
 
-Tap **① 发送配对请求** once and allow address discovery to finish. The normal path returns the response electronically. **②** creates a response QR or file when automatic delivery is unavailable.
+With a public IPv6 candidate on both devices or after opting into direct delivery, tap **① 发送配对请求** once. If it cannot reach the computer, use **②** to return the response as a QR code or file.
 
 ## 3. Confirm on the computer
 
@@ -35,6 +43,10 @@ On the computer select **共享此设备 → 应用共享**, choose the running 
 ![Phone can now connect to the paired computer](images/paired.png)
 
 **① 连接** reads the computer's shared services. If you explicitly selected Connect and there is only one suitable app, the personal view can set up its entry immediately. A passive notification always waits for a choice.
+
+## Add a second phone
+
+On the paired computer open **我的设备 → 添加设备** and create a fresh invitation. Follow the same steps for each phone. Existing peers stay paired. Grant access to the new phone explicitly. Disconnecting ends the current connection only. To remove one pairing, open that device by name. Up to 64 independent peers can be stored.
 
 ## When automatic pairing fails
 

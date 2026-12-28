@@ -15,7 +15,9 @@ export DEBIAN_FRONTEND=noninteractive
 set -o pipefail
 ldd --version | sed -n 1p
 /app/agent/awaconnect --version
-/app/desktop/AwaConnect --version
+launcher=/app/AwaConnect
+if [[ ! -x $launcher ]]; then launcher=/app/desktop/AwaConnect; fi
+"$launcher" --version
 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 update -qq
 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends \
   libssl1.1 libfontconfig1 libx11-6 libx11-xcb1 libxcb1 libxcb-render0 libxcb-shm0 libxcb-randr0 \
@@ -25,19 +27,24 @@ apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-insta
    exit 1
 }
 useradd --create-home appuser
-runuser -u appuser -- env AWAUI_LINUX_BACKEND=x11 AWAUI_RENDERER=software AWAUI_X11_SHM=0 \
+runuser -u appuser -- env GUI="$launcher" AWAUI_LINUX_BACKEND=x11 AWAUI_RENDERER=software AWAUI_X11_SHM=0 \
   xvfb-run -a --server-args="-screen 0 1440x900x24 -nolisten tcp" bash -se <<'TEST'
 umask 077
 agent=/app/agent/awaconnect
-data=$HOME/state
-"$agent" --data "$data" start --name Bionic --json >/dev/null
-"$agent" --data "$data" preferences --auto-update false >/dev/null
-/app/desktop/AwaConnect --agent "$agent" --data "$data" --software &
+data="$HOME/portable test"
+cd "$HOME"
+"$GUI" --data "$data" --software &
 ui=$!
 trap 'kill "$ui" 2>/dev/null || true; "$agent" --data "$data" stop || true' EXIT
 timeout 55 xdotool search --sync --onlyvisible --pid "$ui" --name 'AwaConnect'
-sleep 2
+for n in {1..80}; do
+    if [[ -s "$data/ipc.json" ]] && "$agent" --data "$data" --json status >/dev/null 2>&1; then break; fi
+    sleep .25
+done
 kill -0 "$ui"
-"$agent" --data "$data" ls
+"$agent" --data "$data" --json status >/dev/null
+kill "$ui"
+wait "$ui" || true
+"$agent" --data "$data" --json status >/dev/null
 TEST
 BIONIC

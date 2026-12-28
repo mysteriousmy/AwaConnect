@@ -25,12 +25,29 @@ else
 fi
 test -x start.sh
 test -f example.env
+for overlay in base admin headless no-stun no-quic quic stun-alt; do
+    files=(-f compose.yaml)
+    if [[ $overlay != base ]]; then files+=(-f "$overlay.yaml"); fi
+    docker compose "${files[@]}" config --format json |
+        jq -e --arg overlay "$overlay" '
+            .services.center |
+            ([.ports[] | select(.protocol=="udp" and .target==7444 and .published=="7444")] | length) as $ports |
+            ([.ports[] | select(.protocol=="udp" and .target==7445 and .published=="7445")] | length) as $alt |
+            (if $overlay=="stun-alt" then $alt==1 and .environment.AWA_STUN_ALT_PORT=="7445"
+             else $alt==0 and .environment.AWA_STUN_ALT_PORT==null end) and
+            (if $overlay=="no-quic" then $ports==0 and .environment.AWA_QUIC_PORT=="0"
+            elif $overlay=="no-stun" then $ports==1 and .environment.AWA_STUN_PORT=="0" and
+                ([.ports[] | select(.protocol=="udp" and .target==7443)] | length)==0
+            elif $overlay=="quic" then $ports==1 and .environment.AWA_QUIC_PORT=="7444"
+            else $ports==1 and .environment.AWA_QUIC_PORT==null end)' >/dev/null
+done
 port=$((16000 + RANDOM % 6000))
 admin=$((23000 + RANDOM % 6000))
+quic=$((30000 + RANDOM % 4000))
 origin="http://127.0.0.1:$admin"
 exe=/opt/awaconnect/awaconnect-server
 center() { docker compose exec -T center "$exe" "$@"; }
-sh start.sh 127.0.0.1 "$port" "$admin" >install.log
+sh start.sh 127.0.0.1 "$port" "$admin" "$quic" >install.log
 if sh start.sh 127.0.0.1 "$port" "$admin" >/dev/null 2>&1; then exit 1; fi
 [[ $(stat -c %a .secrets) == 700 && $(stat -c %a .secrets/admin) == 600 ]]
 [[ $(wc -c < .secrets/admin) == 49 && $(wc -c < .secrets/personal) == 49 ]]
@@ -39,6 +56,8 @@ inspect() {
     local id
     id=$(docker compose ps -q center)
     docker inspect "$id" >inspect.json
+    jq -e --arg port "$quic" '.[0].HostConfig.PortBindings[($port+"/udp")][0].HostPort==$port' inspect.json >/dev/null
+    center info | jq -e --argjson port "$quic" '.config.quicPort==$port' >/dev/null
     jq -e '.[0] | .Config.User=="1654:1654" and .HostConfig.ReadonlyRootfs and
         .State.Health.Status=="healthy" and
         (.Mounts|all(.[]; (.Destination|startswith("/run/secrets/")|not))) and

@@ -38,7 +38,14 @@ internal static partial class AndroidLab
         var (_, peer, echo) = Pair(scope, phone);
         var listeners = Listeners(scope, phone, peer, echo);
         var streams = listeners.Select(addr => scope.Own(Tcp(addr, "original"))).ToArray();
-        Check(phone.Sessions.Select(s => s.S("path")).Order().SequenceEqual(Modes));
+        static void VerifyPaths(Mobile device)
+        {
+            var sessions = device.Sessions;
+            Check(sessions.Select(s => s.S("path")).Order().SequenceEqual(Modes),
+                "Expected one direct and one relay stream. Received " + string.Join(", ",
+                    sessions.Select(s => $"{s.Opt("protocol")}/{s.Opt("path")}/{s.Opt("carrier")}")));
+        }
+        VerifyPaths(phone);
         var old = peer.Sessions.Select(s => s.Id()).ToHashSet();
         Check(old.Count == 2);
         phone.Call("webEnable");
@@ -82,7 +89,7 @@ internal static partial class AndroidLab
         using (var relay = Tcp(listeners[1], "fresh relay"))
         {
             fresh = Now - start;
-            Check(current.Sessions.Select(s => s.S("path")).Order().SequenceEqual(Modes));
+            VerifyPaths(current);
             Until(() => !peer.Sessions.Any(s => old.Contains(s.Id())), 4, "Old streams still present");
             drained = Now - start;
             Check(peer.Sessions.Length == 2 && UiClosed());
@@ -127,6 +134,9 @@ internal static partial class AndroidLab
         Shell("input", "keyevent", "HOME");
         Until(() => !ServiceState().Bound, 5, "Binding retained while hidden");
         Observe("hidden", false);
+        // Let the deferred UI trim run while the app has no visible activity.
+        Pause(2);
+        Check(Pid(Service) == agent && phone.Status().S("phase") == "unpaired");
         Open();
         Observe("visible again", true);
         Check(Pid() == ui && Pid(Service) == agent && phone.Status().S("phase") == "unpaired");
@@ -134,6 +144,11 @@ internal static partial class AndroidLab
         Until(Stopped, 8, "Could not stop with UI visible");
         Pause(4);
         Check(ui == Pid() && Stopped());
+        Shell("input", "keyevent", "HOME");
+        Pause(2);
+        Open();
+        Pause(2);
+        Check(ui == Pid() && Stopped(), "A warm resume must not undo a manual stop");
         Stop();
         Console.WriteLine("Bound only while visible, explicit stop respected");
     }

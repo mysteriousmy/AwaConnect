@@ -17,7 +17,7 @@ use std::{
     pin::Pin,
     sync::Arc,
     task::{Context as Cx, Poll, ready},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf},
@@ -32,19 +32,56 @@ use url::Host;
 const PROTOCOL: &str = "awaconnect-stream-v1";
 const CHUNK: usize = 16 * 1024;
 pub enum Pending {
-    Https(Box<http::Secure>, String, Carrier),
-    Quic(quinn::Connection),
+    Https(Box<http::Secure>, String, Carrier, bool),
+    Quic(quinn::Connection, bool),
 }
 #[derive(Clone, Copy, Default)]
 pub struct Available {
     pub extended: bool,
     pub quic: Option<SocketAddr>,
+    retry: Option<(usize, Instant)>,
+}
+
+impl Available {
+    pub fn new(extended: bool, quic: Option<SocketAddr>) -> Self {
+        Self {
+            extended,
+            quic,
+            retry: None,
+        }
+    }
+
+    pub fn deferred(&self, network: usize) -> bool {
+        self.retry
+            .is_some_and(|(route, until)| route == network && Instant::now() < until)
+    }
+
+    // One blocked UDP path must not cost a separate timeout on every
+    // application port. Never defer a pin or carry a miss across networks.
+    pub fn for_attempt(mut self, wanted: Carrier, network: usize) -> Self {
+        if wanted == Carrier::Auto && self.deferred(network) {
+            self.quic = None;
+        }
+        self
+    }
+
+    pub fn completed(&mut self, attempted: Self, wanted: Carrier, actual: &str, network: usize) {
+        if attempted.quic.is_none() || attempted.quic != self.quic {
+            return;
+        }
+        if actual == "quic" {
+            self.retry = None;
+        } else if wanted == Carrier::Auto {
+            self.retry = Some((network, Instant::now() + Duration::from_secs(20)));
+        }
+    }
 }
 
 async fn open_quic(
     identity: &Identity,
     url: &url::Url,
     remote: SocketAddr,
+    video_sender: bool,
 ) -> Result<quinn::Connection> {
     let host = match url.host().context("invalid_endpoint")? {
         Host::Domain(d) => d.to_owned(),
@@ -57,6 +94,13 @@ async fn open_quic(
         quinn::crypto::rustls::QuicClientConfig::try_from(tls)?,
     ));
     let mut limits = quinn::TransportConfig::default();
+    // This endpoint carries a single grant. Do not let several seconds of
+    // stale video disappear into an ordered stream during a capacity drop.
+    if video_sender {
+        limits
+            .send_window(96 * 1024)
+            .congestion_controller_factory(Arc::new(quinn::congestion::BbrConfig::default()));
+    }
     limits
         .max_concurrent_uni_streams(0u32.into())
         .max_concurrent_bidi_streams(0u32.into())
@@ -87,6 +131,7 @@ pub async fn prepare(
     endpoint: &str,
     wanted: Carrier,
     available: Available,
+    video_sender: bool,
 ) -> Result<Pending> {
     let url = identity::https(endpoint)?;
     if matches!(wanted, Carrier::Quic | Carrier::Auto)
@@ -95,11 +140,11 @@ pub async fn prepare(
         let limit = if wanted == Carrier::Auto { 500 } else { 3000 };
         match timeout(
             Duration::from_millis(limit),
-            open_quic(identity, &url, remote),
+            open_quic(identity, &url, remote, video_sender),
         )
         .await
         {
-            Ok(Ok(conn)) => return Ok(Pending::Quic(conn)),
+            Ok(Ok(conn)) => return Ok(Pending::Quic(conn, video_sender)),
             Ok(Err(e)) if e.to_string() == "center_tls" => return Err(e),
             _ => {}
         }
@@ -124,12 +169,13 @@ pub async fn prepare(
         Box::new(stream),
         http::authority(&url).into(),
         protocol,
+        video_sender,
     ))
 }
 impl Pending {
     async fn attach(self, sid: &str) -> Result<(Tunnel, &'static str)> {
         let (pipe, kind) = match self {
-            Self::Quic(conn) => {
+            Self::Quic(conn, _) => {
                 let (mut tx, mut rx) = conn.open_bi().await.context("relay_unreachable")?;
                 tx.write_all(&hex::decode(sid)?)
                     .await
@@ -141,7 +187,7 @@ impl Pending {
                 let tunnel: Tunnel = Box::new(tokio::io::join(rx, tx));
                 return Ok((tunnel, "quic"));
             }
-            Self::Https(wire, host, Carrier::Wss) => {
+            Self::Https(wire, host, Carrier::Wss, _) => {
                 let mut req = format!("wss://{host}/v1/relay").into_client_request()?;
                 req.headers_mut().insert("Awa-Session", sid.parse()?);
                 req.headers_mut()
@@ -164,8 +210,12 @@ impl Pending {
                 );
                 (Pipe::WebSocket(Box::new(ws)), "wss")
             }
-            Self::Https(wire, host, Carrier::H2) => {
-                let (sender, driver) = h2::client::Builder::new()
+            Self::Https(wire, host, Carrier::H2, video_sender) => {
+                let mut builder = h2::client::Builder::new();
+                if video_sender {
+                    builder.max_send_buffer_size(2 * CHUNK);
+                }
+                let (sender, driver) = builder
                     .initial_window_size(1024 * 1024)
                     .initial_connection_window_size(2 * 1024 * 1024)
                     .max_header_list_size(8192)
@@ -193,7 +243,7 @@ impl Pending {
                 );
                 (Pipe::H2(response.into_body(), tx), "h2")
             }
-            Self::Https(wire, host, Carrier::Tcp) => {
+            Self::Https(wire, host, Carrier::Tcp, _) => {
                 let req = Request::get("/v1/relay")
                     .header("Host", host)
                     .header("Connection", "Upgrade")
@@ -232,9 +282,19 @@ impl Pending {
         peer: &str,
         outgoing: bool,
     ) -> Result<(Tunnel, &'static str, crate::identity::PeerProtocol)> {
+        let video = match &self {
+            Self::Quic(conn, true) => Some(conn.clone()),
+            _ => None,
+        };
         let (stream, kind) = self.attach(sid).await?;
         let (inner, protocol) =
             http::peer_tls(identity, peer, outgoing, http::RelaySocket(stream)).await?;
+        if protocol.receipts()
+            && let Some(conn) = video
+        {
+            // New peers bound the whole path, not just the first hop.
+            conn.set_send_window(2 * 1024 * 1024);
+        }
         Ok((inner, kind, protocol))
     }
 }
@@ -338,5 +398,33 @@ impl AsyncWrite for Framed {
             io.finished = true;
         }
         this.poll_flush(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_auto_defers_a_miss_on_the_same_network_and_port() {
+        let quic = Some("127.0.0.1:7444".parse().unwrap());
+        let mut offered = Available::new(true, quic);
+        offered.completed(offered, Carrier::H2, "h2", 1);
+        assert!(!offered.deferred(1));
+        offered.completed(offered, Carrier::Auto, "h2", 1);
+        let expiry = offered.retry;
+        let h2 = offered.for_attempt(Carrier::Auto, 1);
+        assert!(h2.quic.is_none() && h2.extended);
+        offered.completed(h2, Carrier::Auto, "h2", 1);
+        assert_eq!(expiry, offered.retry);
+        assert_eq!(offered.for_attempt(Carrier::Quic, 1).quic, quic);
+        assert_eq!(offered.for_attempt(Carrier::Auto, 2).quic, quic);
+        let mut changed = Available::new(true, Some("127.0.0.1:7445".parse().unwrap()));
+        changed.completed(offered, Carrier::Auto, "wss", 1);
+        assert!(!changed.deferred(1));
+        offered.completed(offered, Carrier::Quic, "quic", 1);
+        assert!(!offered.deferred(1));
+        offered.retry = Some((1, Instant::now()));
+        assert_eq!(offered.for_attempt(Carrier::Auto, 1).quic, quic);
     }
 }

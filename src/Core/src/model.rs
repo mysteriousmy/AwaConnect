@@ -446,6 +446,20 @@ pub struct Signal {
     pub nonce: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stun_port: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stun_alt_port: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub traversal: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nonces: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<u16>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub nat_profile: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub code: String,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -289,10 +289,7 @@ impl Burst {
     pub fn stalled(&mut self) {
         self.overloaded = Some(Instant::now());
     }
-    // Under normal load admit every packet. Once an expired queue indicates
-    // saturation, keep room for short updates. Do not let overlapping large
-    // bursts keep the queue at its deadline forever. No parsing or rewrites.
-    pub fn admit(&mut self, time: Instant, bytes: usize) -> bool {
+    fn starts(&mut self, time: Instant) -> bool {
         let new = self
             .last
             .is_none_or(|at| time.duration_since(at) >= Duration::from_millis(2))
@@ -302,6 +299,14 @@ impl Burst {
         self.last = Some(time);
         if new {
             self.start = Some(time);
+        }
+        new
+    }
+    // Under normal load admit every packet. Once an expired queue indicates
+    // saturation, keep room for short updates. Do not let overlapping large
+    // bursts keep the queue at its deadline forever. No parsing or rewrites.
+    pub fn admit(&mut self, time: Instant, bytes: usize) -> bool {
+        if self.starts(time) {
             self.size = 0;
             self.limited = self
                 .overloaded
@@ -310,6 +315,49 @@ impl Burst {
         }
         self.size += bytes;
         !self.limited || self.size <= 24 * 1024
+    }
+}
+
+// A reliable relay can look writable while retransmissions have already
+// delayed the receiver. In that case keep ordinary bursts flowing and
+// leave room for a full refresh, without admitting a train of overlapping
+// refreshes that could strand audio and input behind seconds of video.
+#[derive(Default)]
+pub struct RelayBurst {
+    burst: Burst,
+    history: [usize; 5],
+    last_large: Option<Instant>,
+    threshold: usize,
+}
+impl RelayBurst {
+    pub fn stalled(&mut self) {
+        self.burst.stalled();
+    }
+    pub fn admit(&mut self, time: Instant, bytes: usize) -> bool {
+        let b = &mut self.burst;
+        if b.starts(time) {
+            self.history.rotate_left(1);
+            self.history[4] = b.size;
+            let mut previous = self.history;
+            previous.sort_unstable();
+            self.threshold = (previous[2] + previous[2] / 2).max(16 * 1024);
+            b.size = 0;
+            b.limited = b
+                .overloaded
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(500))
+                && self
+                    .last_large
+                    .is_some_and(|t| time.duration_since(t) < Duration::from_millis(220));
+        }
+        b.size += bytes;
+        if b.size <= self.threshold {
+            return true;
+        }
+        if b.limited {
+            return false;
+        }
+        self.last_large = Some(time);
+        true
     }
 }
 
@@ -408,6 +456,25 @@ mod tests {
         drop(second);
         path.on_sent(now + IDLE + Duration::from_secs(2), 128, 14);
         assert_eq!(path.window(), ordinary);
+    }
+
+    #[test]
+    fn relay_gives_full_refreshes_room_without_cutting_regular_high_rate_updates() {
+        let mut relay = RelayBurst::default();
+        let t = Instant::now() - Duration::from_millis(400);
+        let frame = |r: &mut RelayBurst, ms, count| {
+            (0..count)
+                .filter(|_| r.admit(t + Duration::from_millis(ms), 1024))
+                .count()
+        };
+        for ms in [0, 8, 16, 24, 32] {
+            assert_eq!(frame(&mut relay, ms, 60), 60);
+        }
+        assert_eq!(frame(&mut relay, 40, 180), 180);
+        relay.stalled();
+        assert_eq!(frame(&mut relay, 48, 60), 60);
+        assert_eq!(frame(&mut relay, 56, 180), 90);
+        assert_eq!(frame(&mut relay, 288, 180), 180);
     }
 
     #[test]

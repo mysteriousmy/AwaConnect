@@ -11,6 +11,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl-')) or $(RuntimeIdentifier.StartsWith('win-'))">
+    <DefineConstants>$(DefineConstants);AWA_STATIC_QUINN</DefineConstants>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>

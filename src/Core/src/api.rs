@@ -22,6 +22,10 @@ pub enum Action {
     /// Inspect network behavior without printing endpoints. --refresh only
     /// probes services explicitly enabled in paths.
     Nat {
+        /// Compare the center observation with one Cloudflare STUN lookup on the QUIC socket.
+        #[arg(long, conflicts_with = "refresh")]
+        #[serde(default)]
+        compare: bool,
         #[arg(long)]
         #[serde(default)]
         refresh: bool,
@@ -83,6 +87,15 @@ pub enum Action {
         #[arg(long, value_enum,default_value_t=Mode::Auto)]
         #[serde(default)]
         mode: Mode,
+        /// Apply the configured retry budget before falling back to the relay.
+        #[arg(long)]
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        retry: bool,
+    },
+    /// Check a saved Moonlight loopback entry through its normal TCP route.
+    CheckMoonlight {
+        #[arg(long)]
+        id: String,
     },
     /// Inspect an individual or grouped share locally, without binding ports.
     Preview {
@@ -352,6 +365,10 @@ pub enum Action {
         #[arg(long)]
         #[serde(skip_serializing_if = "Option::is_none")]
         transport: Option<crate::offline::Outbound>,
+        /// Extra coordinated IPv4 attempts in automatic mode (0-4, default 2).
+        #[arg(long)]
+        #[serde(rename = "traversalRetries", skip_serializing_if = "Option::is_none")]
+        traversal_retries: Option<u8>,
         #[arg(long)]
         tcp: Option<bool>,
         #[arg(long)]
@@ -661,7 +678,9 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             .await;
         }
         Action::Updates { automatic } => return crate::updates::check(node, automatic).await,
-        Action::PairInspect { document } => return crate::pairing::inspect(&document),
+        Action::PairInspect { document } => {
+            return crate::pairing::inspect_for(&document, Some(node));
+        }
         Action::Review { id, code, approve } => {
             return crate::personal::review(node, id, code, approve).await;
         }
@@ -684,13 +703,22 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         }
         Action::Gateway {} => return Ok(crate::gateway::inspect().await.unwrap_or(Value::Null)),
         Action::Status {} => return Ok(node.status()),
-        Action::Nat { refresh } => {
+        Action::Nat { refresh, compare } => {
+            if compare {
+                ensure!(!refresh, "invalid_request");
+                crate::stun::refresh::compare(node).await?;
+                let st = node.state();
+                return Ok(st.nat.view(&st, node.opts.mode));
+            }
             crate::stun::behavior::schedule(node, refresh);
             crate::stun::refresh::schedule(node, refresh);
             let st = node.state();
             return Ok(st.nat.view(&st, node.opts.mode));
         }
-        Action::Discover { id, mode } => return catalog::discover(node, id, mode).await,
+        Action::Discover { id, mode, retry } => {
+            return catalog::discover(node, id, mode, retry).await;
+        }
+        Action::CheckMoonlight { id } => return catalog::check_moonlight(node, &id).await,
         Action::Preview { code } => {
             return catalog::describe(&catalog::decode(&node.state().profile, &code)?);
         }
@@ -802,6 +830,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
     let mut listeners = Vec::new();
     let mut identity = None;
     let mut hints = None;
+    let mut address_half = None;
+    let mut refresh_pair = false;
     let mut renewal = None;
     let mut listen_for_reply = false;
     let mut callback = crate::pairing::exchange::Callback::default();
@@ -886,7 +916,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             if listen_for_reply {
                 callback = crate::pairing::exchange::prepare(node, &p).await?;
             }
-            output = crate::pairing::export(
+            (output, address_half) = crate::pairing::export(
                 node,
                 &mut p,
                 days,
@@ -982,6 +1012,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         }
         Action::Paths {
             transport,
+            traversal_retries,
             tcp,
             lan,
             gateway,
@@ -996,6 +1027,12 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             personal,
             ..
         } => {
+            if let Some(limit) = traversal_retries {
+                use crate::offline::Settings;
+                ensure!(limit <= Settings::MAX_RETRIES, "invalid_request");
+                p.personal.traversal_retries =
+                    (limit != Settings::DEFAULT_RETRIES).then_some(limit);
+            }
             if let Some(choice) = transport {
                 choice.restrict(node.opts.mode)?;
                 p.personal.transport = choice;
@@ -1730,8 +1767,21 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             }
         }
         st.observe_catalog(now());
+        if matches!(change, "untrusted" | "pair_cancelled" | "relocated")
+            || updated.center.is_some()
+            || st.profile.personal.auto_ipv4 != updated.personal.auto_ipv4
+            || st.profile.personal.stun != updated.personal.stun
+            || st.profile.personal.transport != updated.personal.transport
+            || st.profile.personal.helper != updated.personal.helper
+            || st.profile.personal.tcp != updated.personal.tcp
+            || st.profile.personal.punch != updated.personal.punch
+        {
+            st.file_checks = Default::default();
+        }
         st.profile = updated;
         if change == "paired" {
+            st.file_checks
+                .commit(output["fingerprint"].as_str().or(confirmed.as_deref()));
             st.paired_ticket = approved_ticket;
         }
         if ((change == "pair_exported" && output["kind"] == "offer")
@@ -1791,8 +1841,16 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 d.discard(&peer);
             }
         }
-        if let Some((peer, h)) = hints {
-            st.remember_signed(&peer, h);
+        if let Some(update) = hints {
+            st.remember_signed(&update.peer, update.hints);
+            address_half = update.temporary;
+        }
+        if let Some(half) = address_half
+            && st.profile.center.is_none()
+            && st.offline_peer(half.peer())
+            && st.profile.personal.paired(half.peer()).is_some()
+        {
+            refresh_pair = st.file_checks.update(half);
         }
         if let Some(identity) = identity {
             if st.profile.personal.pair.is_some() {
@@ -1827,6 +1885,10 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             st.commit_offline(&node.store);
         }
         st.event(change, route_id.as_deref());
+    }
+    if (change == "paired" || refresh_pair) && node.direct.get().is_some() {
+        crate::direct::traversal::files::activate(node);
+        node.paired_addresses.notify_one();
     }
     if listen_for_reply && let Ok(ticket) = crate::pairing::exchange::listen(node, callback) {
         output["ticket"] = json!(ticket);

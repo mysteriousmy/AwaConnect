@@ -130,12 +130,23 @@ internal sealed class Package
         if (OperatingSystem.IsLinux()) LocalFiles.Sync(Parent(output));
     }
 
-    internal string Write(string dest, string target)
+    internal string Write(string dest, string target, bool portable = false)
     {
         string filename = Downloads.Name(target);
         bool useZip = filename.EndsWith(".zip", StringComparison.Ordinal);
         Require(useZip || filename.EndsWith(".tar.gz", StringComparison.Ordinal), "Invalid archive");
-        string prefix = filename[..(useZip ? ^4 : ^7)] + "/";
+        // Explorer and file managers already create an extraction folder.
+        // The first thing users should see inside it is the desktop executable.
+        string prefix = portable ? "" : filename[..(useZip ? ^4 : ^7)] + "/";
+        if (portable)
+        {
+            string ext = useZip ? ".exe" : "";
+            Require(entries.GetValueOrDefault("AwaConnect" + ext)?.Mode == Executable
+                && entries.GetValueOrDefault("agent/awaconnect" + ext)?.Mode == Executable
+                && entries.ContainsKey("fonts/Console.otf")
+                && entries.Keys.All(n => n == "AwaConnect" + ext || n.Contains('/') && !n.StartsWith("desktop/")),
+                "Portable packages need a root launcher, fonts and the bundled agent");
+        }
         using var temp = new Scratch(MakeDir(dest));
         string output = Combine(dest, filename), file = temp.In("archive");
         Dictionary<string, (UnixFileMode, string)> expected = [];

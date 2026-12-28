@@ -41,7 +41,7 @@ internal static class DockerDownloads
         // Compose must pass the BuildKit architecture variable through unchanged.
         string inline = string.Join("\n", remote.TrimEnd().Split('\n').Select(line => "        " + line.Replace("$", "$$")));
         Save("compose.yaml", compose.Replace(build, $"    build:\n      dockerfile_inline: |\n{inline}\n"));
-        foreach (string file in new[] { "example.env", "quic.yaml", "admin.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml" })
+        foreach (string file in new[] { "example.env", "quic.yaml", "no-quic.yaml", "stun-alt.yaml", "admin.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml" })
             Save(file, Template(file));
         Save("install.sh", Template("install.sh.in").Replace("@REPOSITORY@", Repository)
             .Replace("@VERSION@", VersionName).Replace("@X64@", Hash("x64")).Replace("@ARM64@", Hash("arm64")));

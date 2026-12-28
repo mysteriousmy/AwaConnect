@@ -1,6 +1,6 @@
 # 客户端安装与平台范围
 
-本页覆盖 `0.1.2` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
+本页覆盖 `0.2.0` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
 
 [下载正式版](https://github.com/mysteriousmy/AwaConnect/releases/latest) · [按用途选包](../README.zh-CN.md#下载与安装) · [个人模式](personal.md) · [网卡权限与路由](network.md)。部分平台的硬件和固件记录来自 [个人模式验证](verification/personal.md)，不代表本版已重复每一项。
 
@@ -20,7 +20,11 @@
 
 日常安装推荐[开机启动、登录自启和永久防火墙规则](wiki/System-service-zh-CN.md)。Windows 的系统服务、Linux 的系统级 systemd 服务和 macOS 的 LaunchDaemon 都复用用户身份。也可用登录自启只启动后台或同时打开界面。以下各平台的手动配置适用于已有部署，请避免重复注册。
 
-桌面界面与 Agent 是两个 NativeAOT 进程。首次启动会在当前用户的默认目录生成身份，主动连接已有本机服务或启动相邻的服务程序。关闭窗口保留服务，重新打开可接管同一用户同一目录的进程。注销、强制关机、系统回收进程等情况取决于操作系统。手动启动和自启动不要并用两个实例。
+**便携版请先全部解压到单独文件夹**。Windows 双击根目录的 `AwaConnect.exe`，Linux 在这个目录运行 `./AwaConnect`。只复制主程序、直接在 ZIP 内打开或移动 `agent` 目录都可能导致找不到后台。要在桌面放快捷方式，请让它指向解压目录中的主程序。 说明文档和许可证位于 `help` 目录。
+
+桌面界面与 Agent 是两个 NativeAOT 进程。界面会优先连接已有后台，尚未启动时自动调用随包的 `awaconnect start`，首次启动会在当前用户的默认目录生成身份。启动暂时失败时会自动补试一次。关闭窗口保留服务，重新打开可接管同一用户同一目录的进程。若已安装系统服务并手动停止，可在首页点「启动系统服务」。注销、强制关机、系统回收进程等情况取决于操作系统。
+
+遇到「找不到本机服务程序」时，请检查下表中的两个程序是否都已解压，再点「重新检测」。若提示系统阻止启动，请检查企业策略或程序执行权限。保留原来的数据目录即可，无需重置设备。
 
 Windows 和 Linux 的窗口按钮位于页面标题右侧，依次为最小化、最大化或还原、关闭。拖动标题文字或顶栏空白处可移动窗口，双击可切换最大化。窗口未最大化时可拖动四边和四角调整大小。macOS 使用左上角原生红黄绿按钮，双击行为跟随系统偏好。
 
@@ -28,7 +32,7 @@ Windows 和 Linux 的窗口按钮位于页面标题右侧，依次为最小化�
 
 | 环境 | 程序位置（相对于已解包目录） | 默认状态目录 |
 | --- | --- | --- |
-| Linux | `desktop/AwaConnect` 和 `agent/awaconnect` | `$XDG_STATE_HOME/awaconnect`，未设置、为空或为相对路径时用 `$HOME/.local/state/awaconnect` |
+| Linux | `AwaConnect` 和 `agent/awaconnect` | `$XDG_STATE_HOME/awaconnect`，未设置、为空或为相对路径时用 `$HOME/.local/state/awaconnect` |
 | Windows | `AwaConnect.exe` 和 `agent\awaconnect.exe` | `%LOCALAPPDATA%\AwaConnect` |
 | macOS | `AwaConnect.app` 和 `Contents/Helpers/awaconnect` | `~/Library/Application Support/AwaConnect` |
 
@@ -36,7 +40,7 @@ Windows 和 Linux 的窗口按钮位于页面标题右侧，依次为最小化�
 
 Linux 遵循 [XDG 状态目录约定](https://specifications.freedesktop.org/basedir-spec/latest/)。若之前在空的或相对的 `XDG_STATE_HOME` 下启动过旧版本，原来的身份可能存放在启动目录下。先停止原服务，核对旧目录所有者、权限和完整设备指纹，用 `--data` 明确指定该目录。不要合并两份身份。桌面和命令行都不会从当前工作目录自动搜索旧配置。找不到有效的用户目录时需显式指定路径。
 
-**查看版本**。进入「偏好设置 → 本机控制 → 版本信息」，可查看客户端和本机服务各自的版本、编译时使用的 AwAUI 和 AwA.Arc 版本、当前窗口平台以及实际的渲染后端。复制只包含这些信息。浏览器里显示的是 Web 界面的图形环境。Linux 上也可直接运行 `./desktop/AwaConnect --version`，无需打开窗口或启动 Agent。
+**查看版本**。进入「偏好设置 → 本机控制 → 版本信息」，可查看客户端和本机服务各自的版本、编译时使用的 AwAUI 和 AwA.Arc 版本、当前窗口平台以及实际的渲染后端。复制只包含这些信息。浏览器里显示的是 Web 界面的图形环境。Linux 上也可直接运行 `./AwaConnect --version`，无需打开窗口或启动 Agent。
 
 Agent 默认记住系统分配的两个 QUIC 高端口，分别对应 IPv4 和 IPv6。重启时优先尝试原端口，有助于继续利用网关未过期的 UDP 映射。端口被占用或与本地 UDP 规则冲突时会重新分配。该提示保存在私有目录的 `quic-ports.json`（Windows 为 `quic-ports.dpapi`），可以在停服时删除，迁移时无需复制。每次启动都会重新验证身份和建立连接。
 
@@ -46,25 +50,25 @@ Agent 默认记住系统分配的两个 QUIC 高端口，分别对应 IPv4 和 I
 
 ### Linux
 
-在本地图形会话中启动 `./desktop/AwaConnect`。最小系统需具备相应的 Wayland 或 X11、字体与图形运行库。无桌面时可只用 `./agent/awaconnect`，见[命令行示例](cli.md)。OpenWrt 使用单独的 musl 产物。Ubuntu 18.04 的 glibc 兼容测试不涵盖所有桌面驱动。配置了较老 CPU、内核或 GPU 的机器请先验证实际使用场景。
+在本地图形会话中启动 `./AwaConnect`。最小系统需具备相应的 Wayland 或 X11、字体与图形运行库。无桌面时可只用 `./agent/awaconnect`，见[命令行示例](cli.md)。OpenWrt 使用单独的 musl 产物。Ubuntu 18.04 的 glibc 兼容测试不涵盖所有桌面驱动。配置了较老 CPU、内核或 GPU 的机器请先验证实际使用场景。
 
-当前使用 AwAUI 0.3.22 和 AwAUI.Arc.Primitives 0.3.9。Linux 桌面优先用 Vulkan，驱动无法初始化时允许框架回退到软件渲染。显式设置的 `AWAUI_RENDERER` 会优先于应用默认值。若只剩背景、文字消失或图表上下颠倒，请退出窗口后试用 `./desktop/AwaConnect --software`，并检查是否曾强制指定 GLES。界面重启不需要重启后台服务或删除数据。详见[渲染回归记录](verification/linux-rendering.md)。
+当前使用 AwAUI 0.3.28 和 AwAUI.Arc.Primitives 0.3.11。Linux 桌面优先用 Vulkan，驱动无法初始化时允许框架回退到软件渲染。显式设置的 `AWAUI_RENDERER` 会优先于应用默认值。若只剩背景、文字消失或图表上下颠倒，请退出窗口后试用 `./AwaConnect --software`，并检查是否曾强制指定 GLES。界面重启不需要重启后台服务或删除数据。详见[渲染回归记录](verification/linux-rendering.md)。
 
 若要登录时自动启动，在已解包的客户端顶层执行。这里使用与中心相同的分版本安装布局。新安装前核实路径没有被占用。
 
 ```bash
 set -euo pipefail
 if [[ -e /opt/awaconnect/client || -L /opt/awaconnect/client ]]; then exit 1; fi
-version=/opt/awaconnect/versions/0.1.2
+version=/opt/awaconnect/versions/0.2.0
 sudo install -d -m 0755 /opt/awaconnect /opt/awaconnect/versions "$version"
 test ! -e "$version/client"
 sudo install -d -m 0755 "$version/client"
-sudo cp -R --no-preserve=ownership agent desktop awaconnect.svg "$version/client/"
+sudo cp -R --no-preserve=ownership AwaConnect agent fonts integration "$version/client/"
 if test -d web; then sudo cp -R --no-preserve=ownership web "$version/client/"; fi
 sudo chmod -R u=rwX,go=rX "$version/client"
 sudo ln -s "$version/client" /opt/awaconnect/client
-install -Dm644 awaconnect-agent.service "$HOME/.config/systemd/user/awaconnect-agent.service"
-install -Dm644 org.awaconnect.Desktop.desktop "$HOME/.local/share/applications/org.awaconnect.Desktop.desktop"
+install -Dm644 integration/awaconnect-agent.service "$HOME/.config/systemd/user/awaconnect-agent.service"
+install -Dm644 integration/org.awaconnect.Desktop.desktop "$HOME/.local/share/applications/org.awaconnect.Desktop.desktop"
 systemd-analyze --user verify "$HOME/.config/systemd/user/awaconnect-agent.service"
 systemctl --user daemon-reload
 ```
@@ -89,7 +93,7 @@ x64 和 ARM64 的压缩版 EXE 默认使用 UPX，编译时关闭 CFG。保留�
 
 在当前用户的私有程序目录解包并启动 `AwaConnect.exe`。CLI 使用 `.\agent\awaconnect.exe status`。身份、配置和 IPC 文件通过当前用户的 DPAPI 保护，控制通道使用限制到当前用户的命名管道。不要把这些文件复制到其他系统账户当作备份。
 
-首次使用后，想让当前用户登录时启动 Agent，可先在可信 PowerShell 中检查 `.\StartAtSignIn.ps1 -Action Enable -WhatIf`。再用 `-Action Enable`、`-Action Status` 或 `-Action Disable` 管理当前用户任务。脚本需要任务计划程序模块，受系统策略限制。不要为了开发包绕过脚本执行策略。禁用任务后另行停止正在运行的服务，关闭界面并移走程序目录。真实系统上的安装、任务注册与卸载还需验证。
+首次使用后，想让当前用户登录时启动 Agent，可先在可信 PowerShell 中检查 `.\integration\StartAtSignIn.ps1 -Action Enable -WhatIf`。再用 `-Action Enable`、`-Action Status` 或 `-Action Disable` 管理当前用户任务。脚本需要任务计划程序模块，受系统策略限制。不要为了开发包绕过脚本执行策略。禁用任务后另行停止正在运行的服务，关闭界面并移走程序目录。真实系统上的安装、任务注册与卸载还需验证。
 
 ### macOS
 
@@ -177,9 +181,9 @@ printf '输入从构建机独立核对的公钥 SHA-256 摘要 > '
 read -r expected
 test "${#expected}" = 64
 test "$(sha256sum keys/awa-lab.pem | cut -c1-64)" = "$expected"
-set -- ./awaconnect-0.1.2-r1.apk
+set -- ./awaconnect-0.2.0-r1.apk
 for addon in luci-app-awaconnect awaconnect-web; do
-    if [ -f "./$addon-0.1.2-r1.apk" ]; then set -- "$@" "./$addon-0.1.2-r1.apk"; fi
+    if [ -f "./$addon-0.2.0-r1.apk" ]; then set -- "$@" "./$addon-0.2.0-r1.apk"; fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"
 apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
@@ -200,10 +204,10 @@ apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```sh
 set -eu
 cd "$stage"
-set -- ./awaconnect-0.1.2-r2.apk
+set -- ./awaconnect-0.2.0-r2.apk
 for addon in luci-app-awaconnect awaconnect-web; do
     if apk --no-network list --installed --manifest | grep -q "^$addon "; then
-        set -- "$@" "./$addon-0.1.2-r2.apk"
+        set -- "$@" "./$addon-0.2.0-r2.apk"
     fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"

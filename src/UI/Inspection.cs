@@ -87,7 +87,7 @@ public sealed partial class Dashboard
             reached &= done;
         }
         Step("获得访问许可", last.GrantUs);
-        Step(last.Path != null ? Labels.Path(last.Path) : "建立加密通道", last.ChannelUs);
+        Step(last.Path != null ? Labels.Transport(last.Path,last.Carrier) : "建立加密通道", last.ChannelUs);
         Step(udp ? "准备目标套接字" : "连接目标端口", last.TargetUs);
         Step(udp ? "收到首个数据报" : "收到首个字节", last.ReplyUs, true);
         panel.Children.Add(T("时间从访问本机端口开始累计。", "micro muted inspection-hint"));

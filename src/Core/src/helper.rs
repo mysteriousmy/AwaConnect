@@ -32,8 +32,17 @@ use tokio::{
 
 #[cfg(not(target_os = "android"))]
 pub mod server;
+pub(crate) mod streams;
 const ALPN: &[u8] = b"awa-rendezvous/1";
 const V2: &[u8] = b"awa-rendezvous/2";
+const V3: &[u8] = b"awa-rendezvous/3";
+const V4: &[u8] = b"awa-rendezvous/4";
+// V5 adds paced, rotating checks. TCP is independently negotiated through
+// the signed request only when a local simultaneous-open socket is available.
+const V5: &[u8] = b"awa-rendezvous/5";
+// The V6 watch can request a larger follow-up after a completed mutual
+// check. Other watch versions never receive a new ready flag.
+const V6: &[u8] = b"awa-rendezvous/6";
 const PREFIX: &str = "awahelp1.";
 const MAX: usize = 14000;
 
@@ -73,6 +82,8 @@ pub struct Config {
 pub struct Status {
     pub connected: bool,
     pub coordinated: bool,
+    pub checks: bool,
+    pub(crate) streams: streams::Streams,
     pub observed: Option<(SocketAddr, u64)>,
     pub network: usize,
     requested: Option<(String, String)>,
@@ -91,6 +102,8 @@ struct Request {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     homes: BTreeMap<String, String>,
     relay: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    tcp: bool,
     action: Action,
 }
 #[derive(Serialize, Deserialize)]
@@ -110,6 +123,14 @@ struct Signed {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Event {
+    TcpPeer {
+        peer: String,
+        address: SocketAddr,
+        connect: bool,
+    },
+    Check {
+        message: Box<Signal>,
+    },
     Probe {
         nonce: String,
         relay: BTreeSet<String>,
@@ -158,7 +179,8 @@ async fn authenticate(
     config: &Config,
     action: Action,
     targets: BTreeSet<String>,
-) -> Result<Secure> {
+    listener: Option<u16>,
+) -> Result<(Secure, bool)> {
     let (device, network, homes) = {
         let st = node.state();
         ensure!(
@@ -186,23 +208,55 @@ async fn authenticate(
         homes,
         action,
         relay: config.relay,
+        tcp: false,
     };
     let mut tls = (*identity::bootstrap(&config.card.root)?).clone();
     tls.alpn_protocols = vec![V2.into(), ALPN.into()];
-    let io = TcpStream::connect(config.card.address).await?;
+    if matches!(request.action, Action::Watch)
+        && config.card.address.is_ipv4()
+        && !matches!(node.opts.udp_port, Some(1..))
+        && node.opts.mode != Mode::Relay
+    {
+        tls.alpn_protocols.insert(0, V3.into());
+    }
+    let io = if let Some(port) = listener
+        && matches!(request.action, Action::Watch)
+        && let Ok(Ok(bound)) = timeout(
+            Duration::from_millis(1200),
+            crate::tcp::observe_on(port, config.card.address),
+        )
+        .await
+    {
+        tls.alpn_protocols.insert(0, V4.into());
+        request.tcp = true;
+        bound
+    } else {
+        TcpStream::connect(config.card.address).await?
+    };
+    if cfg!(target_pointer_width = "64") && tls.alpn_protocols.iter().any(|a| a == V3) {
+        tls.alpn_protocols.insert(0, V5.into());
+        if direct::traversal::expanded_supported() {
+            tls.alpn_protocols.insert(0, V6.into());
+        }
+    }
     io.set_nodelay(true)?;
     let mut stream = tokio_rustls::TlsConnector::from(Arc::new(tls))
         .connect(PEER_NAME.try_into()?, io)
         .await?;
     match stream.get_ref().1.alpn_protocol() {
-        Some(V2) => {}
-        Some(ALPN) => request.homes.clear(),
+        Some(V4 | V5 | V6) => {}
+        Some(V2 | V3) => request.tcp = false,
+        Some(ALPN) => {
+            request.tcp = false;
+            request.homes.clear();
+        }
         _ => anyhow::bail!("helper_protocol"),
     }
     let mut challenge = [0; 32];
     stream.read_exact(&mut challenge).await?;
     let key = STANDARD.encode(node.store.key()?.subject_public_key_info());
     let signature = pairing::sign(&node.store, &signed_data(&challenge, &request)?)?;
+    let tcp = request.tcp;
     write(
         &mut stream,
         &Signed {
@@ -212,7 +266,7 @@ async fn authenticate(
         },
     )
     .await?;
-    Ok(stream)
+    Ok((stream, tcp))
 }
 pub fn can_relay(st: &State, peer: &str) -> bool {
     st.profile.personal.helper.as_ref().is_some_and(|c| c.relay)
@@ -238,7 +292,7 @@ pub async fn relay(node: &Engine, peer: &str, sid: &str, outgoing: bool) -> Resu
     } else {
         Action::Answer(sid.into())
     };
-    let mut carrier = authenticate(node, &cfg, action, BTreeSet::from([peer.into()]))
+    let (mut carrier, _) = authenticate(node, &cfg, action, BTreeSet::from([peer.into()]), None)
         .await
         .context("helper_unavailable")?;
     ensure!(carrier.read_u8().await? == 1, "relay_rejected");
@@ -373,12 +427,19 @@ fn receive_hint(node: &Arc<Engine>, cfg: &Config, peer: String, udp: SocketAddr)
 }
 async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Result<()> {
     let network = crate::connectivity::generation();
-    let stream = timeout(
+    let listener = streams::listener(node, &cfg);
+    let (stream, tcp) = timeout(
         Duration::from_secs(5),
-        authenticate(node, &cfg, Action::Watch, targets.clone()),
+        authenticate(node, &cfg, Action::Watch, targets.clone(), listener),
     )
     .await??;
-    let coordinated = stream.get_ref().1.alpn_protocol() == Some(V2);
+    let expanded = stream.get_ref().1.alpn_protocol() == Some(V6);
+    let rotating = expanded || stream.get_ref().1.alpn_protocol() == Some(V5);
+    let (wake, mut requested_tcp) = tokio::sync::mpsc::channel::<(String, String)>(2);
+    let checks = rotating || tcp || stream.get_ref().1.alpn_protocol() == Some(V3);
+    let coordinated = checks || stream.get_ref().1.alpn_protocol() == Some(V2);
+    let (line, mut ready) =
+        direct::traversal::assisted::Line::new(cfg.card.address, network, expanded);
     let (mut input, mut output) = tokio::io::split(stream);
     let budget = Arc::new(tokio::sync::Semaphore::new(16));
     let writer = async {
@@ -387,10 +448,23 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
         let min = Duration::from_millis(if coordinated { 850 } else { 3400 });
         loop {
             tokio::select! {
+                Some((peer,sid))=requested_tcp.recv(), if tcp => {
+                    if let Some(frame)=streams::frame(node,&peer,&sid) {
+                        output.write_all(&frame).await?;
+                        output.flush().await?;
+                    }
+                    continue;
+                }
+                Some(frame) = ready.recv(), if checks => {
+                    output.write_all(&frame).await?;
+                    output.flush().await?;
+                    continue;
+                }
                 _=node.refresh_helper.notified()=>{},
                 _=tokio::time::sleep(Duration::from_secs(1))=>{}
             }
             if network != crate::connectivity::generation()
+                || streams::listener(node, &cfg) != listener
                 || !peers(node).is_some_and(|(c, ids)| c == cfg && ids == targets)
             {
                 return Ok::<_, anyhow::Error>(());
@@ -419,9 +493,12 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                 // service names nor local ports are carried by this message.
                 let mut frame = [0u8; 49];
                 frame[0] = 2;
-                hex::decode_to_slice(peer, &mut frame[1..33])?;
-                hex::decode_to_slice(sid, &mut frame[33..])?;
+                hex::decode_to_slice(&peer, &mut frame[1..33])?;
+                hex::decode_to_slice(&sid, &mut frame[33..])?;
                 output.write_all(&frame).await?;
+                if checks {
+                    line.start(node.clone(), peer, sid, true);
+                }
             } else {
                 output.write_u8(1).await?;
             }
@@ -439,6 +516,23 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                 return Ok::<_, anyhow::Error>(());
             }
             match message {
+                Event::TcpPeer {
+                    peer,
+                    address,
+                    connect,
+                } => {
+                    ensure!(tcp && targets.contains(&peer), "helper_protocol");
+                    streams::receive(node, peer, address, connect);
+                }
+                Event::Check { message } => {
+                    ensure!(
+                        checks
+                            && targets.contains(&message.peer)
+                            && (rotating || !matches!(message.traversal, Some(4 | 5))),
+                        "helper_protocol"
+                    );
+                    line.receive(*message);
+                }
                 Event::Probe { nonce, relay } => {
                     ensure!(
                         is_hex(&nonce, 24) && relay.is_subset(&targets),
@@ -450,6 +544,10 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                     }
                     st.helper.connected = true;
                     st.helper.coordinated = coordinated;
+                    st.helper.checks = checks;
+                    if let Some(port) = listener.filter(|_| tcp) {
+                        st.helper.streams.attach(port, wake.clone());
+                    }
                     st.helper.network = network;
                     st.helper.relay = relay;
                     st.helper.peers.retain(|_, v| v.expires > now());
@@ -490,6 +588,9 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                             st.helper
                                 .last_reverse
                                 .insert(peer.clone(), std::time::Instant::now());
+                            if checks {
+                                line.start(node.clone(), peer.clone(), sid.clone(), false);
+                            }
                             direct::assisted_reverse(node.clone(), peer, udp, sid, network);
                         }
                     } else {
@@ -501,6 +602,7 @@ async fn watch(node: &Arc<Engine>, cfg: Config, targets: BTreeSet<String>) -> Re
                     let mut st = node.state();
                     st.helper.peers.remove(&peer);
                     st.helper.relay.remove(&peer);
+                    st.helper.streams.withdraw(&peer);
                     st.helper.last_hint.remove(&peer);
                 }
                 Event::Call { source, sid } => {

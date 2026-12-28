@@ -127,7 +127,7 @@ function DatabaseFields({value,set}: {value:DatabaseDraft; set:(v: DatabaseDraft
   </>
 }
 
-export function Setup({ready,artwork}: {ready: (info:Site)=>void; artwork: ReactNode}) {
+export function Setup({ready,artwork,site}: {ready: (info:Site)=>void; artwork: ReactNode; site:Site}) {
   const [step,go] = useState(0)
   const [advanced,customize] = useState(false)
   const [createDevice,enableDevice] = useState(false)
@@ -137,6 +137,10 @@ export function Setup({ready,artwork}: {ready: (info:Site)=>void; artwork: React
   const [listen,setListen] = useState('127.0.0.1')
   const [stun,setStun] = useState('7443')
   const [relay,setRelay] = useState(true)
+  const defaultQuic = site.quicOverride ?? (site.quicSupported ? 7444 : 0)
+  const [quic,setQuic] = useState(defaultQuic !== 0)
+  const [quicPort,setQuicPort] = useState(String(defaultQuic || 7444))
+  const port = relay && quic ? Number(quicPort) : 0
   const [db,setDb] = useState(defaults('sqlite'))
   const [owner,setOwner] = useState(emptyOwner)
   const [error,setError] = useState('')
@@ -157,6 +161,9 @@ export function Setup({ready,artwork}: {ready: (info:Site)=>void; artwork: React
         if (!title.trim()) throw Error('请输入站点标题。')
         if (!/^https:\/\/[^/?#@\s]+\/?$/i.test(endpoint.trim()) || !listen.trim() || !stun)
           throw Error('请核对中心 HTTPS 地址、监听 IP 和 UDP 端口。')
+        if (port && (port === Number(stun) || port === site.stunAltPort))
+          throw Error('QUIC 中继与 UDP 探测需要使用不同端口。')
+        if (!relay && site.quicOverride) throw Error('启动配置已指定 QUIC 端口，请保留中心中继或先调整启动配置。')
         changeStep(advanced?1:2)
       } else if (step === 1) {
         if (db.driver !== 'sqlite') await request('setup/test',{storage:db})
@@ -169,7 +176,7 @@ export function Setup({ready,artwork}: {ready: (info:Site)=>void; artwork: React
             throw Error('请为设备设置独立的账号和密码。')
         }
         await request('setup/install', {
-          title:title.trim(),endpoint:endpoint.trim(),listen:listen.trim(),stunPort:Number(stun),relay,
+          title:title.trim(),endpoint:endpoint.trim(),listen:listen.trim(),stunPort:Number(stun),relay,quicPort:port,
           storage:!advanced||db.driver === 'sqlite' ? {driver:'sqlite'} : db, account:owner.account,password:owner.password,
           personal:createDevice ? {account:device.account,password:device.password} : undefined,
         })
@@ -209,18 +216,23 @@ export function Setup({ready,artwork}: {ready: (info:Site)=>void; artwork: React
               <label>设备连接地址<input type="url" required value={endpoint} maxLength={290} onChange={e=>setEndpoint(e.target.value)} spellCheck={false}/></label>
               <label className="check-line"><input type="checkbox" checked={advanced} onChange={e=>{
                 customize(e.target.checked)
-                if(!e.target.checked){setRelay(true);setStun('7443');setListen('127.0.0.1')}
+                if(!e.target.checked){setRelay(true);setStun('7443');setListen('127.0.0.1');setQuic(defaultQuic!==0);setQuicPort(String(defaultQuic||7444))}
               }}/>自定义监听地址、中继与数据库</label>
               {!advanced&&<>
                 <label className="check-line"><input type="checkbox" checked={listen==='0.0.0.0'} onChange={e=>setListen(e.target.checked?'0.0.0.0':'127.0.0.1')}/>允许其他设备连接中心</label>
-                <small>使用本机 SQLite。{listen==='0.0.0.0'?'设备端口将在所有 IPv4 网卡监听。上方请填写设备可达的地址。':'默认仅本机访问。'}管理后台仍然只在本机监听。</small>
+                <small>使用本机 SQLite。{listen==='0.0.0.0'?'设备端口将在所有 IPv4 网卡监听。上方请填写设备可达的地址。':'默认仅本机访问。'}{port > 0 && <>QUIC 中继使用 UDP {port}。</>}管理后台仍然只在本机监听。</small>
               </>}
               {advanced&&<><div className="field-grid">
                 <label>监听 IP<input required value={listen} maxLength={45} onChange={e=>setListen(e.target.value)} spellCheck={false}/></label>
                 <label>UDP 探测端口<input type="number" required min={0} max={65535} value={stun} onChange={e=>setStun(e.target.value)}/></label>
               </div>
               <small>默认仅本机可用。跨设备请填可达的 HTTPS 地址和网卡 IP。填 0 关闭 UDP 探测。启用外部监听后，请在服务器执行 awaconnect-server firewall status 检查防火墙。</small>
-              <label className="check-line"><input type="checkbox" checked={relay} onChange={e=>setRelay(e.target.checked)}/>允许设备在直连失败时使用中心中继</label></>}
+              <label className="check-line"><input type="checkbox" checked={relay} onChange={e=>setRelay(e.target.checked)}/>允许设备在直连失败时使用中心中继</label>
+              {relay && site.quicSupported && <>
+                <label className="check-line"><input type="checkbox" checked={quic} disabled={site.quicOverride!=null} onChange={e=>setQuic(e.target.checked)}/>开启 QUIC 中继</label>
+                {quic && <label>QUIC 中继端口（UDP）<input type="number" min={1024} max={65535} required value={quicPort} disabled={site.quicOverride!=null} onChange={e=>setQuicPort(e.target.value)}/></label>}
+                <small>{site.quicOverride!=null?'由启动配置指定。':''}请避开主、备用 UDP 探测端口。关闭后仍可通过 HTTP/2 等协议中继。</small>
+              </>}</>}
             </> : step===1 ? <DatabaseFields value={db} set={setDb}/> : <>
               <div className="install-summary"><LockKeyhole size={15}/><b>{title}</b><span>{driverNames[db.driver]}</span></div>
               <OwnerFields value={owner} set={setOwner}/>

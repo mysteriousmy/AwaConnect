@@ -10,7 +10,7 @@
 | --- | --- |
 | CLI 独立包 | 解压后的 `./awaconnect`，Windows 为 `.\awaconnect.exe` |
 | Linux deb、pacman 安装 | `awaconnect`，图形界面用 `awaconnect-ui` |
-| AppImage | `./AwaConnect-0.1.2-linux-x64.AppImage cli`，ARM64 选择对应文件 |
+| AppImage | `./AwaConnect-0.2.0-linux-x64.AppImage cli`，ARM64 选择对应文件 |
 | Linux 桌面归档 | `./agent/awaconnect` |
 | Windows 桌面归档 | `.\agent\awaconnect.exe` |
 | macOS | `/Applications/AwaConnect.app/Contents/Helpers/awaconnect` |
@@ -32,7 +32,7 @@ awaconnect share --help
 ## 路线一 · 没有中心，电脑用命令行，手机扫码
 
 1. **电脑**运行 `awaconnect pair`。把终端拉宽，保持等宽字符、完整留白。如果终端太窄，改用下面的 PNG 方式，两种方式选一个。邀请有效 10 分钟。`--days` 决定配对成功后有效 1、7 或 30 天，默认 7 天。
-2. **手机**打开「我的设备 → 独立配对」扫码，或在识别二维码页面选择图片。确认邀请来自自己的电脑，点「发送配对请求」。已有中心身份时先切换到独立配对。
+2. **手机**打开「我的设备 → 独立配对」扫码，或在识别二维码页面选择图片。确认邀请来自自己的电脑，有公网 IPv6 路径时点「发送配对请求」。仅 IPv4 时优先生成应答并发回电脑，按[手动交换文件](personal.md#手动交换文件)核验并跳过第 3 步。同一可信 Wi-Fi 下也可点「尝试直接发送」继续第 3 步。已有中心身份时先切换到独立配对。
 3. **电脑**执行 `awaconnect ls`。两端显示的 8 位十六进制配对码必须完全一样。按实际值运行 `awaconnect accept 你的配对码`。不一致用 `awaconnect cancel-pair`，绝不要照抄陌生人发来的数字。
 4. 再次执行 `awaconnect ls`，记下设备名。配对本身没有开放任何服务。假设手机名叫 `Phone`，下一步只给它共享。
 
@@ -47,7 +47,7 @@ awaconnect ls
 
 手机收到「可用服务」后点「一键连接」。看到「本机入口」就绪，打开 Moonlight 手动添加 `127.0.0.1:47989`，按 Sunshine 的要求完成 PIN 配对。电脑必须已安装并运行 Sunshine。保持手机上的 AwaConnect 后台活动。手机返回桌面后断连可看[后台设置](personal.md#android-切到-moonlight-后连不上)。
 
-如果只有电脑终端没有摄像头，可在对端传来图片后执行 `awaconnect scan invite.png`。默认只预览。先从邀请方屏幕独立核对完整指纹，再发请求。不能自动到达时，按[两次文件交换](personal.md#手动交换文件)手动配对。两台设备仍需要可达路径。重新生成前用 `cancel-pair`，也可以有意使用 `pair --replace` 作废旧邀请。
+如果只有电脑终端没有摄像头，可在对端传来图片后执行 `awaconnect scan invite.png`。默认只预览。先从邀请方屏幕独立核对完整指纹，再决定如何应答。如果提示没有共同公网 IPv6，把下方第二条命令换成 `awaconnect pair-import --file invite.png --fingerprint "$checked_fingerprint" --out reply.awapair`，把生成的应答私下交给邀请方。不能自动到达时，按[两次文件交换](personal.md#手动交换文件)手动配对。两台设备仍需要可达路径。重新生成前用 `cancel-pair`，也可以有意使用 `pair --replace` 作废旧邀请。
 
 ```bash
 # 在收到邀请的第二台电脑操作
@@ -107,6 +107,7 @@ awaconnect unshare Notes
 ```
 
 - `--to` 必填。设备重名时用唯一的设备 ID 前缀，至少 8 个字符。服务重名同理。只剩一个可用服务时可执行 `awaconnect use Desk`。`--port` 适用于单端口或 RDP，Moonlight 保留原有端口组合。
+- 在访问端用 `awaconnect status` 找到 `data.accesses` 中 Moonlight 本机入口的 `id`，执行 `awaconnect check-moonlight --id <入口ID>`。它使用同组的本机回环映射访问 47989 的 `/serverinfo`，成功时返回 `http` 和 `elapsedMs`。最近一次传输路径和协议可在 `data.attempts` 中查看。整个检查不保存主机信息，也不会发起配对或串流。
 - 预设有 `ssh`、`rdp`、`moonlight`、`http`、`https`、`vnc`、`smb` 和 `minecraft`。自定义转发使用 `tcp://IP:端口` 或 `udp://IP:端口`。目标是共享端能访问的地址。使用 HTTPS 时保留正确的服务名和证书校验。SSH 初次使用时仍要核对主机密钥。
 - `--for 30m`、`--for 2h` 或 `--for 7d` 让共享到期。也可以指定绝对时间 `--expires`，单位是 Unix 秒。省略表示无预设截止时间，仍受配对、证书及授权限制。
 - 在中心模式，可另用 `--offline-days 1`、`7` 或 `30` 为选中的设备授权离线直连。仅在信任的设备间使用。已配置的共享可用 `offline --id "$id" --peer "$peer" --days 0` 撤销离线授权。中心不可达时设备可能要到截止时间才收到撤销。需要立即停止时，在共享端停用。
@@ -146,9 +147,39 @@ awaconnect diagnose
 
 更新命令从 GitHub 最新正式版获取文件。`download` 检查文件长度和 GitHub 提供的 SHA-256，拒绝覆盖文件，不执行安装。另用[独立签名验证](release.md)确认发布者。
 
+## 查看中心模式的 IPv4 打洞过程
+
+在发起连接的一端设置自动重试。该设置也适用于支持协调的独立辅助节点。默认首次尝试后最多重试 2 次，取值为 0 到 4。设为 0 仍会进行首次直连。设置会保存，同一设备的界面和命令行共用它。将 `Desk` 换成目标设备名。
+
+```bash
+awaconnect paths --traversal-retries 2
+awaconnect ls Desk
+awaconnect nat --json
+```
+
+- `data.profile` 是当前 QUIC 主端口的近期观测。只有一个观察点时 `mapping` 为 `unknown`。同一中心两个 UDP 端口能检验更换目标端口时映射是否改变。 新版中心会优先使用独立的 `--stun-alt-port`。未设置时，符合条件的客户端可以复用已开启的 QUIC 中继端口获取第二个观察结果。
+- `data.traversal` 保留最近一次探测，最长 10 分钟。换网、中心连接代次变化或撤销信任会使旧记录失效。`outgoing` 表示哪端发起，`path` 为 `quic`、`tcp` 或 `relay` 才表示这次会话已建立。复用已有通道时不会产生新记录。
+- `rounds[0]` 记录主端口。双方和中心都支持多轮、允许 QUIC 且没有指定固定 UDP 端口时，按需追加至多两轮。通常第一轮最多用 8 个端口，第二轮最多 24 个，都包含主端口。至少一端的映射发生变化，或单观察点下两端的局域网端口明确且至少一端公网端口被改写时，兼容的 64 位设备可从 24 个开始。32 位设备继续使用小池。
+- 如果中心确认两端更换目标端口时公网 IP 不变且端口都发生变化，兼容的 64 位非路由器客户端可在一轮内登记主端口和至多 40 个临时端口。`listening` 表示只等回包的旧端口。支持共用观察端口的低资源设备也可获得第二次观测，仍按小批次尝试。
+- 本版在完整检查后仍无回应、下一轮候选齐全且资源充足时，可以增加只在本机使用的端口。`localSockets` 是本轮新增数，`localSent` 是其中已发的检查数，`localListening` 是上轮留下来等回包的数量。它们不扩大对端地址列表。将本机的 `--traversal-retries` 设为 0 可关闭这项扩展，两端设置各自生效。开销见[双端随机映射复测](verification/ipv4-resilient.md)。
+- `sent` 和 `received` 只计连通性探测，`changed` 记录来源端口和候选不同的匹配包，`paired` 记录临时端口之间收到的匹配包。收到匹配包后仍须验证 QUIC 对端身份。
+- 设备页的「连接」、简易命令 `awaconnect ls Desk` 和 `awaconnect discover --id <设备ID> --retry` 使用同一上限。自动模式下，双方已完成两轮临时端口探测、仍未连通且允许中继，才会申请下一次协调。每次重试约多等 4 秒。成功、取消、授权失效或身份校验错误会停止重试。
+- 直接访问已保存的本机回环入口也可触发协调。对同一设备同时发起的自动 TCP、UDP 入口可共用准备过程，各自申请实际访问授权。固定协议、局域网转发和虚拟网卡不会触发中心应用预连接。独立配对则在访问时直接使用自己的协商机制。后台刷新不主动追加重试。
+- `retryIndex` 从 0 开始，`retryLimit` 为本次允许的额外次数，`retry` 表示本组是否为重试，`preparingApp` 表示由应用入口触发。在临时端口轮次里，`peersMs` 为从开启该轮到收到候选列表的毫秒数，空值表示尚未收到。`pairSent` 和 `paired` 分别统计临时端口配对探测的主动发送数和匹配接收数。`durationMs` 仅统计当前这一组打洞。
+- 可以从 `strategy` 查看本轮调度。`rotation` 表示双方分批使用本轮登记的地址，短暂保留部分本机端口以便接收迟到的回复。`expanded-rotation` 表示中心实测两侧都更换了端口。`helper-rotation` 表示辅助节点确认两端都完成较小批次但没有收到匹配回包，随后协商了较大批次。`paced-anchors` 表示本机分批准备接收，`paced-fanout` 表示本机分批尝试对方已确认的地址。一个观察点时看到 `unknown` 和 `rotation` 同时出现是正常的。单观察点中心与辅助节点可参考端口保持情况，不能凭此确认 NAT 类型。
+- 使用交叉配对策略时，首轮会在相同的探测次数内交替试两组已观测的端口组合。至少要有两组有效样本。`crossSent` 和 `crossReceived` 是上面配对计数中属于交叉配对的部分。对端证书和访问权限仍会单独校验。
+- `cooldownMs` 是中心要求等待的毫秒数。若任一设备刚参加过其他协调，中心会给兼容的两端发送一次等待提示，最长 4 秒。随后在同一会话内重新申请首轮，无需消耗额外重试次数。等待期间主连接仍可成功，取消操作仍然生效。
+- `pattern` 描述本轮中心实际看到的端口样本，可为 `preserved`、`sequential`、`irregular` 或 `insufficient`。不据此推测或遍历其他端口。`hit` 记录连接从哪条路径建立，包括 `reverse` 反向拨入、`round1` 或 `round2` 临时端口命中。 `file` 表示双向交换地址后的直连，`rebind` 表示更换本机端口后到达已知地址。`strategy` 只描述调度方式，一个观察点时 `mapping` 仍为 `unknown`。
+- 需要跨地址对照时，可单独执行 `awaconnect nat --compare --json`。这会从同一 QUIC 套接字请求一次 [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/)，向它透露公网 IP 和 UDP 端口。候选最多使用 55 秒，结果最多显示 5 分钟，不写入自动探测配置。
+- `awaconnect status --json` 的 `data.personal.mapping[0].firstHop` 为 `true` 时，网关只建立了首层 UDP 租约，上游还有 NAT。此时 `mappedUdp` 仍为 `false`，不会把网关的内网地址作为公网入口。
+
 ## 独立配对的 IPv4 寻址
 
 两端分别执行所需的选项。默认不开启外部探测。已有自建服务时，切换到 Cloudflare 前需要明确移除它。
+
+启用自动探测后，在两台设备上照常交换邀请和应答。生成应答后尽快交回，建议在 30 秒内完成。加速用的临时地址最多有效 90 秒，配对有效期不变。如果两端同时换了公网地址，各自在原有配对上执行 `awaconnect pair --peer Desk`，将设备名换成对方，互相导入新地址码。只有一端换网时可以先试 `awaconnect ls Desk`。
+
+仅在双方希望同时尝试 TCP 时，分别执行 `awaconnect paths --transport auto --tcp true --punch true`。Linux、Android、macOS 和 OpenWrt 可通过自建辅助节点或自建自动探测服务交换实测 TCP 地址。后一种方式要求同一公网 IPv4 地址和端口能响应 TCP STUN。内置自动探测服务只用于 UDP。
 
 ```bash
 # 二选一。自动探测会向所选服务透露公网 IP 和 UDP 端口
@@ -176,6 +207,8 @@ awaconnect paths --stun off
 ```
 
 两端核对同一张名片及指纹，或将末尾的 `--qr` 改为 `--png helper.png` 输出到新文件。命令行可使用 `awaconnect scan helper.png --json` 预览。核对后，使用 `awaconnect paths --helper "$card"` 设置节点，`card` 是节点输出的完整 `awahelp1.` 名片。运行 `awaconnect paths --helper off` 即可移除。默认命令只协调打洞，不开启中继。更严格的网络可能仍需要[显式允许中继](personal.md#可选的独立辅助节点)。
+
+支持协调的辅助节点会按需协商临时端口，默认最多额外尝试两组。设备和节点版本不同时，仍能使用双方都支持的寻址能力。纯文件交换没有在线协调端，已开启自动探测的设备会在确认后的短时间内使用同一份签名资料重试，额外预算最多两组。关闭自动探测后，自建 STUN 仍只按手动配置使用。
 
 ## 开机启动和永久入站规则
 

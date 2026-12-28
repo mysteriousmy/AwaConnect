@@ -258,8 +258,12 @@ fn peer(st: &Value, query: &str) -> Result<String> {
 fn ok(data: Value) -> Value {
     json!({"ok":true,"data":data})
 }
-async fn request(root: &Path, action: &Action) -> Result<Value> {
-    timeout(Duration::from_secs(16), local::request(root, action))
+pub(super) async fn request(root: &Path, action: &Action) -> Result<Value> {
+    let seconds = match action {
+        Action::Discover { retry: true, .. } | Action::CheckMoonlight { .. } => 31,
+        _ => 16,
+    };
+    timeout(Duration::from_secs(seconds), local::request(root, action))
         .await
         .context("agent_unavailable")?
 }
@@ -334,7 +338,7 @@ pub(super) async fn start(root: &Path, name: Option<String>) -> Result<Value> {
 
 // Keep this in sync with DescribePeer in the desktop. A pool entry can
 // outlive a transport change, and the last contact may be on another path.
-fn peer_summary<'a>(data: &'a Value, peer: &Value) -> (&'static str, &'a str) {
+fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> (&'static str, &'a str) {
     if data["phase"] == "pair_expired"
         || peer["pairUntil"]
             .as_u64()
@@ -355,7 +359,7 @@ fn peer_summary<'a>(data: &'a Value, peer: &Value) -> (&'static str, &'a str) {
     let mut carrier = None;
     for s in rows(&data["sessions"])
         .iter()
-        .filter(|s| s["peer"] == peer["id"])
+        .filter(|s| s["peer"] == peer["id"] && s["protocol"] != "catalog")
     {
         if s["interrupted"] == true {
             interrupted = true;
@@ -378,6 +382,21 @@ fn peer_summary<'a>(data: &'a Value, peer: &Value) -> (&'static str, &'a str) {
     }
     if use_pool && contact["quicOpen"] == true && contact["at"].as_u64().unwrap_or(0) > 0 {
         return ("connected / 已连接", "quic");
+    }
+    if !opening
+        && !interrupted
+        && data["relay"] == true
+        && peer["online"] == true
+        && contact["relayVerified"] == true
+        && contact["failure"].is_null()
+        && !matches!(data["personal"]["transport"].as_str(), Some("tcp" | "quic"))
+        && (matches!(data["personal"]["carrier"].as_str(), None | Some("auto"))
+            || data["personal"]["carrier"] == contact["carrier"])
+    {
+        return (
+            "verified / 中继已连通",
+            contact["carrier"].as_str().unwrap_or(""),
+        );
     }
     let state = if opening {
         "connecting / 正在连接"
@@ -562,7 +581,14 @@ fn emit(mut data: Value, raw: &str, png: Option<&Path>, json: bool) -> Result<Op
         if let Some(hash) = v["fingerprint"].as_str() {
             println!("Fingerprint / 指纹   {hash}");
         }
-        if v["kind"] == "offer" {
+        if v["kind"] == "offer" && v["preferReply"] == true {
+            println!(
+                "No common public IPv6 / 未检测到双方都有公网 IPv6。核对指纹后请将应答文件或二维码发回邀请设备。"
+            );
+            println!(
+                "awaconnect pair-import --file <file> --fingerprint <fingerprint> --out reply.awapair"
+            );
+        } else if v["kind"] == "offer" {
             println!(
                 "Scan, then compare the code / 扫码后运行 awaconnect ls 核对配对码，再用 awaconnect accept <code> 确认"
             );
@@ -571,8 +597,14 @@ fn emit(mut data: Value, raw: &str, png: Option<&Path>, json: bool) -> Result<Op
     })
 }
 
-async fn list(root: &Path, id: String, mode: Mode, json: bool) -> Result<Value> {
-    let action = Action::Discover { id, mode };
+async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -> Result<Value> {
+    let retry = mode == Mode::Auto
+        && (status["nat"]["profile"]["canRetry"] == true
+            || (status["personal"]["helper"]["connected"] == true
+                && status["personal"]["helper"]["checks"] == true))
+        && status["personal"]["transport"] == "auto";
+    let managed = retry && status["personal"]["traversalRetries"].is_u64();
+    let action = Action::Discover { id, mode, retry };
     let mut round = 0;
     timeout(Duration::from_secs(30), async {
         loop {
@@ -582,17 +614,18 @@ async fn list(root: &Path, id: String, mode: Mode, json: bool) -> Result<Value> 
             }
             match call(root, &action).await {
                 Err(e)
-                    if matches!(
-                        crate::engine::reason(&e),
-                        "peer_unreachable"
-                            | "direct_unreachable"
-                            | "discovery_failed"
-                            | "path_timeout"
-                            | "tcp_unavailable"
-                            | "offline"
-                            | "not_ready"
-                            | "relay_unreachable"
-                    ) =>
+                    if !managed
+                        && matches!(
+                            crate::engine::reason(&e),
+                            "peer_unreachable"
+                                | "direct_unreachable"
+                                | "discovery_failed"
+                                | "path_timeout"
+                                | "tcp_unavailable"
+                                | "offline"
+                                | "not_ready"
+                                | "relay_unreachable"
+                        ) =>
                 {
                     if round >= 3 && crate::engine::reason(&e) == "tcp_unavailable" {
                         return Err(e);
@@ -1047,7 +1080,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
         Shortcut::Ls { device: None } => return present(st, json, summary),
         Shortcut::Ls { device: Some(q) } => {
             return present(
-                list(root, peer(&st, &q)?, Mode::Auto, json).await?,
+                list(root, &st, peer(&st, &q)?, Mode::Auto, json).await?,
                 json,
                 show_offers,
             );
@@ -1107,7 +1140,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             port,
         } => {
             let id = peer(&st, &device)?;
-            let catalog = list(root, id, mode, json).await?;
+            let catalog = list(root, &st, id, mode, json).await?;
             let selected = choose(&catalog["items"], "mapping", service.as_deref());
             if selected.is_err() && !json {
                 show_offers(&catalog)?;

@@ -90,11 +90,15 @@ public sealed partial class Dashboard
 
     private Node PathSummary()
     {
-        var counts=state.Sessions;
-        int direct=counts.Count(s=>!s.Interrupted&&s.Path=="direct");
-        int relay=counts.Count(s=>!s.Interrupted&&s.Path=="relay");
-        int interrupted=counts.Count(s=>s.Interrupted);
-        int setup=counts.Length-direct-relay-interrupted;
+        int direct=0, relay=0, interrupted=0, setup=0;
+        foreach(var session in state.Sessions)
+        {
+            if(session.Protocol=="catalog")continue;
+            if(session.Interrupted)interrupted++;
+            else if(session.Path=="direct")direct++;
+            else if(session.Path=="relay")relay++;
+            else setup++;
+        }
         void Select(string path)
         {
             pathFilter=path==pathFilter?"":path;
@@ -110,7 +114,7 @@ public sealed partial class Dashboard
                 ()=>Select(path),Dot(color),T(title,"small grow"),T(count.ToString(),"strong"),Glyph(selected?Check:ChevronRight,14,"muted"));
         }
         return Box("panel device-summary path-summary",Section("连接路径",pathFilter.Length==0?
-            T($"{counts.Length} 条","small muted"):LinkButton("all-paths","清除筛选",()=>Select(""))),
+            T($"{direct+relay+interrupted+setup} 条","small muted"):LinkButton("all-paths","清除筛选",()=>Select(""))),
             bar,Count("direct","加密直连",direct,"mint"),Count("relay","加密中继",relay,"periwinkle"),
             Count("setup","协商中",setup,"grey"),interrupted>0?Count("interrupted","网络中断",interrupted,"amber"):null);
     }
@@ -122,12 +126,14 @@ public sealed partial class Dashboard
             ""=>true, "interrupted"=>s.Interrupted, _ when s.Interrupted=>false,
             "setup"=>s.Path is not ("direct" or "relay"), _=>s.Path==pathFilter
         };
-        var filtered=state.Sessions.Where(Matches);
+        var filtered=state.Sessions.Where(s=>s.Protocol!="catalog"&&Matches(s));
         int count=filtered.Count();
         var panel=Box("panel padded",Section(pathFilter.Length>0?Labels.Path(pathFilter)+" · 业务连接":"业务连接",
             pathFilter.Length==0?T($"{count} 条","small muted"):LinkButton("reset-paths","显示全部",()=>{pathFilter="";Invalidate();})));
         if (count==0)
-            panel.Children.Add(pathFilter.Length==0&&state.Devices.Any(p=>state.LinkTo(p).Connected)
+            panel.Children.Add(pathFilter.Length==0&&state.Devices.Any(p=>state.LinkTo(p).Verified)
+                ?Empty(Link2,"中继已连通，等待应用访问","共享列表已核对。传输数据时，这里会显示业务连接")
+                :pathFilter.Length==0&&state.Devices.Any(p=>state.LinkTo(p).Connected)
                 ?Empty(Link2,"设备已连接，等待应用访问","使用共享应用后，这里会显示具体的业务连接")
                 :Empty(Link2,"暂无活动连接","访问已映射的本地端口后，连接将在这里显示"));
         foreach(var session in filtered.OrderByDescending(s=>s.Started).ThenBy(s=>s.Id,StringComparer.Ordinal).Take(shownSessions))
@@ -206,6 +212,10 @@ public sealed partial class Dashboard
             copy!=null?IconButton("copy-"+label,Copy,"复制"+label,copy,"mini-btn"):null);
 
     private bool BackgroundAdvice => client.Background is BackgroundAccess.Optimized or BackgroundAccess.Restricted;
+    private Node OemBackgroundTip() => Box("stack tight",
+        T("切到 Moonlight 就断开时，请在「耗电管理」选择「完全允许后台行为」。系统电池优化和此项设置相互独立。","small muted"),
+        LinkButton("moonlight-battery","打开应用详情",client.ManageLocalPermission));
+
     private Node BackgroundPanel(bool settings=false)
     {
         var policy=client.Background;
@@ -219,6 +229,7 @@ public sealed partial class Dashboard
         };
         string detail=policy switch
         {
+            BackgroundAccess.Allowed when client.OemBatteryControl=>"系统仍可能冻结后台服务。若切换应用后断开，请在「应用详情 → 耗电管理」选择「完全允许后台行为」。",
             BackgroundAccess.Allowed=>"若切换应用后仍断开，请在「应用详情 → 耗电管理」选择「完全允许后台行为」或「不受限制」。",
             BackgroundAccess.Restricted=>"请在应用详情的耗电管理中选择「完全允许后台行为」或「不受限制」。这可能增加耗电。",
             _=>"切到其他应用后，系统可能暂停连接。允许后台运行可能增加耗电。若未弹出授权框，请到「应用详情」检查耗电管理。"

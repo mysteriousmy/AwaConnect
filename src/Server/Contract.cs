@@ -9,6 +9,9 @@ internal sealed record Instance(string Endpoint, string Listen, int StunPort, bo
     public int MaxRelays { get; init; } = 128;
     public int RelayMbps { get; init; }
     public long RelayBytes { get; init; } = 64L * 1024 * 1024 * 1024;
+    // Missing in old descriptors and backups. Only new installations opt in by default.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int QuicPort { get; init; }
     [JsonIgnore] internal Uri Address => new(Endpoint);
 }
 
@@ -37,6 +40,13 @@ internal sealed record Signal(string Op)
     public long? Until { get; init; }
     public string? Nonce { get; init; }
     public int? StunPort { get; init; }
+    public int? StunAltPort { get; init; }
+    public int? Traversal { get; init; }
+    public int? RetryAfterMs { get; init; }
+    public int? Round { get; init; }
+    public string[]? Nonces { get; init; }
+    public ushort[]? Ports { get; init; }
+    public string? NatProfile { get; init; }
     public bool? Relay { get; init; }
     public Member[]? Devices { get; init; }
 }
@@ -115,6 +125,7 @@ internal sealed record CancellationCount(int Canceled);
 [JsonSerializable(typeof(DeviceChange))]
 [JsonSerializable(typeof(NewInvite))]
 [JsonSerializable(typeof(RelayLimits))]
+[JsonSerializable(typeof(QuicChange))]
 [JsonSerializable(typeof(StopRelay))]
 [JsonSerializable(typeof(AdminView))]
 [JsonSerializable(typeof(DeviceLabel))]

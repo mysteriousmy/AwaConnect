@@ -95,6 +95,9 @@ label,.field { display: flex; flex-direction: column; gap: 8px; font-size: 13px;
 :root [aria-busy], :root button { touch-action: manipulation }
 .inline,.split,.actions,.subhead,.logout,.brand,.click-line,.uptime { display: flex; align-items: center; gap: 9px }
 .split { justify-content: space-between }
+.quic-setting { flex-wrap: wrap; padding-block: 14px; border-block: 1px solid var(--line); font-size: 14px }
+.quic-setting small { display: block; margin-top: 5px; color: var(--muted) }
+.quic-setting .inline { flex-wrap: wrap; gap: 12px }
 .wrap { flex-wrap: wrap }
 .teal-text { color: var(--teal) }
 .amber-text { color: var(--amber) }

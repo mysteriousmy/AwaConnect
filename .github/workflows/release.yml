@@ -292,5 +292,7 @@ jobs:
           RID: ${{ matrix.rid }}
         run: |
           archive=(artifacts/packages/AwaConnect-*-"$RID".tar.gz)
-          tar -xf "${archive[0]}" -C "$RUNNER_TEMP"
-          scripts/test-bionic.sh "$RUNNER_TEMP/$(basename "${archive[0]}" .tar.gz)" "$RID"
+          dest=$(mktemp -d "$RUNNER_TEMP/portable.XXXXXXXX")
+          tar -xf "${archive[0]}" -C "$dest"
+          test -x "$dest/AwaConnect"
+          scripts/test-bionic.sh "$dest" "$RID"

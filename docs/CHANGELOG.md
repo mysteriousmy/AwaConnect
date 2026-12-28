@@ -1,8 +1,20 @@
 # Changelog · 变更记录
 
+## 0.2.0 · 2026-12-28
+
+[Download and upgrade](releases/v0.2.0.md) · [Phone approval](wiki/Personal-mode.md) · [手机扫码审批](wiki/Personal-mode-zh-CN.md) · [验证记录](verification/0.2.0.md)
+
+- Enroll a new PC with a manager phone. Independent pairing keeps multiple peers and guides IPv4 users through the reply exchange. Windows and Linux portable launchers are at the archive root.
+- Retry coordinated IPv4 traversal, retain authorized reply paths and support QUIC relays by default on fresh centers. Show per-device transfer rates, path status and session recovery.
+- Use optional member forwarding, direct member paths, dual stack, limited discovery, dedicated bridges and scoped IPv4 exits. Update both devices and back up their profiles before enabling these options.
+- 管理手机扫码确认新设备。独立配对可逐台添加，纯 IPv4 跨网时优先交换应答。Windows 和 Linux 便携包从顶层启动。
+- 改善双端随机映射的直连、串流队列和中继起播。新装中心默认启用 QUIC 中继，支持 Docker 端口配置。首页显示每台设备的上下行速率。
+- 家庭网络可选成员互访与优先直连。高级模式增加双栈、受限发现、隔离网桥和公网 IPv4 出口。使用前备份并更新双方的设备服务和界面。
+- AwAUI 0.3.28 · AwAUI.Arc.Primitives 0.3.11 · Android versionCode 200 · stable manifest 104
+
 ## 0.1.2 · 2026-12-27
 
-[Download and upgrade](releases/v0.1.2.md) · [Docker guide](wiki/Docker.md) · [Docker 图文教程](wiki/Docker-zh-CN.md) · [验证记录](verification/0.1.2.md)
+[Historical notes](releases/v0.1.2.md) · [Docker guide](wiki/Docker.md) · [Docker 图文教程](wiki/Docker-zh-CN.md) · [验证记录](verification/0.1.2.md)
 
 - Run a self-hosted center on Windows x64 or ARM64. The executable includes the admin console, SQLite and the optional QUIC relay. Use Windows 11 or Server 2022 and later.
 - Install from a Linux server archive with `sh start.sh connect.example.org`. Compose creates private persistent storage and separate administrator and device passwords. The long-running container keeps neither password file mounted.
@@ -16,7 +28,7 @@
 
 ## 0.1.1 · 2026-12-27
 
-[Download and upgrade](releases/v0.1.1.md) · [Illustrated guide](wiki/Home.md) · [图文教程](wiki/Home-zh-CN.md) · [验证记录](verification/0.1.1.md)
+[Historical notes](releases/v0.1.1.md) · [Illustrated guide](wiki/Home.md) · [图文教程](wiki/Home-zh-CN.md) · [验证记录](verification/0.1.1.md)
 
 - Install the agent as a boot service under the existing profile or start the desktop at sign-in. Inspect and remove them independently from the desktop or CLI.
 - Check the firewall before asking for permanent inbound rules. Review the actual listener, address family and scope. Rules stay until you change or remove them.

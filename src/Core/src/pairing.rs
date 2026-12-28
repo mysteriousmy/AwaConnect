@@ -305,10 +305,61 @@ impl Packet {
     }
 }
 
+impl Packet {
+    fn return_addresses(&self) -> &[SocketAddr] {
+        if self.callback.is_empty() {
+            direct::traversal::files::invitation(&self.nonce, &self.hints)
+        } else {
+            &self.callback
+        }
+    }
+    fn public_ipv6(&self) -> bool {
+        self.return_addresses()
+            .iter()
+            .any(|addr| global_v6(addr.ip()))
+    }
+}
+
+fn global_v6(ip: IpAddr) -> bool {
+    matches!(ip, IpAddr::V6(v6) if v6.octets()[0] & 0xe0 == 0x20)
+}
+
+#[test]
+fn manual_reply_does_not_mistake_a_local_address_for_ipv6_reachability() {
+    for address in [
+        "192.0.2.7",
+        "10.10.1.1",
+        "::",
+        "::1",
+        "::ffff:192.0.2.7",
+        "fe80::1",
+        "fd11::1",
+        "ff02::1",
+    ] {
+        assert!(!global_v6(address.parse().unwrap()));
+    }
+    assert!(global_v6("2001:db8::1".parse().unwrap()));
+}
+
 pub fn inspect(input: &str) -> Result<Value> {
+    inspect_for(input, None)
+}
+
+pub fn inspect_for(input: &str, node: Option<&Engine>) -> Result<Value> {
     let p = Packet::open(input)?;
+    // Look up the local route without sending a probe. A dual-stack
+    // wildcard socket alone says nothing about internet IPv6 access.
+    let prefer_reply = p.kind == "offer"
+        && !(p.public_ipv6()
+            && match node {
+                Some(node) if !node.opts.advertise.is_empty() => {
+                    local_candidates(node).into_iter().any(global_v6)
+                }
+                _ => guess_ip(true).is_some_and(global_v6),
+            });
     Ok(
         json!({"kind":p.kind,"network":p.network,"id":p.sender,"name":p.name,"target":p.target,
+        "preferReply":prefer_reply,
         "expires":p.expires,"until":p.until,"fingerprint":digest(input.trim().as_bytes()),"hints":p.hints,"scope":"none"}),
     )
 }
@@ -363,7 +414,15 @@ fn initial_hints(node: &Engine, tcp: bool) -> Result<Hints> {
     node.store.remember_ports(ports)?;
     Ok(Hints::new(udp.clone(), if tcp { udp } else { vec![] }))
 }
-pub async fn export(
+use direct::traversal::files::AddressHalf;
+
+pub(crate) struct AddressUpdate {
+    pub(crate) peer: String,
+    pub(crate) hints: Hints,
+    pub(crate) temporary: Option<AddressHalf>,
+}
+
+pub(crate) async fn export(
     node: &Engine,
     p: &mut Profile,
     days: Option<u8>,
@@ -371,7 +430,7 @@ pub async fn export(
     fixed: Vec<SocketAddr>,
     response: Option<(&str, u64, u64, &str, &str)>,
     callback: Vec<SocketAddr>,
-) -> Result<Value> {
+) -> Result<(Value, Option<AddressHalf>)> {
     ensure!(
         node.opts.mode != Mode::Relay
             && fixed.len() <= 4
@@ -445,7 +504,8 @@ pub async fn export(
     {
         hints.udp.insert(0, observed);
     }
-    if let Some(observed) = crate::stun::refresh::for_export(node, &p.personal).await?
+    let primary = crate::stun::refresh::for_export(node, &p.personal).await?;
+    if let Some(observed) = primary
         && !hints.udp.contains(&observed)
     {
         hints.udp.insert(0, observed);
@@ -457,6 +517,14 @@ pub async fn export(
         }
     }
     hints.udp.truncate(8);
+    let samples = if kind != "addresses"
+        || (p.center.is_none() && p.personal.paired(&target).is_some())
+    {
+        direct::traversal::files::Bundle::collect(node, &p.personal, &mut hints, expires, primary)
+            .await
+    } else {
+        None
+    };
     ensure!(
         !hints.udp.is_empty() || !hints.tcp.is_empty(),
         "no_candidates"
@@ -469,7 +537,9 @@ pub async fn export(
         name: p.name.clone(),
         key: STANDARD.encode(node.store.key()?.subject_public_key_info()),
         target,
-        nonce: id(16),
+        nonce: samples
+            .as_ref()
+            .map_or_else(|| id(16), direct::traversal::files::Bundle::nonce),
         reply,
         hints,
         expires,
@@ -482,7 +552,14 @@ pub async fn export(
             .map(str::to_owned),
     };
     let content = packet.pack(&node.store)?;
+    let has_public_ipv6 = packet.public_ipv6();
     let hash = digest(content.as_bytes());
+    let update = if kind == "addresses" {
+        samples.map(|bundle| AddressHalf::export(&packet.target, &hash, packet.hints.at, bundle))
+    } else {
+        node.state().file_checks.issue(&hash, samples);
+        None
+    };
     if kind == "offer" {
         p.personal.offer = Some(Pending {
             credential: packet.credential.context("invalid_pair")?,
@@ -496,21 +573,23 @@ pub async fn export(
         .hints
         .udp
         .iter()
+        .chain(packet.hints.tcp.iter())
         .copied()
         .any(crate::stun::refresh::public);
-    Ok(
+    Ok((
         json!({"kind":kind,"document":content,"expires":expires,"until":until,"fingerprint":hash,"scope":"none",
-            "hasPublicIpv4":has_public_ipv4}),
-    )
+            "hasPublicIpv4":has_public_ipv4, "hasPublicIpv6":has_public_ipv6}),
+        update,
+    ))
 }
-pub async fn import(
+pub(crate) async fn import(
     node: &Engine,
     p: &mut Profile,
     input: &str,
     fingerprint: &str,
     fixed: Vec<SocketAddr>,
-) -> Result<(Value, Option<Arc<Identity>>, Option<(String, Hints)>)> {
-    let doc = Packet::open(input)?;
+) -> Result<(Value, Option<Arc<Identity>>, Option<AddressUpdate>)> {
+    let mut doc = Packet::open(input)?;
     let hash = digest(input.trim().as_bytes());
     ensure!(hash == fingerprint && p.id != doc.sender, "pair_mismatch");
     if doc.kind == "addresses" {
@@ -522,6 +601,8 @@ pub async fn import(
             "pair_mismatch"
         );
         ensure!(doc.hints.at >= st.signed_at(&doc.sender), "pair_expired");
+        let temporary =
+            AddressHalf::import(&doc.sender, &hash, doc.expires, &doc.nonce, &mut doc.hints);
         if let Some(pair) = p
             .personal
             .pair
@@ -533,7 +614,11 @@ pub async fn import(
         return Ok((
             json!({"id":doc.sender,"kind":doc.kind,"expires":doc.expires}),
             None,
-            Some((doc.sender, doc.hints)),
+            Some(AddressUpdate {
+                peer: doc.sender,
+                hints: doc.hints,
+                temporary,
+            }),
         ));
     }
     can_pair(node, p)?;
@@ -542,7 +627,7 @@ pub async fn import(
         "capacity"
     );
     let (credential, output) = if doc.kind == "offer" {
-        let result = export(
+        let (result, _) = export(
             node,
             p,
             None,
@@ -562,6 +647,12 @@ pub async fn import(
             json!({"id":doc.sender,"kind":"paired","until":doc.until}),
         )
     };
+    let (own, receipt) = if doc.kind == "reply" {
+        (doc.reply.as_str(), hash.as_str())
+    } else {
+        let ours = output["fingerprint"].as_str().context("invalid_pair")?;
+        (ours, ours)
+    };
     // The local invitation determines a new device’s own network. A scanner
     // can already belong to a different group, recorded on this edge only.
     let grant = Grant {
@@ -573,12 +664,25 @@ pub async fn import(
     let identity = install(
         node,
         p,
-        doc.sender,
+        doc.sender.clone(),
         doc.name,
         credential,
         doc.network,
         grant,
     )?;
+    // A tentative QR reply is prepared before the scanner confirms.
+    // Strip short-lived endpoints from the grant, but do not use them
+    // until the exact receipt has been committed by the configuration API.
+    if let Some(pair) = p
+        .personal
+        .pair
+        .as_mut()
+        .and_then(|b| b.peers.get_mut(&doc.sender))
+    {
+        node.state()
+            .file_checks
+            .prepare(own, receipt, &doc.sender, &doc.nonce, &mut pair.hints);
+    }
     Ok((output, Some(identity), None))
 }
 

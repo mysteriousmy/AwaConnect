@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace AwaConnect.Server;
 
-internal sealed record ListenerInfo(int Pid, string Started, string Address, int Device, int Stun, int Quic);
+internal sealed record ListenerInfo(int Pid, string Started, string Address, int Device, int Stun, int Quic, int StunAlt = 0);
 internal sealed record FirewallStatus(string Manager, string Zone, bool Active, bool Owned, bool Matches,
     bool Covers, string Scope, string[] Ports, string AllowId, string RemoveId);
 
@@ -56,7 +56,9 @@ internal sealed class ServerFirewall(string home) : IDisposable
     {
         if (!IPAddress.TryParse(info.Address, out var address) || info.Address.Contains('%') ||
             info.Device is < 1024 or > 65535 || info.Stun is not (0 or >= 1024 and <= 65535) ||
-            info.Quic is not (0 or >= 1024 and <= 65535) || info.Quic != 0 && info.Quic == info.Stun)
+            info.Quic is not (0 or >= 1024 and <= 65535) || info.Quic != 0 && info.Quic == info.Stun ||
+            info.StunAlt is not (0 or >= 1024 and <= 65535) ||
+            info.StunAlt != 0 && (info.Stun == 0 || info.StunAlt == info.Stun || info.StunAlt == info.Quic))
             throw new CommandError("设备监听地址或端口无效，不会自动修改防火墙。");
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         if (IPAddress.IsLoopback(address)) return [];
@@ -74,6 +76,7 @@ internal sealed class ServerFirewall(string home) : IDisposable
         Add("tcp", info.Device);
         Add("udp", info.Stun);
         Add("udp", info.Quic);
+        Add("udp", info.StunAlt);
         return [.. list];
     }
 
@@ -231,13 +234,13 @@ internal sealed class ServerFirewall(string home) : IDisposable
         if (json) Console.WriteLine(JsonSerializer.Serialize(status, Wire.Context.FirewallStatus));
     }
 
-    internal void Publish(Instance instance, int quicPort)
+    internal void Publish(Instance instance, int quicPort, int stunAltPort = 0, bool suggest = true)
     {
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) return;
         try
         {
             var info = new ListenerInfo(Environment.ProcessId, Started(Environment.ProcessId), instance.Listen,
-                instance.Address.Port, instance.StunPort, quicPort);
+                instance.Address.Port, instance.StunPort, quicPort, stunAltPort);
             var source = Path.Combine(directory, ".ports-" + Guid.NewGuid().ToString("N"));
             try
             {
@@ -246,7 +249,7 @@ internal sealed class ServerFirewall(string home) : IDisposable
                 published = true;
             }
             finally { File.Delete(source); }
-            if (Ports(info).Length > 0) _ = Task.Run(SuggestAsync);
+            if (suggest && Ports(info).Length > 0) _ = Task.Run(SuggestAsync);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

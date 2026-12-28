@@ -117,6 +117,8 @@ impl Browser {
 
 struct Controller {
     node: Arc<Engine>,
+    #[cfg(target_os = "android")]
+    bundle: crate::android_web::Bundle,
     ipc: Ipc,
     web: RwLock<Browser>,
     console: mpsc::Sender<ConsoleChange>,
@@ -312,6 +314,13 @@ fn header_value<'a>(req: &'a Request<Incoming>, name: &str) -> &'a str {
 }
 
 impl Controller {
+    fn web_root(&self) -> Option<&Path> {
+        let root = self.node.opts.web_root.as_deref();
+        #[cfg(target_os = "android")]
+        let root = root.or_else(|| self.bundle.root());
+        root
+    }
+
     async fn dispatch(
         self: &Arc<Self>,
         req: Request<Incoming>,
@@ -335,7 +344,7 @@ impl Controller {
             return failure("bad_origin", StatusCode::FORBIDDEN);
         }
         if browser && req.method() == hyper::Method::GET && !uri.starts_with("/v1/") {
-            if let Some(root) = &self.node.opts.web_root
+            if let Some(root) = self.web_root()
                 && let Ok(response) =
                     static_file(root, uri, header_value(&req, "accept-encoding")).await
             {
@@ -403,8 +412,11 @@ impl Controller {
         let Ok(action) = serde_json::from_slice::<Action>(&body) else {
             return failure("invalid_request", StatusCode::BAD_REQUEST);
         };
-        let result = if matches!(action, Action::Discover { .. }) {
-            // Read-only directory queries follow their caller's lifetime.
+        let result = if matches!(
+            action,
+            Action::Discover { .. } | Action::CheckMoonlight { .. }
+        ) {
+            // Read-only queries follow their caller's lifetime.
             // Dropping the future cancels only this query, never user traffic.
             let _slot = slot;
             self.execute(action, browser, &token, &csrf).await
@@ -471,7 +483,15 @@ impl Controller {
             Action::WebEnable { .. } | Action::WebDisable {} if !browser => {
                 let port = match action {
                     Action::WebEnable { port } => {
-                        ensure!(self.node.opts.web_root.is_some(), "web_root_unsafe");
+                        #[cfg(target_os = "android")]
+                        if self.web_root().is_none() {
+                            ensure!(port == 0 || port >= 1024, "invalid_request");
+                            self.bundle
+                                .ensure(&self.node.store.root)
+                                .await
+                                .context("web_root_unsafe")?;
+                        }
+                        ensure!(self.web_root().is_some(), "web_root_unsafe");
                         Some(port)
                     }
                     _ => None,
@@ -616,6 +636,8 @@ pub async fn run(node: Arc<Engine>) -> Result<()> {
     let (console, mut commands) = mpsc::channel(4);
     let controller = Arc::new(Controller {
         node: node.clone(),
+        #[cfg(target_os = "android")]
+        bundle: Default::default(),
         ipc: Ipc {
             address,
             #[cfg(windows)]

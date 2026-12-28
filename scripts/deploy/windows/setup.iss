@@ -28,7 +28,7 @@ UninstallDisplayIcon={app}\AwaConnect.exe
 VersionInfoVersion={#AppVersion}.0
 CloseApplications=yes
 RestartApplications=no
-LicenseFile={#AppSource}\LICENSE
+LicenseFile={#AppSource}\help\LICENSE
 
 [Tasks]
 Name: "desktop"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked

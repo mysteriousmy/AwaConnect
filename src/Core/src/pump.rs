@@ -1,3 +1,5 @@
+mod receipts;
+
 use crate::{
     engine::{DatagramDrop, Engine},
     flow::{HEADER_LEN, Link, Session},
@@ -29,8 +31,9 @@ static QUEUED: tokio::sync::Semaphore =
     });
 const INITIAL_TCP: usize = 4096;
 // Local enqueue-to-handoff budgets, not deadlines for delivery on the wire.
-const DIRECT_QUEUE_AGE: Duration = Duration::from_millis(100);
+const REALTIME_QUEUE_AGE: Duration = Duration::from_millis(100);
 const RELAY_QUEUE_AGE: Duration = Duration::from_millis(750);
+const VIDEO_RELAY_BATCH: usize = 12 * 1024;
 
 // recv/recvfrom on Winsock consume the offending UDP message but report
 // WSAEMSGSIZE instead of returning the truncated byte count. Never retry
@@ -288,6 +291,7 @@ pub async fn begin(
     if matches!(port,Port::Ip(ip) if ip.extended()) && !link.supports_networks() {
         return Err(io::Error::from(io::ErrorKind::Unsupported));
     }
+    let sample = matches!(port, Port::Source { .. }) && measure_video(session, link);
     let mut wire = Guarded::<_, false> {
         wire: &mut link.wire,
         count,
@@ -304,6 +308,13 @@ pub async fn begin(
         if n > 0 {
             count.add(true, n);
         }
+    } else if sample {
+        // The receiving app has already sent its first UDP packet. Ask
+        // for a sample in the same TLS write as the authenticated request.
+        let mut header = [0; HEADER_LEN + 2];
+        header[..HEADER_LEN].copy_from_slice(&session.header());
+        header[HEADER_LEN..].copy_from_slice(&receipts::SAMPLE.to_be_bytes());
+        wire.write_all(&header).await?;
     } else {
         wire.write_all(&session.header()).await?;
         if let Port::Ip(ip) = port {
@@ -335,6 +346,10 @@ pub async fn refuse(link: &mut Link) {
     .await;
 }
 
+fn measure_video(session: &Session, link: &Link) -> bool {
+    session.video && !link.direct && link.carrier == "h2" && link.negotiated().startup()
+}
+
 async fn datagrams(
     count: Counter<'_>,
     socket: Option<Arc<UdpSocket>>,
@@ -350,6 +365,12 @@ async fn datagrams(
     // association. Carry only a per-route counter there, never media bytes.
     // Older peers continue to see precisely the original empty stream.
     let reports = link.quic.is_some() && count.session.video && link.negotiated().groups();
+    let acknowledged =
+        !link.direct && count.session.protocol == Protocol::Udp && link.negotiated().receipts();
+    let samples = acknowledged && link.negotiated().startup();
+    let measure = measure_video(count.session, &link);
+    let request = (measure && !count.session.outgoing).then(tokio::sync::Notify::new);
+    let progress = receipts::Progress::default();
     let wire = Guarded::<_, false> {
         wire: link.wire,
         count,
@@ -409,12 +430,18 @@ async fn datagrams(
     // A single intra frame can arrive from Sunshine as hundreds of local
     // datagrams within a millisecond. Reserve no payload memory up front.
     // Other ports (notably input and audio) retain their own short queues.
-    let video = count.session.video && !count.session.outgoing && quic.is_some();
+    let sending_video = count.session.video && !count.session.outgoing;
+    let video = sending_video && quic.is_some();
+    let relay_video = sending_video && !link.direct;
     let mut streaming = None;
     let (target, mut local) = match local {
         Some(rx) => (None, rx),
         None => {
-            let (tx, rx) = mpsc::channel(if video { 512 } else { DATAGRAM_QUEUE });
+            let (tx, rx) = mpsc::channel(if video || relay_video {
+                512
+            } else {
+                DATAGRAM_QUEUE
+            });
             (Some(tx), rx)
         }
     };
@@ -425,7 +452,7 @@ async fn datagrams(
         let socket = socket
             .as_ref()
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
-        if video {
+        if video || relay_video {
             let s = socket2::SockRef::from(&**socket);
             let window = if cfg!(target_pointer_width = "32") {
                 512 * 1024
@@ -451,15 +478,46 @@ async fn datagrams(
         }
     };
     let send = async {
+        if relay_video {
+            let output = writer
+                .as_mut()
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
+            return relay_frames(
+                count,
+                &mut local,
+                output,
+                acknowledged.then_some(&progress),
+                request.as_ref(),
+            )
+            .await;
+        }
         let mut first = true;
         let mut sequence = 0u32;
         let mut bursts = crate::streaming::Burst::default();
-        while let Some(PendingPacket {
-            mut data,
-            arrived,
-            _bytes,
-        }) = local.recv().await
-        {
+        let mut replied = 0;
+        loop {
+            let packet = if acknowledged && count.session.outgoing {
+                tokio::select! {
+                    position = progress.changed(replied) => {
+                        let output = writer.as_mut().ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
+                        output.write_all(&receipts::reply(position)).await?;
+                        output.flush().await?;
+                        replied = position;
+                        continue;
+                    }
+                    packet = local.recv() => packet,
+                }
+            } else {
+                local.recv().await
+            };
+            let Some(PendingPacket {
+                mut data,
+                arrived,
+                _bytes,
+            }) = packet
+            else {
+                break;
+            };
             count.check()?;
             let size = data.len() - PREFIX;
             // One datagram may have triggered setup. Give it a fresh budget
@@ -482,7 +540,7 @@ async fn datagrams(
                     count.dropped(DatagramDrop::Capacity);
                     continue;
                 }
-                let deadline = start + DIRECT_QUEUE_AGE;
+                let deadline = start + REALTIME_QUEUE_AGE;
                 let capacity = conn
                     .max_datagram_size()
                     .unwrap_or_default()
@@ -533,8 +591,12 @@ async fn datagrams(
     let receive = async {
         let mut buf = vec![0u8; if remote.is_none() { MAX_DATAGRAM } else { 0 }];
         let mut pieces = crate::fragments::Reassembly::default();
+        let mut position = 0u64;
+        let mut requested_sample = false;
+        let mut allow_report = false;
         loop {
             let packet;
+            let mut requested = false;
             let payload = if let Some(rx) = &mut remote {
                 let expiry = pieces.deadline();
                 tokio::select! {
@@ -558,9 +620,55 @@ async fn datagrams(
                 let read = reader
                     .as_mut()
                     .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
-                let n = read.read_u16().await? as usize;
+                let mut header = read.read_u16().await?;
+                if acknowledged && std::mem::take(&mut allow_report) && header == receipts::DROPS {
+                    let value = read.read_u64().await?;
+                    let previous = count.session.video_drops.load(Relaxed);
+                    ensure!(
+                        value <= i64::MAX as u64 && (previous == u64::MAX || value > previous),
+                        "peer_protocol"
+                    );
+                    count.session.video_drops.store(value, Relaxed);
+                    continue;
+                }
+                if acknowledged && header == receipts::RECEIPT {
+                    ensure!(relay_video, "peer_protocol");
+                    progress.acknowledge(read.read_u64().await?, Instant::now())?;
+                    continue;
+                }
+                if samples && header == receipts::SAMPLE {
+                    ensure!(
+                        count.session.video && position == 0 && !requested_sample,
+                        "peer_protocol"
+                    );
+                    if !count.session.outgoing {
+                        requested_sample = true;
+                        if let Some(request) = &request {
+                            request.notify_one();
+                        }
+                        continue;
+                    }
+                    ensure!(measure, "peer_protocol");
+                    // Read in bounded chunks using the existing packet buffer.
+                    let mut remaining = receipts::SAMPLE_SIZE - 2;
+                    while remaining > 0 {
+                        let take = remaining.min(buf.len());
+                        read.read_exact(&mut buf[..take]).await?;
+                        remaining -= take;
+                    }
+                    position = receipts::SAMPLE_SIZE as u64;
+                    progress.record(position)?;
+                    continue;
+                }
+                if acknowledged && header & receipts::REQUEST != 0 {
+                    ensure!(count.session.outgoing, "peer_protocol");
+                    requested = true;
+                    header &= !receipts::REQUEST;
+                }
+                let n = header as usize;
                 ensure!(n <= MAX_DATAGRAM, "peer_protocol");
                 read.read_exact(&mut buf[..n]).await?;
+                position += (2 + n) as u64;
                 &buf[..n]
             };
             if let Some(w) = &adapter {
@@ -584,6 +692,10 @@ async fn datagrams(
             })
             .await?;
             count.add(false, payload.len());
+            if requested {
+                progress.record(position)?;
+                allow_report = true;
+            }
         }
     };
     tokio::select! {
@@ -594,9 +706,183 @@ async fn datagrams(
     }
 }
 
+// Only the preset's video sender takes this path. Preserve legacy framing
+// with older peers. Consume packets already queued together,
+// never wait for a batch, and never cancel partway through a framed write.
+async fn relay_frames(
+    count: Counter<'_>,
+    local: &mut mpsc::Receiver<PendingPacket>,
+    output: &mut (impl AsyncWrite + Unpin),
+    progress: Option<&receipts::Progress>,
+    request: Option<&tokio::sync::Notify>,
+) -> Result<()> {
+    let mut window = receipts::Window::new();
+    let mut batch = Vec::with_capacity(MAX_DATAGRAM + 2 + 10);
+    let mut pending = None;
+    let mut bursts = crate::streaming::RelayBurst::default();
+    if let Some(request) = request {
+        tokio::select! {
+            biased;
+            packet = local.recv() => pending = packet,
+            _ = request.notified() => {
+                count.check()?;
+                let now = Instant::now();
+                if local.is_empty() && receipts::take_sample(now) {
+                    window.sample(now);
+                    batch.resize(receipts::SAMPLE_CHUNK, 0);
+                    batch[..2].copy_from_slice(&receipts::SAMPLE.to_be_bytes());
+                    output.write_all(&batch).await?;
+                    batch[..2].fill(0);
+                    for _ in 1..receipts::SAMPLE_SIZE / batch.len() {
+                        output.write_all(&batch).await?;
+                    }
+                    output.flush().await?;
+                }
+            }
+        }
+    }
+    loop {
+        let Some(packet) = (match pending.take() {
+            Some(packet) => Some(packet),
+            None => local.recv().await,
+        }) else {
+            return Ok(());
+        };
+        if let Some(progress) = progress {
+            window.ready(progress).await?;
+            if window.congested {
+                bursts.stalled();
+            }
+        }
+        count.check()?;
+        let (payload, last) = relay_batch(
+            packet,
+            local,
+            &mut pending,
+            &mut batch,
+            &mut bursts,
+            |reason| count.dropped(reason),
+        );
+        if !batch.is_empty() {
+            if progress.is_some() {
+                window.mark(&mut batch, last, &count.session.video_drops);
+            }
+            output.write_all(&batch).await?;
+            output.flush().await?;
+            count.add(true, payload);
+        }
+    }
+}
+
+// Drain only already-available frames. If the next datagram is too large
+// for this batch, retain it including its original enqueue time and permit.
+fn relay_batch(
+    mut packet: PendingPacket,
+    local: &mut mpsc::Receiver<PendingPacket>,
+    pending: &mut Option<PendingPacket>,
+    batch: &mut Vec<u8>,
+    bursts: &mut crate::streaming::RelayBurst,
+    mut dropped: impl FnMut(DatagramDrop),
+) -> (usize, usize) {
+    batch.clear();
+    let mut payload = 0;
+    let mut last = 0;
+    for index in 0..16 {
+        let size = packet.data.len() - PREFIX;
+        if !batch.is_empty() && batch.len() + size + 2 > VIDEO_RELAY_BATCH {
+            *pending = Some(packet);
+            break;
+        }
+        // A reliable carrier may already have a full flight in its
+        // own queue. Detect backpressure before the first expiry, so
+        // repeated refresh bursts cannot pile up behind that flight.
+        let age = packet.arrived.elapsed();
+        if age >= Duration::from_millis(30) {
+            bursts.stalled();
+        }
+        if age >= REALTIME_QUEUE_AGE {
+            dropped(DatagramDrop::Expired);
+        } else if !bursts.admit(packet.arrived, size) {
+            dropped(DatagramDrop::Capacity);
+        } else {
+            last = batch.len();
+            batch.extend_from_slice(&(size as u16).to_be_bytes());
+            batch.extend_from_slice(&packet.data[PREFIX..]);
+            payload += size;
+        }
+        if index == 15 || batch.len() >= VIDEO_RELAY_BATCH {
+            break;
+        }
+        let Ok(next) = local.try_recv() else { break };
+        packet = next;
+    }
+    (payload, last)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relay_batches_preserve_datagram_boundaries_and_expire_only_old_data() {
+        let (tx, mut rx) = mpsc::channel(24);
+        enqueue(&tx, b"expired").unwrap();
+        let mut old = rx.try_recv().unwrap();
+        old.arrived -= REALTIME_QUEUE_AGE;
+        enqueue(&tx, &[]).unwrap();
+        for i in 0..16 {
+            enqueue(&tx, &[i]).unwrap();
+        }
+        enqueue(&tx, &[42; MAX_DATAGRAM]).unwrap();
+        enqueue(&tx, b"last").unwrap();
+        let mut pending = None;
+        let mut batch = Vec::new();
+        let mut bursts = crate::streaming::RelayBurst::default();
+        let mut expired = 0;
+        let mut data = vec![];
+        let mut sizes = vec![];
+        let mut next = Some(old);
+        while let Some(packet) = next
+            .take()
+            .or_else(|| pending.take())
+            .or_else(|| rx.try_recv().ok())
+        {
+            let (payload, last) = relay_batch(
+                packet,
+                &mut rx,
+                &mut pending,
+                &mut batch,
+                &mut bursts,
+                |drop| {
+                    assert_eq!(drop, DatagramDrop::Expired);
+                    expired += 1;
+                },
+            );
+            sizes.push(payload);
+            let start = data.len();
+            let mut offset = 0;
+            while offset < batch.len() {
+                let len =
+                    u16::from_be_bytes(batch[offset..offset + 2].try_into().unwrap()) as usize;
+                if offset + 2 + len == batch.len() {
+                    assert_eq!(offset, last);
+                }
+                offset += 2;
+                data.push(batch[offset..offset + len].to_vec());
+                offset += len;
+            }
+            assert!(data.len() - start <= 16);
+        }
+        assert_eq!(expired, 1);
+        assert_eq!(sizes, [14, 2, MAX_DATAGRAM, 4]);
+        assert_eq!(data.len(), 19);
+        assert!(data[0].is_empty());
+        for i in 0..16 {
+            assert_eq!(data[i + 1], [i as u8]);
+        }
+        assert_eq!(data[17], vec![42; MAX_DATAGRAM]);
+        assert_eq!(data[18], b"last");
+    }
 
     #[test]
     fn datagram_size_queue_boundary_and_header_space() {

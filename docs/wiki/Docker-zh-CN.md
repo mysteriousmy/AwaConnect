@@ -27,7 +27,7 @@ docker compose ps
 脚本按架构下载对应的 GitHub Release，逐字节计算 SHA-256 并与脚本内固定的摘要比对，随后在本机打包镜像。脚本来源本身也需要可信。网络受限时，可另行[校验](Updates-zh-CN.md)并解压 Linux 服务端包，在包的顶层执行 `sh start.sh connect.example.org`。此时镜像构建无需下载基础镜像，后续命令都在解压目录执行。
 
 - 只在本机试用可填 `127.0.0.1`。换用其他端口可执行 `sh install.sh connect.example.org 8443 8450`，前者为设备端口，后者为本机管理端口。以上命令选择一条执行即可。
-- 对外部署时会发布所有 IPv4 网卡的 **TCP 7443** 和 **UDP 7443**。在云安全组、宿主机和路由器中按需放行或转发这两个端口。管理端口 **7450 只发布到宿主机回环地址**。容器内管理服务监听桥接网卡，不要把不可信的容器加入同一个网络。
+- 对外部署时会发布所有 IPv4 网卡的 **TCP 7443**、**UDP 7443** 和 **UDP 7444**。在云安全组、宿主机和路由器中按需放行或转发这些端口。管理端口 **7450 只发布到宿主机回环地址**。容器内管理服务监听桥接网卡，不要把不可信的容器加入同一个网络。
 - `docker compose ps` 显示 `healthy` 表示容器内通过了设备接口和证书检查。公网是否可达要用手机切到移动网络再试。
 
 ## 2. 登录后台，添加手机和电脑
@@ -115,7 +115,8 @@ docker compose up -d --no-build --wait
 | `AWA_DATA`、`AWA_SETUP` | 镜像内数据路径固定使用 `/state`。原生程序可改 `./data`。关闭自动安装能避免挂错空卷后生成新中心 |
 | `AWA_ADMIN_PORT`、`AWA_ADMIN_ORIGIN` | 默认 Compose 管理端口 7450。使用独立管理域名时填 `https://panel.example.org`，由同机 HTTPS 代理转发到回环并保留 Host 与 Origin |
 | `AWA_ADMIN_BRIDGE`、`AWA_ADMIN_UNIX` | 由部署文件设置。容器桥接只接受已初始化的管理站点。Unix 套接字与桥接互斥 |
-| `AWA_QUIC_PORT` | 默认关闭。使用 `quic.yaml` 时默认 7444/UDP，需允许中继，不能与 STUN 共用 UDP 端口 |
+| `AWA_QUIC_PORT` | 新版新装允许中继时默认 UDP 7444。留空可由后台管理。显式设置会固定监听并同步 Compose 映射，不能与两个 UDP 探测端口重合。关闭请用 `no-quic.yaml` |
+| `AWA_STUN_ALT_PORT` | 专用端口默认关闭。新版 `stun-alt.yaml` 默认使用 7445/UDP，主 STUN 须开启，两个观察点和 QUIC 中继的 UDP 端口需各不相同 |
 | `AWA_DATABASE_CA` | 外部数据库的 PEM 信任链在容器内的绝对路径，重启时仍要保留 |
 
 以 `_PASSWORD` 结尾的三个密码变量均可改为同名加 `_FILE`，例如 `AWA_DB_PASSWORD_FILE=/run/secrets/database`，两种方式只能选一种。文件必须单独挂载到容器内。自定义端口范围为 1024 至 65535，TCP 管理与设备端口必须不同。Compose 会按环境变量发布端口，已有实例的参数要与实际监听保持一致。
@@ -154,30 +155,44 @@ docker compose -f compose.yaml -f database.yaml up -d --build --wait
 
 在解压目录执行，选用需要的覆盖文件。每次 `up` 保持相同的文件组合。如果使用多个带 `!override` 的文件，请先核对最终端口表，后一个文件会替换前一个。
 
+包含 `no-quic.yaml` 的新版安装包默认发布 UDP 7444。旧实例升级后保留原设置。可在「实例设置 → QUIC 中继 → 设置端口」启用，再放行云安全组和主机防火墙。容器外部端口必须与监听端口一致，后台不会替你修改 Docker 映射。首次安装要改用 8444，可运行 `sh start.sh connect.example.org 7443 7450 8444`。已有部署可在 `.env` 设置 `AWA_QUIC_PORT=8444`，再用 `docker compose up -d --wait` 重建容器。
+
+若不需要 QUIC 中继，可以同时移除监听和端口映射。其他中继仍可用。
+
 ```sh
-docker compose -f compose.yaml -f quic.yaml up -d --build --wait
+docker compose -f compose.yaml -f no-quic.yaml up -d --build --wait
 docker compose exec -T center /opt/awaconnect/awaconnect-server health
 docker compose exec -T center /opt/awaconnect/awaconnect-server info
 docker compose logs --tail 50 center
 ```
 
 - `headless.yaml` 关闭后台及其端口，`admin.yaml` 用私有 Unix 套接字提供向导和后台。操作见[管理入口与反向代理](../center-admin.md)。
-- `no-stun.yaml` 在首次安装时关闭 UDP 地址探测，可能降低打洞成功率。`quic.yaml` 另开中继 UDP 端口。按需放行实际使用的端口。
+- `no-stun.yaml` 在首次安装时关闭 UDP 地址探测，可能降低打洞成功率。`quic.yaml` 供旧实例显式指定 QUIC 端口，新装无需叠加。不要在基础 Compose 的 `.env` 填端口 0。
 - 只有站点标题可见、登录失败时，先核对用的是管理员密码。忘记密码可在可信主机执行 `docker compose exec -T center /opt/awaconnect/awaconnect-server admin-code` 生成一次性登录码，登录后改密。
+
+若主 STUN 和 QUIC 中继都可用，新版客户端会自动利用这两个已发布的 UDP 端口对照 IPv4 映射。默认部署无需再添加端口，直连流量仍走设备之间。只能收到一处结果时会继续用单点信息尝试连接。
+
+如果关闭了 QUIC 中继或想隔离两个服务，可以加上 `stun-alt.yaml`。它会优先启用专用观察端口，默认 UDP 7445。两类部署都只用自己的中心，只能检验目标端口变化的影响，不能推断换目标 IP 后的情况。
+
+```sh
+docker compose -f compose.yaml -f stun-alt.yaml up -d --build --wait
+```
+
+启用时也要在主机和云防火墙允许所选 UDP 端口，外网端口与监听端口应相同。若同时使用其他覆盖文件，保留原有的 `-f` 参数。停用时移除 `-f stun-alt.yaml`，重建容器并撤销相应的防火墙规则。
 
 ## 7. 只用 Docker Engine
 
 从已验证的 Linux 包顶层执行。第一条容器命令使用临时环境变量初始化，按提示填入密码并在命令结束后清除。示例使用 Bash。无需设备账号时可在登录后台后再创建。
 
 ```bash
-docker build --network=none -t awaconnect-server:0.1.2 .
+docker build --network=none -t awaconnect-server:0.2.0 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.1.2 bootstrap
+  awaconnect-server:0.2.0 bootstrap
 unset AWA_ADMIN_PASSWORD
 ```
 
@@ -188,10 +203,10 @@ docker run -d --name awa-center --restart unless-stopped \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
   --cap-drop ALL --security-opt no-new-privileges=true \
   -v awa-state:/state -e AWA_SETUP=false \
-  -p 7443:7443/tcp -p 7443:7443/udp \
+  -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.1.2
+  awaconnect-server:0.2.0
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 ```
 

@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 if ($env:OS -ne "Windows_NT") { throw "This command requires Windows." }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $name = "AwaConnect-Agent-$sid"
-$agent = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "agent\awaconnect.exe"))
+$agent = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\agent\awaconnect.exe"))
 $existing = Get-ScheduledTask -TaskPath "\" -TaskName $name -ErrorAction SilentlyContinue
 if ($null -ne $existing -and
     (@($existing.Actions).Count -ne 1 -or $existing.Actions[0].Execute -ne $agent -or

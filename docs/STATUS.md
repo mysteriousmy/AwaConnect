@@ -1,12 +1,14 @@
 # AwaConnect 平台与验证范围
 
-**0.1.2** · [发行说明](releases/v0.1.2.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.1.2.md) · [复现方法](verification/README.md)
+**0.2.0** · [发行说明](releases/v0.2.0.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.2.0.md) · [复现方法](verification/README.md)
 
 ## 个人模式与高级模式
 
-两台设备可扫码或交换文件独立配对。多台设备可用自建中心管理账号与授权、申请离线直连许可、建立多节点虚拟网络。纯命令行可以与桌面和 Android 混用。[个人模式](wiki/Personal-mode-zh-CN.md) · [高级模式](wiki/Advanced-mode-zh-CN.md) · [命令行](cli.md)
+独立配对可通过二维码或文件逐台加入，最多保存 64 个对端。自建中心可由管理手机扫码确认新电脑，集中管理账号与授权，并签发限时离线直连许可。家庭网络默认隔离成员，按需开放互访。纯命令行可以与桌面和 Android 混用。[个人模式](wiki/Personal-mode-zh-CN.md) · [高级模式](wiki/Advanced-mode-zh-CN.md) · [命令行](cli.md)
 
 连接优先尝试 QUIC，也能指定 TCP 或启用中继。没有中心时需要有可达的地址。缓存的候选地址可能失效，不能保证跨网络打洞成功。中心中断后，已有的离线许可在到期前仍可使用，撤销传播可能延迟。中继依赖对应服务可用。参阅[网络说明](network.md)与[安全边界](SECURITY.md)。
+
+本版发布前的实验结果见[双端随机映射、HTTP/2 起播与 Android 内存](verification/ipv4-resilient.md)。上次记录见[双端随机 IPv4 映射复测](verification/ipv4-expanded.md)和[中继串流对照](verification/relay-quality.md)。实验只在隔离网关和测试进程中进行。文中的直连率不能推算运营商实网表现，正式发布包仍以对应版本记录为准。
 
 ## 开机启动与防火墙
 
@@ -20,7 +22,7 @@
 
 ## 平台边界
 
-| 平台 | 已检查 | 仍需按设备确认 |
+| 平台 | 已有验证记录 | 仍需按设备确认 |
 | --- | --- | --- |
 | Linux | x64 与 ARM64 客户端按 glibc 2.27 构建。x64 有原生、X11 和 Wayland 测试，Debian 13 虚拟机验证开机服务和防火墙。 | 各发行版的桌面、驱动、启动时可用的用户目录。ARM64 的部分测试使用 QEMU。 |
 | Windows | 在 Windows 7 SP1 x64 虚拟机验证安装、配对、共享、Wintun、服务开机运行和防火墙。Windows 包使用 UPX，关闭 CFG。 | ARM64 真机、不同显卡驱动和域策略。Windows 包未附 Authenticode 签名。 |

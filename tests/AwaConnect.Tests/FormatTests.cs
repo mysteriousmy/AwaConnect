@@ -7,6 +7,59 @@ namespace AwaConnect.Tests;
 
 public sealed class FormatTests
 {
+    [Fact]
+    public void TrafficSeparatesSameNamePeersAndForgetsExpiredSamplesAndTrust()
+    {
+        var art = new Client.NetworkArt();
+        long second = System.Diagnostics.Stopwatch.Frequency;
+        Client.Device Peer(string id,long sent,long received) => new(id,"Android",true,true,true,0,
+            Contact:new Client.PeerContact(1,"direct","quic",true,Traffic:new(sent,received)));
+        Client.Snapshot View(long t,long bytes) => new() {
+            Id="mine",Uptime=t,Devices=[Peer("a",bytes,0),Peer("b",0,bytes*2)],
+            Totals=new(bytes,bytes*2,0,0,0,0)
+        };
+        art.Sample(View(0,1000),0);
+        art.Sample(View(1,2000),second/3);
+        art.Sample(View(2,5000),2*second);
+        var a = art.ForPeer("a")!;
+        var b = art.ForPeer("b")!;
+        Assert.Equal(2000,a.SendRate);
+        Assert.Equal(4000,b.ReceiveRate);
+        Assert.Equal(0,a.ReceiveRate);
+        Assert.Equal(0,b.SendRate);
+        Assert.Equal(art.Total.SendRate,a.SendRate);
+        Assert.Equal(art.Total.ReceiveRate,b.ReceiveRate);
+        art.Sample(View(3,5000),3*second);
+        Assert.Equal(0,a.SendRate);
+        Assert.Equal(2000,a.At(false,58));
+        art.Sample(View(62,5000),62*second);
+        Assert.False(a.HasTraffic);
+        Assert.False(b.HasTraffic);
+        art.Sample(View(63,2),63*second);
+        Assert.False(art.Total.HasTraffic);
+        art.Sample(View(0,100000),64*second);
+        Assert.NotSame(a,art.ForPeer("a"));
+        Assert.Equal(0,art.Total.SendRate);
+        art.Sample(new() { Id="mine",Devices=[Peer("b",1,1) with { Trusted=false }] },65*second);
+        Assert.Null(art.ForPeer("a"));
+        Assert.Null(art.ForPeer("b"));
+    }
+
+    [Fact]
+    public void LegacyTrafficUsesOnlyMatchingApplicationSessions()
+    {
+        var art=new Client.NetworkArt();
+        var device=new Client.Device("desk","Desk",true,true,true,0,Contact:new(1,"direct","quic",true));
+        var session=new Client.Session("s","desk","r","direct",true,"udp",0,0,7,12,null,0,null,false);
+        art.Sample(new() {Devices=[device]},0);
+        art.Sample(new() { Devices=[device], Sessions=[session,session with {Id="t",Protocol="tcp"},
+            session with {Id="u",Peer="other"},session with {Id="c",Protocol="catalog"}] },
+            System.Diagnostics.Stopwatch.Frequency);
+        var history=art.ForPeer(device.Id)!;
+        Assert.Equal(14,history.SendRate);
+        Assert.Equal(24,history.ReceiveRate);
+    }
+
     [Theory]
     [InlineData("0.2.0", "AwaConnect-0.2.0-android-arm64.apk", "download/v0.2.0/AwaConnect-0.2.0-android-arm64.apk")]
     [InlineData("0.2.0", "AwaConnect-0.2.0-../setup", "tag/v0.2.0")]
@@ -25,15 +78,16 @@ public sealed class FormatTests
     {
         const string json = """
             {"ok":true,"data":{"nat":{"enabled":false,"state":"disabled","peers":{},
-              "ipv4":{"provider":"custom","state":"ready","peers":{"phone":"verified"}}},
+              "ipv4":{"provider":"custom","state":"ready","tcpObservation":true,"peers":{"phone":"verified"}}},
               "personal":{"helper":{"address":"192.0.2.1:7460","fingerprint":"test","connected":true,
-                "observed":["phone"],"active":[],"coordinated":true,"observedIpv4":true}}}}
+                "observed":["phone"],"active":[],"coordinated":true,"observedIpv4":true,"checks":true,"tcpPeers":1}}}}
             """;
         var status=JsonSerializer.Deserialize(json,Client.AgentJson.Default.StatusReply)!.Data!;
         var ipv4=Assert.IsType<Client.Ipv4Discovery>(status.Nat!.Ipv4);
+        Assert.True(ipv4.TcpObservation);
         Assert.Equal("已获取公网地址",Client.Dashboard.ProbeStatus(ipv4));
         Assert.Equal("曾验证可达",Client.Dashboard.CandidateStatus(ipv4.Peers["phone"]));
-        Assert.True(status.Personal.Helper is {Coordinated:true,ObservedIpv4:true,Relay:false});
+        Assert.True(status.Personal.Helper is {Coordinated:true,ObservedIpv4:true,Relay:false,Checks:true,TcpPeers:1});
         var old=JsonSerializer.Deserialize("""{"nat":{"state":"disabled","peers":{}}}""",Client.AgentJson.Default.Snapshot);
         Assert.Null(old!.Nat!.Ipv4);
         var paths = new Client.Request("paths"){Stun="off",AutoIpv4="cloudflare",IfMatch="tag"};
@@ -42,6 +96,31 @@ public sealed class FormatTests
         Assert.False(request.TryGetProperty("helperRelay",out _));
         Assert.False(JsonSerializer.SerializeToElement(new Client.Request("paths"){Lan=true},Client.AgentJson.Default.Request)
             .TryGetProperty("autoIpv4",out _));
+    }
+
+    [Fact]
+    public void TraversalRetrySettingsAreOptionalAndZeroSurvivesSerialization()
+    {
+        const string json = """
+            {"personal":{"traversalRetries":2},"nat":{"state":"ready","peers":{},
+             "traversal":{"retry":true,"retryIndex":1,"retryLimit":2,"preparingApp":true,
+             "rounds":[{"round":1,"peersMs":95,"pairSent":7,"paired":1,"strategy":"anchors","listening":17}]}}}
+            """;
+        var status=JsonSerializer.Deserialize(json,Client.AgentJson.Default.Snapshot)!;
+        Assert.Equal(2,status.Personal.TraversalRetries);
+        var trace=Assert.IsType<Client.TraversalSummary>(status.Nat!.Traversal);
+        Assert.True(trace is {Retry:true,RetryIndex:1,RetryLimit:2,PreparingApp:true});
+        var round=Assert.Single(trace.Rounds);
+        Assert.True(round is {PeersMs:95,PairSent:7,Paired:1,Strategy:"anchors",Listening:17});
+        Assert.Equal("独立配对 · 累计 76 个端口",Client.Dashboard.RoundTitle(round with {Strategy="file",Sockets=76}));
+        Assert.Equal("更换本机端口",Client.Dashboard.RoundTitle(round with {Strategy="rebind"}));
+        Assert.Equal("主端口",Client.Dashboard.RoundTitle(round with {Strategy=null,Round=0}));
+        var off=JsonSerializer.SerializeToElement(new Client.Request("paths"){TraversalRetries=0},Client.AgentJson.Default.Request);
+        Assert.Equal(0,off.GetProperty("traversalRetries").GetInt32());
+        var older=JsonSerializer.Deserialize("{}",Client.AgentJson.Default.Snapshot)!;
+        Assert.Null(older.Personal.TraversalRetries);
+        var other=JsonSerializer.SerializeToElement(new Client.Request("paths"){Lan=true},Client.AgentJson.Default.Request);
+        Assert.False(other.TryGetProperty("traversalRetries",out _));
     }
 
     [Fact]
@@ -96,6 +175,57 @@ public sealed class FormatTests
         Assert.True(Client.Dashboard.RetryDiscovery("direct_unreachable"));
         foreach(var error in new[]{"discovery_failed","forbidden","identity_mismatch","peer_tls","revoked","expired"})
             Assert.False(Client.Dashboard.RetryDiscovery(error));
+    }
+
+    [Fact]
+    public void VerifiedEmptyRelayDirectoryIsDistinctFromBothPresenceAndApplicationTraffic()
+    {
+        var contact = new Client.PeerContact(150,"relay","quic",false,RelayVerified:true);
+        var peer = new Client.Device("desktop","Linux",true,true,true,150,Contact:contact);
+        static Client.Snapshot View() => new() { Phase="online", Now=155, Relay=true };
+        var idle = View().LinkTo(peer);
+        Assert.True(idle.Verified && idle.CanBrowse);
+        Assert.False(idle.Connected);
+        Assert.Equal("已连通 · QUIC 中继",idle.Text);
+        Assert.False(View().LinkTo(peer with {Online=false}).Verified);
+        Assert.False(View().LinkTo(peer with {Trusted=false}).Verified);
+        Assert.False(View().LinkTo(peer with {Contact=contact with {Failure="relay_unreachable"}}).Verified);
+        Assert.False(View().LinkTo(peer with {Contact=contact with {RelayVerified=false}}).Verified);
+    }
+
+    [Fact]
+    public void RelayDirectoryAndIdleListenersAreNotActiveApplicationStreams()
+    {
+        const string peerId="desktop";
+        var contact=new Client.PeerContact(150,"relay","h2",false);
+        var desktop=new Client.Device(peerId,"Linux",true,true,true,150,true,contact);
+        var catalog=new Client.Session("catalog",peerId,"directory","relay",true,"catalog",0,0,0,0,null,0,null,false,Carrier:"h2");
+        Client.Snapshot View(params Client.Access[] routes) => new() {
+            Phase="online",Now=152,Accesses=routes,Sessions=[catalog]
+        };
+        Assert.False(View().LinkTo(desktop).Connected);
+        Assert.False(View().LinkTo(desktop).Ready);
+        int[] ports=[47984,47989,48010,47998,47999,48000,48010];
+        var entries=ports.Select((port,i)=>{
+            var share=new Client.Share(1,"center",peerId,$"share{i}",1,"Moonlight",i<3?"tcp":"udp",
+                Bundle:new("app","moonlight",i));
+            return new Client.Access($"entry{i}",share,$"127.0.0.1:{port}",$"127.0.0.1:{port}",true,"auto",null);
+        }).ToArray();
+        var ready=View(entries).LinkTo(desktop);
+        Assert.True(ready.Ready);
+        Assert.False(ready.Connected);
+        Assert.Equal(0,ready.Streams);
+        Assert.False(View(entries[..6]).LinkTo(desktop).Ready);
+        Assert.False(View(entries).LinkTo(desktop with {Online=false}).Ready);
+        Assert.False(View(entries).LinkTo(desktop with {Contact=contact with {Failure="direct_unreachable"}}).Ready);
+        foreach(var broken in new[] {
+            entries[1] with {Bound=null},entries[1] with {Enabled=false},entries[1] with {Withdrawn=true},
+            entries[1] with {Error="port_busy"},entries[1] with {Listen="127.0.0.2:47989"},entries[0]})
+        {
+            var copy=entries.ToArray();
+            copy[1]=broken;
+            Assert.False(View(copy).LinkTo(desktop).Ready);
+        }
     }
 
     [Fact]

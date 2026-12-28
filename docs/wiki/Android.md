@@ -4,6 +4,8 @@
 
 This example uses the CLI on **Desk** and the app on **Android**. The [illustrated pairing guide](https://mysteriousmy.github.io/AwaConnect/first-connection.html) shows the desktop equivalent. Replace the example names and addresses with the ones on your screens. The screenshots show the Chinese app and English Android permission dialogs.
 
+**Using a center?** [Set this phone as manager](Personal-mode.md). Sign in on the computer and show its confirmation QR. On your phone, open the new request and tap **扫一扫**. Check the full fingerprint, then confirm. Go to the Moonlight section below.
+
 ## 1. Find the computer
 
 Get the Android package on the [downloads page](https://mysteriousmy.github.io/AwaConnect/downloads.html). Most phones use arm64. Verify the signing certificate before installing. To keep the existing device identity, update in place.
@@ -27,6 +29,8 @@ Some versions ask for notification permission. Grant it to see service status in
 
 If the QR does not fit in your terminal, use `awaconnect pair --replace --png invite.png` and send the original image to the phone privately. The image picker works without camera permission. This command replaces the old invitation. Choose a new filename if the image already exists.
 
+When there is no public IPv6 candidate on both ends, [return the response as a QR or file](First-connection.md). On a trusted shared Wi-Fi network you can select **尝试直接发送** to try the following steps instead.
+
 Check the computer name and fingerprint and tap **发送配对请求** (send request). Run `awaconnect ls` on Desk. Compare all eight characters on both screens. Only when they match, run `awaconnect accept <code>` with the actual code in place of the brackets and text. Cancel an unexpected request. If delivery times out, see [manual response](https://mysteriousmy.github.io/AwaConnect/first-connection.html).
 
 ## 3. Share Moonlight with one phone
@@ -45,6 +49,8 @@ If you were paired but disconnected, tap **连接** or **查看共享** to fetch
 
 ## 4. Switch to Moonlight
 
+Open **本地访问** and check the result for port 47989, or tap **测试**. **47989 已响应** means that the Sunshine control request received HTTP 200. **访问诊断** shows the path used by the latest request. An HTTP/2 relay closes its channel when the request ends. When you see **入口就绪 · 按需连接**, open Moonlight directly. Streaming uses additional TCP and UDP ports.
+
 ![⑥ Copy Moonlight 地址. ⑦ Select 允许后台运行 to request background access](images/android-stream.png)
 
 ![⑧ Choose Allow if you need the app in the background. This may use more battery](images/android-power.png)
@@ -52,6 +58,8 @@ If you were paired but disconnected, tap **连接** or **查看共享** to fetch
 In Moonlight **on the same phone**, tap **+** to add a host manually. Paste the address shown, here `127.0.0.1:47989`. Follow the host PIN prompt the first time. Application forwarding works without the system VPN. Virtual networking requests VPN permission separately.
 
 Completely minimize AwaConnect and try connecting. If streaming works only with the app in a floating window, open **本地访问 → 应用详情** and check your device's battery settings. Some vendors label this **Allow background activity** or **Unrestricted**. Apply the change only to AwaConnect. Under memory pressure Android can still reclaim the process. Reopen the app and check the local entry before trying again.
+
+On OnePlus and OPPO phones, the vendor can freeze an app even after Android excludes it from battery optimization. Open **App info → Battery usage** for the installed AwaConnect app and allow background activity. This can increase power use. Minimize AwaConnect for at least ten seconds and check Moonlight again.
 
 ## 5. Revoke access
 

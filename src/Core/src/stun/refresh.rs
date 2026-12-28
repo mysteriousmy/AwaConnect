@@ -44,6 +44,13 @@ impl Provider {
     }
 }
 
+// The preset currently resolves to 162.159.207.0:3478. A final zero
+// octet is not necessarily a network address. Keep the conservative
+// candidate policy for addresses received from peers or configured by hand.
+pub(super) fn preset_endpoint(addr: SocketAddr) -> bool {
+    addr == SocketAddr::from(([162, 159, 207, 0], 3478))
+}
+
 pub fn public(addr: SocketAddr) -> bool {
     match addr {
         SocketAddr::V4(v4) => crate::gateway::routable(*v4.ip()) && direct::allowed(addr, false),
@@ -89,10 +96,107 @@ impl Target {
                 .await
                 .ok()?
                 .ok()?
-                .find(|addr| public(*addr))
+                .find(|addr| public(*addr) || preset_endpoint(*addr))
             }
         }
     }
+}
+
+// An explicit, one-shot comparison on the *active* data socket. Never
+// subscribe the user to a public service or persist this sample in settings.
+#[derive(Default)]
+pub struct Comparison {
+    generation: u64,
+    network: usize,
+    started: Option<Instant>,
+    first: Option<SocketAddr>,
+    second: Option<SocketAddr>,
+    local_port: u16,
+    result: &'static str,
+}
+
+impl Comparison {
+    fn valid(&self, st: &Runtime) -> bool {
+        self.generation == st.generation
+            && self.network == connectivity::generation()
+            && st.online()
+            && st.profile.personal.transport.quic()
+            && self.first == st.observed[0]
+    }
+    pub fn candidate(&self, st: &Runtime) -> Option<SocketAddr> {
+        self.second
+            .filter(|_| self.valid(st) && self.started.is_some_and(|at| at.elapsed() < FRESH))
+    }
+    pub fn view(&self, st: &Runtime) -> Value {
+        let Some(at) = self
+            .started
+            .filter(|at| at.elapsed() < Duration::from_secs(300) && self.valid(st))
+        else {
+            return json!({"state":"idle"});
+        };
+        json!({"state":self.result, "age":at.elapsed().as_secs(),
+            "preserved":self.first.zip(self.second).map(|(a,b)| a.port()==self.local_port && b.port()==self.local_port),
+            "active":self.candidate(st).is_some()})
+    }
+}
+
+pub async fn compare(node: &Engine) -> Result<()> {
+    let direct = node.direct.get().context("no_candidates")?;
+    let start = Instant::now();
+    let network = connectivity::generation();
+    let first = {
+        let mut st = node.state();
+        ensure!(
+            st.online() && st.profile.personal.transport.quic() && node.opts.mode != Mode::Relay,
+            "transport_disabled"
+        );
+        let first = st.observed[0]
+            .filter(|a| public(*a))
+            .context("no_candidates")?;
+        ensure!(
+            !st.comparison.valid(&st)
+                || st
+                    .comparison
+                    .started
+                    .is_none_or(|at| at.elapsed() >= Duration::from_secs(6)),
+            "busy"
+        );
+        st.comparison = Comparison {
+            generation: st.generation,
+            network,
+            started: Some(start),
+            first: Some(first),
+            second: None,
+            local_port: direct.ports()[0],
+            result: "checking",
+        };
+        first
+    };
+    let server = Target {
+        service: Provider::Cloudflare,
+        server: None,
+        network,
+    }
+    .resolve(None)
+    .await;
+    let reply = match server {
+        Some(server) if network == connectivity::generation() => {
+            direct.stun(server).await.ok().filter(|a| public(*a))
+        }
+        _ => None,
+    };
+    let mut st = node.state();
+    if st.comparison.started == Some(start) && st.comparison.valid(&st) {
+        st.comparison.second = reply;
+        st.comparison.result = match reply {
+            Some(addr) if first == addr => "same",
+            Some(addr) if first.ip() == addr.ip() => "portChanged",
+            Some(_) => "ipChanged",
+            None if server.is_none() => "dns",
+            None => "unreachable",
+        };
+    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -525,7 +629,8 @@ pub fn view(st: &Runtime, mode: Mode) -> Value {
             peers.insert(peer.as_str(), source);
         }
     }
-    json!({"provider":pref.auto_ipv4,"state":status, "peers":peers})
+    json!({"provider":pref.auto_ipv4,"state":status, "peers":peers,
+        "tcpObservation":crate::tcp::files::SUPPORTED})
 }
 
 #[cfg(test)]
@@ -555,6 +660,15 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+    #[test]
+    fn preset_exception_is_never_a_peer_or_custom_candidate() {
+        let special = "162.159.207.0:3478".parse().unwrap();
+        assert!(preset_endpoint(special));
+        assert!(!preset_endpoint("162.159.207.0:9999".parse().unwrap()));
+        assert!(!preset_endpoint("198.51.100.0:3478".parse().unwrap()));
+        assert!(!public(special));
+        assert!(Provider::Custom.validate(Some(special)).is_err());
     }
     #[test]
     fn custom_never_falls_back_to_another_operator() {

@@ -27,7 +27,7 @@ for arch in x86_64 aarch64; do
     bsdtar -xOf "${src[0]}" .PKGINFO | grep -Fx "arch = $arch"
     bsdtar -tf "${src[0]}" > names
     grep -Fx opt/awaconnect/client/agent/awaconnect names
-    grep -Fx opt/awaconnect/client/desktop/AwaConnect names
+    grep -Fx opt/awaconnect/client/AwaConnect names
     cp "${src[0]}" "/result/${src[0]}"
     chown "$BUILDER" "/result/${src[0]}"
 done

@@ -24,7 +24,7 @@ public sealed partial class Dashboard
         """);
     private string pairType="", pairId="", pairAddress="";
     private long pairExpires;
-    private bool? includesPublicIpv4;
+    private bool? includesPublicIpv4,includesPublicIpv6;
     private BitMatrix? pairCode;
     private Bitmap? pairPreview;
     private bool pairFile, pairZoom, pairReading, showFixed;
@@ -46,7 +46,7 @@ public sealed partial class Dashboard
         pairRead=null;
         pairType=pairId=pairAddress="";
         pairExpires=0;
-        includesPublicIpv4=null;
+        includesPublicIpv4=includesPublicIpv6=null;
         pairCode=null;
         // A retained display list can still be using the last preview bitmap.
         pairPreview=null;
@@ -66,7 +66,9 @@ public sealed partial class Dashboard
         PairImportOption("import-pair"),
         Choices("新邀请 · 配对有效期",offlineDays.ToString(CultureInfo.InvariantCulture),v=>offlineDays=int.Parse(v,CultureInfo.InvariantCulture),
             ("1","24 小时"),("7","7 天"),("30","30 天")),
-        Note("邀请 10 分钟内有效。建议连接同一 Wi-Fi。无法直达时仍可手动交换应答。"),
+        Note(state.Nat?.Ipv4 is {Provider:"custom" or "cloudflare"} && state.Personal.Helper==null?
+            "邀请 10 分钟内有效。跨网配对请尽快导回应答，方便两端同时尝试直连。":
+            "邀请 10 分钟内有效。建议连接同一 Wi-Fi。无法直达时仍可手动交换应答。"),
         OptionalAddress(true),
         state.Personal.Pair&&state.MultiPair&&showFixed?
             LinkButton("pair-legacy","生成兼容旧版的邀请（手动交换应答）",()=>ExportPair(null,false)):null,
@@ -106,6 +108,8 @@ public sealed partial class Dashboard
         pairExpires=reply.Data.GetProperty("expires").GetInt64();
         if(reply.Data.TryGetProperty("hasPublicIpv4",out var publicIp) && publicIp.ValueKind is JsonValueKind.True or JsonValueKind.False)
             includesPublicIpv4=publicIp.GetBoolean();
+        if(reply.Data.TryGetProperty("hasPublicIpv6",out var publicV6) && publicV6.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            includesPublicIpv6=publicV6.GetBoolean();
         _=PrepareCodeAsync(document,inputVersion);
     }
 
@@ -239,6 +243,7 @@ public sealed partial class Dashboard
             {Error("这份信息不是发给本机的，请核对对端设备。");return;}
             Open(Sheet.PairView);
             report=doc;name=r.Read("name");pairType=kind;fingerprint=r.Read("fingerprint");pairId=r.Read("id");
+            preferReply=manualReply=kind=="offer"&&r.Data.TryGetProperty("preferReply",out var reply)&&reply.ValueKind==JsonValueKind.True;
             loginUntil=r.Data.GetProperty("until").GetInt64();
             pairExpires=r.Data.GetProperty("expires").GetInt64();
         });
@@ -246,11 +251,13 @@ public sealed partial class Dashboard
 
     private Node PairCheckForm()=>pairType=="offer" && state.AutoPair && !manualReply?RequestPairForm():Box("stack form",
         Info("对端设备",name),Info("设备身份",Labels.Short(pairId)),
+        preferReply?Note("未检测到双方都有公网 IPv6。请核对指纹，生成应答二维码或文件发回邀请设备。对方导入后，双方再尝试直连。"):null,
         Info(pairType=="addresses"?"地址有效至":"配对有效至",Labels.LocalTime(loginUntil,"yyyy-MM-dd HH:mm")),
         FingerprintBox("本次"+PairKind+"指纹",fingerprint),
-        Note("请通过另一条可信渠道与对方核对。配对后不会自动开放服务。"),
+        preferReply?T("配对后不会自动开放服务。","small muted"):Note("请通过另一条可信渠道与对方核对。配对后不会自动开放服务。"),
         ConfirmIdentity("对端设备上"),
-        pairType=="offer"?FixedEntry():null,
+        pairType=="offer"?OptionalAddress():null,
+        preferReply&&state.AutoPair?LinkButton("try-pair-request","同一 Wi-Fi 或有公网入口？尝试直接发送",()=>{manualReply=false;verified=false;Invalidate();}):null,
         Actions(pairType=="offer"?"生成应答二维码":pairType=="reply"?"完成配对":"更新地址",
             ()=>{if(verified)_=Execute(new("pairImport"){Document=report,Fingerprint=fingerprint,Fixed=FixedEntries()},ShowDocument);},
             disabled:!verified));
@@ -292,9 +299,12 @@ public sealed partial class Dashboard
             return Box("stack form pair-form",PairGraphic(pairPreview));
         string instruction=pairType switch
         {
-            "offer" when exchangeTicket.Length>0=>"等待扫码。请在另一台设备上发送配对请求，收到后在这里确认。",
+            "offer" when includesPublicIpv6==false=>"请对方扫码并发回应答二维码或文件，收到后点「导入应答」。",
+            "offer" when exchangeTicket.Length>0=>"对方扫码后，在这里确认请求，或导入对方发回的应答。",
             "offer"=>"请对方扫码或导入图片，再将应答发回本机。",
             "reply"=>"请发起邀请的设备扫码或导入这张应答图片。",
+            "addresses" when includesPublicIpv4==true && state.Nat?.Ipv4 is {Provider:"custom" or "cloudflare"} && state.Personal.Helper==null=>
+                "请对方扫码更新地址。双方都换网时，建议 90 秒内互扫一次新地址码，无需重新配对。",
             _=>"请指定的对端扫码或导入图片以更新地址。"
         };
         var form=Box(PairWide?"stack grow qr-controls":"stack form pair-form",
@@ -306,7 +316,7 @@ public sealed partial class Dashboard
                 :Warning("未包含公网 IPv4。仍可尝试局域网或 IPv6 直连。"));
         if(pairFile)
         {
-            form.Children.Add(T(pairType=="offer"?(exchangeTicket.Length>0?"将邀请文件发给另一台设备并保持此窗口打开。收到请求后在这里确认。":"将邀请文件发给另一台设备，再导入对方的应答。"):
+            form.Children.Add(T(pairType=="offer"?(exchangeTicket.Length>0&&includesPublicIpv6!=false?"将邀请文件发给另一台设备并保持此窗口打开。收到请求后在这里确认。":"将邀请文件发给另一台设备，再导入对方的应答。"):
                 pairType=="reply"?"将应答文件发回邀请设备。":"将地址文件发给指定对端。","paragraph"));
             form.Children.Add(Button("复制文件内容",()=>_=CopyAsync(report),Copy));
             if(Platform.Files.IsSupported)form.Children.Add(Button("保存配对文件",()=>_=SaveDocumentAsync(report),FolderOpen,true));
@@ -323,7 +333,7 @@ public sealed partial class Dashboard
         form.Children.Add(FingerprintBox("本次"+PairKind+"指纹",fingerprint));
         form.Children.Add(T("含本机网络地址，请私下传递并通过其他可信渠道核对指纹。","small muted"));
         if(pairType=="offer")
-            form.Children.Add(Button("导入应答",()=>Open(Sheet.PairInput,"reply"),PairIcon,primary:exchangeTicket.Length==0));
+            form.Children.Add(Button("导入应答",()=>Open(Sheet.PairInput,"reply"),PairIcon,primary:exchangeTicket.Length==0||includesPublicIpv6==false));
         return PairWide?Box("row qr-columns",PairPanel(pairCode!,pairPreview!),form):form;
     }
 

@@ -1,0 +1,4442 @@
+{
+  "date": "2026-12-28",
+  "platform": "Linux x86_64 · IPv4 · isolated namespaces",
+  "environment": {
+    "rust": "1.100.1",
+    "sdk": "11.0.101",
+    "kernel": "7.3.8-1-cachyos"
+  },
+  "revisions": {
+    "package": {
+      "rust": "3e3ad417637f86a89287f8903ec9dde6fd3f6bb9f75596f234c0566ea8d1ee2c",
+      "server": "c511b51b241ff2d720cac8494fe4ec77e74b9af98bead46a25874861870c6557"
+    },
+    "original": {
+      "rust": "ae951ec2541876bd484db5cf0d8aad958fb5e2dbe7ff2298c30e34d605be3e05",
+      "server": "f403c67b1a1f5657b4118985a86f44bea79d471eec962838cfe8b1502ada25bc"
+    },
+    "early": {
+      "rust": "4514902f817fe81793cb985ed398277fc1e53a36ad6d53de057782e1228c6592",
+      "server": "c511b51b241ff2d720cac8494fe4ec77e74b9af98bead46a25874861870c6557"
+    },
+    "adaptive": {
+      "rust": "2554c7342bdff179f747acb63e3eaa99a2cba83ae2c3b8d9a690bdea13a2e79e",
+      "server": "c511b51b241ff2d720cac8494fe4ec77e74b9af98bead46a25874861870c6557"
+    },
+    "rotation": {
+      "rust": "7e61bc82bfa0f8fe90ab4289db97c7509f31c5ce91a29acb7aa18661fd2e2a26"
+    },
+    "delayedPilot": {
+      "rust": "51dea588d58ec2940df6d4942cc4724349b8f08ad154f9be986ec87913552ca6"
+    },
+    "handoff": {
+      "rust": "fa786e9042edcb8e673bc50e763519bf01261e843bb728e9b8b7e1ee1c1d3b42",
+      "server": "c511b51b241ff2d720cac8494fe4ec77e74b9af98bead46a25874861870c6557"
+    }
+  },
+  "samples": 12188,
+  "openwrt": [
+    {
+      "target": "malta/le",
+      "abi": "mipsel_24kc",
+      "ramMiB": 64,
+      "elfBytes": 3008372,
+      "peakKiB": 10812,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "revocation": true
+    },
+    {
+      "target": "malta/be",
+      "abi": "mips_24kc",
+      "ramMiB": 64,
+      "elfBytes": 3001052,
+      "peakKiB": 10804,
+      "tcpBothWays": true,
+      "udpBothWays": true,
+      "revocation": true
+    }
+  ],
+  "sets": [
+    {
+      "id": "central_0",
+      "kind": "center",
+      "label": "中心 · 无额外重试",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 87,
+          "tcp": 0,
+          "relay": 153,
+          "failed": 0,
+          "direct": 87,
+          "percent": 36.3,
+          "wilson95": [
+            30.4,
+            42.5
+          ],
+          "directMedianMs": 1928,
+          "directP95Ms": 1947,
+          "allMedianMs": 3728,
+          "allP95Ms": 3730,
+          "first": 13,
+          "captured": 240,
+          "reciprocal": 98,
+          "wildcard": 240,
+          "medianEdges": 196,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 45,
+              "tcp": 0,
+              "relay": 35,
+              "failed": 0,
+              "direct": 45,
+              "percent": 56.3,
+              "wilson95": [
+                45.3,
+                66.6
+              ],
+              "directMedianMs": 1927,
+              "directP95Ms": 2058,
+              "allMedianMs": 1940,
+              "allP95Ms": 3730,
+              "first": 5,
+              "captured": 80,
+              "reciprocal": 48,
+              "wildcard": 80,
+              "medianEdges": 150
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 23,
+              "tcp": 0,
+              "relay": 57,
+              "failed": 0,
+              "direct": 23,
+              "percent": 28.8,
+              "wilson95": [
+                20,
+                39.5
+              ],
+              "directMedianMs": 1931,
+              "directP95Ms": 1947,
+              "allMedianMs": 3728,
+              "allP95Ms": 3730,
+              "first": 4,
+              "captured": 80,
+              "reciprocal": 29,
+              "wildcard": 80,
+              "medianEdges": 196
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 19,
+              "tcp": 0,
+              "relay": 61,
+              "failed": 0,
+              "direct": 19,
+              "percent": 23.8,
+              "wilson95": [
+                15.8,
+                34.1
+              ],
+              "directMedianMs": 1927,
+              "directP95Ms": 1939,
+              "allMedianMs": 3728,
+              "allP95Ms": 3731,
+              "first": 4,
+              "captured": 80,
+              "reciprocal": 21,
+              "wildcard": 80,
+              "medianEdges": 196
+            }
+          }
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 240,
+          "quic": 216,
+          "tcp": 0,
+          "relay": 24,
+          "failed": 0,
+          "direct": 216,
+          "percent": 90,
+          "wilson95": [
+            85.6,
+            93.2
+          ],
+          "directMedianMs": 1015,
+          "directP95Ms": 2568,
+          "allMedianMs": 1027,
+          "allP95Ms": 3727,
+          "first": 155,
+          "captured": 240,
+          "reciprocal": 218,
+          "wildcard": 240,
+          "medianEdges": 169,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 80,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 80,
+              "percent": 100,
+              "wilson95": [
+                95.4,
+                100
+              ],
+              "directMedianMs": 855,
+              "directP95Ms": 2087,
+              "allMedianMs": 855,
+              "allP95Ms": 2087,
+              "first": 73,
+              "captured": 80,
+              "reciprocal": 80,
+              "wildcard": 80,
+              "medianEdges": 123
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 75,
+              "tcp": 0,
+              "relay": 5,
+              "failed": 0,
+              "direct": 75,
+              "percent": 93.8,
+              "wilson95": [
+                86.2,
+                97.3
+              ],
+              "directMedianMs": 1027,
+              "directP95Ms": 2728,
+              "allMedianMs": 1028,
+              "allP95Ms": 3727,
+              "first": 47,
+              "captured": 80,
+              "reciprocal": 75,
+              "wildcard": 80,
+              "medianEdges": 169
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 61,
+              "tcp": 0,
+              "relay": 19,
+              "failed": 0,
+              "direct": 61,
+              "percent": 76.3,
+              "wilson95": [
+                65.9,
+                84.2
+              ],
+              "directMedianMs": 1175,
+              "directP95Ms": 2581,
+              "allMedianMs": 2085,
+              "allP95Ms": 3728,
+              "first": 35,
+              "captured": 80,
+              "reciprocal": 63,
+              "wildcard": 80,
+              "medianEdges": 265
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "central_default",
+      "kind": "center",
+      "label": "中心 · 默认重试",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 180,
+          "quic": 154,
+          "tcp": 0,
+          "relay": 26,
+          "failed": 0,
+          "direct": 154,
+          "percent": 85.6,
+          "wilson95": [
+            79.7,
+            89.9
+          ],
+          "directMedianMs": 4595,
+          "directP95Ms": 10045,
+          "allMedianMs": 5983,
+          "allP95Ms": 11844,
+          "captured": 180,
+          "reciprocal": 169,
+          "wildcard": 180,
+          "medianEdges": 344,
+          "byPool": {
+            "1024": {
+              "trials": 60,
+              "quic": 59,
+              "tcp": 0,
+              "relay": 1,
+              "failed": 0,
+              "direct": 59,
+              "percent": 98.3,
+              "wilson95": [
+                91.1,
+                99.7
+              ],
+              "directMedianMs": 4590,
+              "directP95Ms": 8649,
+              "allMedianMs": 4590,
+              "allP95Ms": 8649,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 224
+            },
+            "2048": {
+              "trials": 60,
+              "quic": 55,
+              "tcp": 0,
+              "relay": 5,
+              "failed": 0,
+              "direct": 55,
+              "percent": 91.7,
+              "wilson95": [
+                81.9,
+                96.4
+              ],
+              "directMedianMs": 5981,
+              "directP95Ms": 10046,
+              "allMedianMs": 5983,
+              "allP95Ms": 11842,
+              "captured": 60,
+              "reciprocal": 58,
+              "wildcard": 60,
+              "medianEdges": 344
+            },
+            "4096": {
+              "trials": 60,
+              "quic": 40,
+              "tcp": 0,
+              "relay": 20,
+              "failed": 0,
+              "direct": 40,
+              "percent": 66.7,
+              "wilson95": [
+                54.1,
+                77.3
+              ],
+              "directMedianMs": 5983,
+              "directP95Ms": 10045,
+              "allMedianMs": 8649,
+              "allP95Ms": 11844,
+              "captured": 60,
+              "reciprocal": 51,
+              "wildcard": 60,
+              "medianEdges": 418
+            }
+          }
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 180,
+          "quic": 180,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 180,
+          "percent": 100,
+          "wilson95": [
+            97.9,
+            100
+          ],
+          "directMedianMs": 1015,
+          "directP95Ms": 4925,
+          "allMedianMs": 1015,
+          "allP95Ms": 4925,
+          "captured": 180,
+          "reciprocal": 180,
+          "wildcard": 180,
+          "medianEdges": 169,
+          "byPool": {
+            "1024": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 854,
+              "directP95Ms": 2088,
+              "allMedianMs": 854,
+              "allP95Ms": 2088,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 123
+            },
+            "2048": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 1018,
+              "directP95Ms": 2582,
+              "allMedianMs": 1018,
+              "allP95Ms": 2582,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 169
+            },
+            "4096": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 2088,
+              "directP95Ms": 6141,
+              "allMedianMs": 2088,
+              "allP95Ms": 6141,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 265
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "helper_0",
+      "kind": "helper",
+      "label": "仅辅助寻址 · 无额外重试",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 240,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            1.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1916,
+          "first": 0,
+          "captured": 240,
+          "reciprocal": 0,
+          "wildcard": 240,
+          "medianEdges": 2,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1911,
+              "allP95Ms": 1917,
+              "first": 0,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1911,
+              "allP95Ms": 1918,
+              "first": 0,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1911,
+              "allP95Ms": 1914,
+              "first": 0,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            }
+          }
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 240,
+          "quic": 215,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 25,
+          "direct": 215,
+          "percent": 89.6,
+          "wilson95": [
+            85.1,
+            92.8
+          ],
+          "directMedianMs": 799,
+          "directP95Ms": 2352,
+          "allMedianMs": 946,
+          "allP95Ms": 3813,
+          "first": 165,
+          "captured": 240,
+          "reciprocal": 217,
+          "wildcard": 239,
+          "medianEdges": 169,
+          "surviveHelperExit": 215,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 80,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 80,
+              "percent": 100,
+              "wilson95": [
+                95.4,
+                100
+              ],
+              "directMedianMs": 786,
+              "directP95Ms": 2021,
+              "allMedianMs": 786,
+              "allP95Ms": 2021,
+              "first": 75,
+              "captured": 80,
+              "reciprocal": 80,
+              "wildcard": 80,
+              "medianEdges": 123,
+              "surviveHelperExit": 80
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 77,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 3,
+              "direct": 77,
+              "percent": 96.3,
+              "wilson95": [
+                89.5,
+                98.7
+              ],
+              "directMedianMs": 948,
+              "directP95Ms": 2659,
+              "allMedianMs": 957,
+              "allP95Ms": 2660,
+              "first": 50,
+              "captured": 80,
+              "reciprocal": 78,
+              "wildcard": 79,
+              "medianEdges": 169,
+              "surviveHelperExit": 77
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 58,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 22,
+              "direct": 58,
+              "percent": 72.5,
+              "wilson95": [
+                61.9,
+                81.1
+              ],
+              "directMedianMs": 947,
+              "directP95Ms": 2513,
+              "allMedianMs": 1119,
+              "allP95Ms": 3813,
+              "first": 40,
+              "captured": 80,
+              "reciprocal": 59,
+              "wildcard": 80,
+              "medianEdges": 192,
+              "surviveHelperExit": 58
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "helper_default",
+      "kind": "helper",
+      "label": "仅辅助寻址 · 默认重试",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 180,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 180,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            2.1
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1912,
+          "allP95Ms": 1917,
+          "captured": 180,
+          "reciprocal": 0,
+          "wildcard": 180,
+          "medianEdges": 2,
+          "byPool": {
+            "1024": {
+              "trials": 60,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 60,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1912,
+              "allP95Ms": 1914,
+              "captured": 60,
+              "reciprocal": 0,
+              "wildcard": 60,
+              "medianEdges": 2
+            },
+            "2048": {
+              "trials": 60,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 60,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1912,
+              "allP95Ms": 1918,
+              "captured": 60,
+              "reciprocal": 0,
+              "wildcard": 60,
+              "medianEdges": 2
+            },
+            "4096": {
+              "trials": 60,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 60,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1913,
+              "allP95Ms": 1918,
+              "captured": 60,
+              "reciprocal": 0,
+              "wildcard": 60,
+              "medianEdges": 2
+            }
+          }
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 180,
+          "quic": 180,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 180,
+          "percent": 100,
+          "wilson95": [
+            97.9,
+            100
+          ],
+          "directMedianMs": 957,
+          "directP95Ms": 5163,
+          "allMedianMs": 957,
+          "allP95Ms": 5163,
+          "captured": 180,
+          "reciprocal": 180,
+          "wildcard": 180,
+          "medianEdges": 169,
+          "surviveHelperExit": 180,
+          "byPool": {
+            "1024": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 798,
+              "directP95Ms": 2022,
+              "allMedianMs": 798,
+              "allP95Ms": 2022,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 123,
+              "surviveHelperExit": 60
+            },
+            "2048": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 959,
+              "directP95Ms": 2501,
+              "allMedianMs": 959,
+              "allP95Ms": 2501,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 169,
+              "surviveHelperExit": 60
+            },
+            "4096": {
+              "trials": 60,
+              "quic": 60,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 60,
+              "percent": 100,
+              "wilson95": [
+                94,
+                100
+              ],
+              "directMedianMs": 2021,
+              "directP95Ms": 6073,
+              "allMedianMs": 2021,
+              "allP95Ms": 6073,
+              "captured": 60,
+              "reciprocal": 60,
+              "wildcard": 60,
+              "medianEdges": 265,
+              "surviveHelperExit": 60
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "file",
+      "kind": "file",
+      "label": "独立配对 · 交换地址后停掉 STUN",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 240,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            1.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1914,
+          "captured": 240,
+          "reciprocal": 0,
+          "wildcard": 240,
+          "medianEdges": 2,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1912,
+              "allP95Ms": 1916,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1911,
+              "allP95Ms": 1913,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 0,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 80,
+              "direct": 0,
+              "percent": 0,
+              "wilson95": [
+                0,
+                4.6
+              ],
+              "directMedianMs": null,
+              "directP95Ms": null,
+              "allMedianMs": 1911,
+              "allP95Ms": 1913,
+              "captured": 80,
+              "reciprocal": 0,
+              "wildcard": 80,
+              "medianEdges": 2
+            }
+          }
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 240,
+          "quic": 211,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 29,
+          "direct": 211,
+          "percent": 87.9,
+          "wilson95": [
+            83.2,
+            91.5
+          ],
+          "directMedianMs": 719,
+          "directP95Ms": 3464,
+          "allMedianMs": 885,
+          "allP95Ms": 8775,
+          "captured": 240,
+          "reciprocal": 211,
+          "wildcard": 240,
+          "medianEdges": 253,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 80,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 80,
+              "percent": 100,
+              "wilson95": [
+                95.4,
+                100
+              ],
+              "directMedianMs": 562,
+              "directP95Ms": 2460,
+              "allMedianMs": 562,
+              "allP95Ms": 2460,
+              "captured": 80,
+              "reciprocal": 80,
+              "wildcard": 80,
+              "medianEdges": 161
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 73,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 7,
+              "direct": 73,
+              "percent": 91.3,
+              "wilson95": [
+                83,
+                95.7
+              ],
+              "directMedianMs": 878,
+              "directP95Ms": 2800,
+              "allMedianMs": 1319,
+              "allP95Ms": 8774,
+              "captured": 80,
+              "reciprocal": 73,
+              "wildcard": 80,
+              "medianEdges": 276
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 58,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 22,
+              "direct": 58,
+              "percent": 72.5,
+              "wilson95": [
+                61.9,
+                81.1
+              ],
+              "directMedianMs": 1480,
+              "directP95Ms": 3650,
+              "allMedianMs": 2386,
+              "allP95Ms": 8775,
+              "captured": 80,
+              "reciprocal": 58,
+              "wildcard": 80,
+              "medianEdges": 458
+            }
+          }
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 240,
+          "quic": 199,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 41,
+          "direct": 199,
+          "percent": 82.9,
+          "wilson95": [
+            77.6,
+            87.2
+          ],
+          "directMedianMs": 721,
+          "directP95Ms": 2793,
+          "allMedianMs": 1316,
+          "allP95Ms": 8776,
+          "captured": 240,
+          "reciprocal": 198,
+          "wildcard": 240,
+          "medianEdges": 276,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 78,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 2,
+              "direct": 78,
+              "percent": 97.5,
+              "wilson95": [
+                91.3,
+                99.3
+              ],
+              "directMedianMs": 553,
+              "directP95Ms": 1807,
+              "allMedianMs": 561,
+              "allP95Ms": 2303,
+              "captured": 80,
+              "reciprocal": 78,
+              "wildcard": 80,
+              "medianEdges": 161
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 65,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 15,
+              "direct": 65,
+              "percent": 81.3,
+              "wilson95": [
+                71.3,
+                88.3
+              ],
+              "directMedianMs": 799,
+              "directP95Ms": 2793,
+              "allMedianMs": 1321,
+              "allP95Ms": 8775,
+              "captured": 80,
+              "reciprocal": 64,
+              "wildcard": 80,
+              "medianEdges": 276
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 56,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 24,
+              "direct": 56,
+              "percent": 70,
+              "wilson95": [
+                59.2,
+                78.9
+              ],
+              "directMedianMs": 1406,
+              "directP95Ms": 3718,
+              "allMedianMs": 1737,
+              "allP95Ms": 8776,
+              "captured": 80,
+              "reciprocal": 56,
+              "wildcard": 80,
+              "medianEdges": 391
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "new_codes",
+      "kind": "file",
+      "label": "已配对 · 依次交换新地址码",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 40,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            8.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1917,
+          "captured": 40,
+          "reciprocal": 0,
+          "wildcard": 40,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 37,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 3,
+          "direct": 37,
+          "percent": 92.5,
+          "wilson95": [
+            80.1,
+            97.4
+          ],
+          "directMedianMs": 1405,
+          "directP95Ms": 3721,
+          "allMedianMs": 1408,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 37,
+          "wildcard": 40,
+          "medianEdges": 299
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 33,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 7,
+          "direct": 33,
+          "percent": 82.5,
+          "wilson95": [
+            68.1,
+            91.3
+          ],
+          "directMedianMs": 884,
+          "directP95Ms": 3808,
+          "allMedianMs": 1325,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 33,
+          "wildcard": 40,
+          "medianEdges": 276
+        }
+      }
+    },
+    {
+      "id": "both_codes",
+      "kind": "file",
+      "label": "已配对 · 两端先生成再互换",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 40,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            8.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1912,
+          "allP95Ms": 1916,
+          "captured": 40,
+          "reciprocal": 0,
+          "wildcard": 40,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 34,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 6,
+          "direct": 34,
+          "percent": 85,
+          "wilson95": [
+            70.9,
+            92.9
+          ],
+          "directMedianMs": 569,
+          "directP95Ms": 3477,
+          "allMedianMs": 819,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 34,
+          "wildcard": 40,
+          "medianEdges": 230
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 32,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 8,
+          "direct": 32,
+          "percent": 80,
+          "wilson95": [
+            65.2,
+            89.5
+          ],
+          "directMedianMs": 808,
+          "directP95Ms": 3891,
+          "allMedianMs": 1400,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 32,
+          "wildcard": 40,
+          "medianEdges": 299
+        }
+      }
+    },
+    {
+      "id": "qr",
+      "kind": "plain",
+      "label": "独立扫码 · 一端公网可达，原发起端口被挡",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 30034,
+          "allP95Ms": 30053,
+          "scanMedianMs": 30034
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 416,
+          "directP95Ms": 417,
+          "allMedianMs": 416,
+          "allP95Ms": 417,
+          "scanMedianMs": 733
+        }
+      }
+    },
+    {
+      "id": "plain_source",
+      "kind": "plain",
+      "label": "无探测服务 · 原发起端口被挡",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1903,
+          "allP95Ms": 1904
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 420,
+          "directP95Ms": 422,
+          "allMedianMs": 420,
+          "allP95Ms": 422
+        }
+      }
+    },
+    {
+      "id": "plain_return",
+      "kind": "plain",
+      "label": "无探测服务 · 只允许反向建立",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1903,
+          "allP95Ms": 1904
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 61,
+          "directP95Ms": 63,
+          "allMedianMs": 61,
+          "allP95Ms": 63
+        }
+      }
+    },
+    {
+      "id": "stun_source",
+      "kind": "plain",
+      "label": "单次 STUN · 原发起端口被挡",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1903,
+          "allP95Ms": 1904
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 416,
+          "directP95Ms": 417,
+          "allMedianMs": 416,
+          "allP95Ms": 417
+        }
+      }
+    },
+    {
+      "id": "helper_paired",
+      "kind": "helper",
+      "label": "辅助寻址 · 双方主端口被挡",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1904,
+          "allP95Ms": 1905
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 639,
+          "directP95Ms": 641,
+          "allMedianMs": 639,
+          "allP95Ms": 641,
+          "surviveHelperExit": 12
+        }
+      }
+    },
+    {
+      "id": "auto_paired",
+      "kind": "file",
+      "label": "交换文件 · 双方主端口被挡",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1904,
+          "allP95Ms": 1905
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 392,
+          "directP95Ms": 394,
+          "allMedianMs": 392,
+          "allP95Ms": 394
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 391,
+          "directP95Ms": 393,
+          "allMedianMs": 391,
+          "allP95Ms": 393
+        }
+      }
+    },
+    {
+      "id": "single",
+      "kind": "center",
+      "label": "仅一个观察点 · 无额外重试",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 84,
+          "tcp": 0,
+          "relay": 156,
+          "failed": 0,
+          "direct": 84,
+          "percent": 35,
+          "wilson95": [
+            29.2,
+            41.2
+          ],
+          "directMedianMs": 1926,
+          "directP95Ms": 2101,
+          "allMedianMs": 3727,
+          "allP95Ms": 3729,
+          "first": 17,
+          "captured": 240,
+          "reciprocal": 101,
+          "wildcard": 240,
+          "medianEdges": 196,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 47,
+              "tcp": 0,
+              "relay": 33,
+              "failed": 0,
+              "direct": 47,
+              "percent": 58.8,
+              "wilson95": [
+                47.8,
+                68.9
+              ],
+              "directMedianMs": 1926,
+              "directP95Ms": 2101,
+              "allMedianMs": 1938,
+              "allP95Ms": 3728,
+              "first": 9,
+              "captured": 80,
+              "reciprocal": 52,
+              "wildcard": 80,
+              "medianEdges": 150
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 23,
+              "tcp": 0,
+              "relay": 57,
+              "failed": 0,
+              "direct": 23,
+              "percent": 28.8,
+              "wilson95": [
+                20,
+                39.5
+              ],
+              "directMedianMs": 1925,
+              "directP95Ms": 1938,
+              "allMedianMs": 3727,
+              "allP95Ms": 3729,
+              "first": 5,
+              "captured": 80,
+              "reciprocal": 30,
+              "wildcard": 80,
+              "medianEdges": 196
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 14,
+              "tcp": 0,
+              "relay": 66,
+              "failed": 0,
+              "direct": 14,
+              "percent": 17.5,
+              "wilson95": [
+                10.7,
+                27.3
+              ],
+              "directMedianMs": 1926,
+              "directP95Ms": 2420,
+              "allMedianMs": 3727,
+              "allP95Ms": 3730,
+              "first": 3,
+              "captured": 80,
+              "reciprocal": 19,
+              "wildcard": 80,
+              "medianEdges": 196
+            }
+          }
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 240,
+          "quic": 189,
+          "tcp": 0,
+          "relay": 51,
+          "failed": 0,
+          "direct": 189,
+          "percent": 78.8,
+          "wilson95": [
+            73.1,
+            83.5
+          ],
+          "directMedianMs": 2088,
+          "directP95Ms": 2739,
+          "allMedianMs": 2248,
+          "allP95Ms": 3728,
+          "first": 57,
+          "captured": 240,
+          "reciprocal": 195,
+          "wildcard": 240,
+          "medianEdges": 251,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 76,
+              "tcp": 0,
+              "relay": 4,
+              "failed": 0,
+              "direct": 76,
+              "percent": 95,
+              "wilson95": [
+                87.8,
+                98
+              ],
+              "directMedianMs": 2084,
+              "directP95Ms": 2728,
+              "allMedianMs": 2085,
+              "allP95Ms": 2757,
+              "first": 31,
+              "captured": 80,
+              "reciprocal": 78,
+              "wildcard": 80,
+              "medianEdges": 201
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 69,
+              "tcp": 0,
+              "relay": 11,
+              "failed": 0,
+              "direct": 69,
+              "percent": 86.3,
+              "wilson95": [
+                77,
+                92.1
+              ],
+              "directMedianMs": 2248,
+              "directP95Ms": 2740,
+              "allMedianMs": 2258,
+              "allP95Ms": 3727,
+              "first": 16,
+              "captured": 80,
+              "reciprocal": 70,
+              "wildcard": 80,
+              "medianEdges": 251
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 44,
+              "tcp": 0,
+              "relay": 36,
+              "failed": 0,
+              "direct": 44,
+              "percent": 55,
+              "wilson95": [
+                44.1,
+                65.4
+              ],
+              "directMedianMs": 2099,
+              "directP95Ms": 2740,
+              "allMedianMs": 2732,
+              "allP95Ms": 3728,
+              "first": 10,
+              "captured": 80,
+              "reciprocal": 47,
+              "wildcard": 80,
+              "medianEdges": 366
+            }
+          }
+        },
+        "interim": {
+          "build": "early",
+          "trials": 240,
+          "quic": 99,
+          "tcp": 0,
+          "relay": 141,
+          "failed": 0,
+          "direct": 99,
+          "percent": 41.3,
+          "wilson95": [
+            35.2,
+            47.6
+          ],
+          "directMedianMs": 1926,
+          "directP95Ms": 2055,
+          "allMedianMs": 3726,
+          "allP95Ms": 3728,
+          "first": 15,
+          "captured": 240,
+          "reciprocal": 109,
+          "wildcard": 240,
+          "medianEdges": 196,
+          "byPool": {
+            "1024": {
+              "trials": 80,
+              "quic": 51,
+              "tcp": 0,
+              "relay": 29,
+              "failed": 0,
+              "direct": 51,
+              "percent": 63.8,
+              "wilson95": [
+                52.8,
+                73.4
+              ],
+              "directMedianMs": 1926,
+              "directP95Ms": 1955,
+              "allMedianMs": 1936,
+              "allP95Ms": 3728,
+              "first": 9,
+              "captured": 80,
+              "reciprocal": 53,
+              "wildcard": 80,
+              "medianEdges": 150
+            },
+            "2048": {
+              "trials": 80,
+              "quic": 36,
+              "tcp": 0,
+              "relay": 44,
+              "failed": 0,
+              "direct": 36,
+              "percent": 45,
+              "wilson95": [
+                34.6,
+                55.9
+              ],
+              "directMedianMs": 1926,
+              "directP95Ms": 2069,
+              "allMedianMs": 3726,
+              "allP95Ms": 3728,
+              "first": 4,
+              "captured": 80,
+              "reciprocal": 42,
+              "wildcard": 80,
+              "medianEdges": 196
+            },
+            "4096": {
+              "trials": 80,
+              "quic": 12,
+              "tcp": 0,
+              "relay": 68,
+              "failed": 0,
+              "direct": 12,
+              "percent": 15,
+              "wilson95": [
+                8.8,
+                24.4
+              ],
+              "directMedianMs": 1936,
+              "directP95Ms": 2262,
+              "allMedianMs": 3727,
+              "allP95Ms": 3728,
+              "first": 2,
+              "captured": 80,
+              "reciprocal": 14,
+              "wildcard": 80,
+              "medianEdges": 196
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "stress",
+      "kind": "center",
+      "label": "每侧增加 24 ms，检查包随机丢弃 5%",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 11,
+          "tcp": 0,
+          "relay": 29,
+          "failed": 0,
+          "direct": 11,
+          "percent": 27.5,
+          "wilson95": [
+            16.1,
+            42.8
+          ],
+          "directMedianMs": 2360,
+          "directP95Ms": 2582,
+          "allMedianMs": 4041,
+          "allP95Ms": 4043,
+          "first": 2,
+          "captured": 40,
+          "reciprocal": 13,
+          "wildcard": 40,
+          "medianEdges": 196
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 39,
+          "tcp": 0,
+          "relay": 1,
+          "failed": 0,
+          "direct": 39,
+          "percent": 97.5,
+          "wilson95": [
+            87.1,
+            99.6
+          ],
+          "directMedianMs": 1483,
+          "directP95Ms": 3184,
+          "allMedianMs": 1483,
+          "allP95Ms": 3184,
+          "first": 28,
+          "captured": 40,
+          "reciprocal": 39,
+          "wildcard": 40,
+          "medianEdges": 160
+        }
+      }
+    },
+    {
+      "id": "large",
+      "kind": "center",
+      "label": "扩大随机分配池 · 中心不重试",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 5,
+          "tcp": 0,
+          "relay": 75,
+          "failed": 0,
+          "direct": 5,
+          "percent": 6.3,
+          "wilson95": [
+            2.7,
+            13.8
+          ],
+          "directMedianMs": 1954,
+          "directP95Ms": 2421,
+          "allMedianMs": 3727,
+          "allP95Ms": 3730,
+          "first": 1,
+          "captured": 80,
+          "reciprocal": 6,
+          "wildcard": 80,
+          "medianEdges": 196
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 21,
+          "tcp": 0,
+          "relay": 59,
+          "failed": 0,
+          "direct": 21,
+          "percent": 26.3,
+          "wilson95": [
+            17.9,
+            36.8
+          ],
+          "directMedianMs": 2085,
+          "directP95Ms": 2741,
+          "allMedianMs": 3727,
+          "allP95Ms": 3729,
+          "first": 9,
+          "captured": 80,
+          "reciprocal": 23,
+          "wildcard": 80,
+          "medianEdges": 430
+        }
+      }
+    },
+    {
+      "id": "large_file",
+      "kind": "file",
+      "label": "扩大随机分配池 · 交换文件",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 17,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 63,
+          "direct": 17,
+          "percent": 21.3,
+          "wilson95": [
+            13.7,
+            31.4
+          ],
+          "directMedianMs": 1578,
+          "directP95Ms": 3897,
+          "allMedianMs": 8775,
+          "allP95Ms": 8781,
+          "captured": 80,
+          "reciprocal": 17,
+          "wildcard": 80,
+          "medianEdges": 694
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 13,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 67,
+          "direct": 13,
+          "percent": 16.3,
+          "wilson95": [
+            9.7,
+            25.8
+          ],
+          "directMedianMs": 1319,
+          "directP95Ms": 3651,
+          "allMedianMs": 8774,
+          "allP95Ms": 8775,
+          "captured": 80,
+          "reciprocal": 13,
+          "wildcard": 80,
+          "medianEdges": 694
+        }
+      }
+    },
+    {
+      "id": "lag8",
+      "kind": "file",
+      "label": "应答晚 8 秒导入",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 40,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            8.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1912,
+          "allP95Ms": 1913,
+          "captured": 40,
+          "reciprocal": 0,
+          "wildcard": 40,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 36,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 4,
+          "direct": 36,
+          "percent": 90,
+          "wilson95": [
+            76.9,
+            96
+          ],
+          "directMedianMs": 374,
+          "directP95Ms": 2636,
+          "allMedianMs": 374,
+          "allP95Ms": 8776,
+          "captured": 40,
+          "reciprocal": 36,
+          "wildcard": 40,
+          "medianEdges": 120
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 30,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 10,
+          "direct": 30,
+          "percent": 75,
+          "wilson95": [
+            59.8,
+            85.8
+          ],
+          "directMedianMs": 705,
+          "directP95Ms": 3466,
+          "allMedianMs": 882,
+          "allP95Ms": 8775,
+          "captured": 40,
+          "reciprocal": 30,
+          "wildcard": 40,
+          "medianEdges": 211
+        }
+      }
+    },
+    {
+      "id": "lag16",
+      "kind": "file",
+      "label": "应答晚 16 秒导入",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "delayedPilot",
+          "trials": 24,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 24,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            13.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1913,
+          "captured": 24,
+          "reciprocal": 0,
+          "wildcard": 24,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 24,
+          "quic": 23,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 1,
+          "direct": 23,
+          "percent": 95.8,
+          "wilson95": [
+            79.8,
+            99.3
+          ],
+          "directMedianMs": 378,
+          "directP95Ms": 2464,
+          "allMedianMs": 378,
+          "allP95Ms": 3969,
+          "captured": 24,
+          "reciprocal": 23,
+          "wildcard": 24,
+          "medianEdges": 91
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 24,
+          "quic": 13,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 11,
+          "direct": 13,
+          "percent": 54.2,
+          "wilson95": [
+            35.1,
+            72.1
+          ],
+          "directMedianMs": 553,
+          "directP95Ms": 2468,
+          "allMedianMs": 1737,
+          "allP95Ms": 8776,
+          "captured": 24,
+          "reciprocal": 15,
+          "wildcard": 24,
+          "medianEdges": 204
+        }
+      }
+    },
+    {
+      "id": "late_open",
+      "kind": "file",
+      "label": "完成配对后再等 8.5 秒打开入口",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 36,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 4,
+          "direct": 36,
+          "percent": 90,
+          "wilson95": [
+            76.9,
+            96
+          ],
+          "directMedianMs": 33,
+          "directP95Ms": 35,
+          "allMedianMs": 34,
+          "allP95Ms": 8775,
+          "captured": 40,
+          "reciprocal": 36,
+          "wildcard": 40,
+          "medianEdges": 185
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 36,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 4,
+          "direct": 36,
+          "percent": 90,
+          "wilson95": [
+            76.9,
+            96
+          ],
+          "directMedianMs": 33,
+          "directP95Ms": 35,
+          "allMedianMs": 33,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 36,
+          "wildcard": 40,
+          "medianEdges": 208
+        }
+      }
+    },
+    {
+      "id": "dual_center",
+      "kind": "center",
+      "label": "双端随机 · 中心",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 200,
+          "quic": 4,
+          "tcp": 0,
+          "relay": 196,
+          "failed": 0,
+          "direct": 4,
+          "percent": 2,
+          "wilson95": [
+            0.8,
+            5
+          ],
+          "directMedianMs": 2261,
+          "directP95Ms": 10044,
+          "allMedianMs": 11842,
+          "allP95Ms": 11846,
+          "captured": 200,
+          "reciprocal": 12,
+          "wildcard": 200,
+          "medianEdges": 584
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 200,
+          "quic": 42,
+          "tcp": 0,
+          "relay": 158,
+          "failed": 0,
+          "direct": 42,
+          "percent": 21,
+          "wilson95": [
+            15.9,
+            27.2
+          ],
+          "directMedianMs": 10204,
+          "directP95Ms": 10694,
+          "allMedianMs": 11841,
+          "allP95Ms": 11844,
+          "captured": 200,
+          "reciprocal": 49,
+          "wildcard": 199,
+          "medianEdges": 902
+        },
+        "interim": {
+          "build": "early",
+          "trials": 200,
+          "quic": 6,
+          "tcp": 0,
+          "relay": 194,
+          "failed": 0,
+          "direct": 6,
+          "percent": 3,
+          "wilson95": [
+            1.4,
+            6.4
+          ],
+          "directMedianMs": 5234,
+          "directP95Ms": 9142,
+          "allMedianMs": 11841,
+          "allP95Ms": 11844,
+          "captured": 200,
+          "reciprocal": 50,
+          "wildcard": 200,
+          "medianEdges": 1190
+        },
+        "discarded": {
+          "build": "rotation",
+          "trials": 200,
+          "quic": 35,
+          "tcp": 0,
+          "relay": 165,
+          "failed": 0,
+          "direct": 35,
+          "percent": 17.5,
+          "wilson95": [
+            12.9,
+            23.4
+          ],
+          "directMedianMs": 10203,
+          "directP95Ms": 10697,
+          "allMedianMs": 11842,
+          "allP95Ms": 11847,
+          "captured": 200,
+          "reciprocal": 47,
+          "wildcard": 200,
+          "medianEdges": 1070
+        }
+      }
+    },
+    {
+      "id": "dual_helper",
+      "kind": "helper",
+      "label": "双端随机 · 仅辅助寻址",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 200,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 200,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            1.9
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1913,
+          "captured": 200,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 200,
+          "quic": 37,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 163,
+          "direct": 37,
+          "percent": 18.5,
+          "wilson95": [
+            13.7,
+            24.5
+          ],
+          "directMedianMs": 10134,
+          "directP95Ms": 10624,
+          "allMedianMs": 11927,
+          "allP95Ms": 11929,
+          "captured": 200,
+          "reciprocal": 44,
+          "wildcard": 196,
+          "medianEdges": 902,
+          "surviveHelperExit": 37
+        },
+        "discarded": {
+          "build": "rotation",
+          "trials": 200,
+          "quic": 39,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 161,
+          "direct": 39,
+          "percent": 19.5,
+          "wilson95": [
+            14.6,
+            25.5
+          ],
+          "directMedianMs": 6410,
+          "directP95Ms": 10623,
+          "allMedianMs": 11928,
+          "allP95Ms": 11933,
+          "captured": 200,
+          "reciprocal": 42,
+          "wildcard": 199,
+          "medianEdges": 1070,
+          "surviveHelperExit": 39
+        }
+      }
+    },
+    {
+      "id": "dual_file",
+      "kind": "file",
+      "label": "双端随机 · 交换文件（两批）",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 480,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 480,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            0.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1915,
+          "captured": 480,
+          "reciprocal": 0,
+          "wildcard": 1,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 480,
+          "quic": 139,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 341,
+          "direct": 139,
+          "percent": 29,
+          "wilson95": [
+            25.1,
+            33.2
+          ],
+          "directMedianMs": 2462,
+          "directP95Ms": 3898,
+          "allMedianMs": 8776,
+          "allP95Ms": 8782,
+          "captured": 480,
+          "reciprocal": 139,
+          "wildcard": 472,
+          "medianEdges": 1290
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 480,
+          "quic": 179,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 301,
+          "direct": 179,
+          "percent": 37.3,
+          "wilson95": [
+            33.1,
+            41.7
+          ],
+          "directMedianMs": 2397,
+          "directP95Ms": 3886,
+          "allMedianMs": 8776,
+          "allP95Ms": 8779,
+          "captured": 480,
+          "reciprocal": 180,
+          "wildcard": 472,
+          "medianEdges": 1290
+        }
+      }
+    },
+    {
+      "id": "dual_file2048",
+      "kind": "file",
+      "label": "双端随机 · 交换文件 · 池宽 2048",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 240,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            1.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1913,
+          "captured": 240,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 240,
+          "quic": 15,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 225,
+          "direct": 15,
+          "percent": 6.3,
+          "wilson95": [
+            3.8,
+            10.1
+          ],
+          "directMedianMs": 2466,
+          "directP95Ms": 3981,
+          "allMedianMs": 8776,
+          "allP95Ms": 8781,
+          "captured": 240,
+          "reciprocal": 15,
+          "wildcard": 216,
+          "medianEdges": 1290
+        }
+      }
+    },
+    {
+      "id": "dual_file4096",
+      "kind": "file",
+      "label": "双端随机 · 交换文件 · 池宽 4096",
+      "pools": [
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 240,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 240,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            1.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1915,
+          "captured": 240,
+          "reciprocal": 0,
+          "wildcard": 1,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 240,
+          "quic": 6,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 234,
+          "direct": 6,
+          "percent": 2.5,
+          "wilson95": [
+            1.2,
+            5.3
+          ],
+          "directMedianMs": 3734,
+          "directP95Ms": 3965,
+          "allMedianMs": 8775,
+          "allP95Ms": 8778,
+          "captured": 240,
+          "reciprocal": 6,
+          "wildcard": 172,
+          "medianEdges": 1290
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_center",
+      "kind": "center",
+      "label": "双端随机 UDP，TCP 稳定 · 中心",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 80,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 595,
+          "directP95Ms": 610,
+          "allMedianMs": 595,
+          "allP95Ms": 610,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 9,
+          "medianEdges": 30
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_helper",
+      "kind": "helper",
+      "label": "双端随机 UDP，TCP 稳定 · 辅助寻址",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 1,
+          "tcp": 79,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 2984,
+          "directP95Ms": 2985,
+          "allMedianMs": 2984,
+          "allP95Ms": 2985,
+          "captured": 80,
+          "reciprocal": 1,
+          "wildcard": 63,
+          "medianEdges": 366,
+          "surviveHelperExit": 80,
+          "reopened": 80
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_file",
+      "kind": "file",
+      "label": "双端随机 UDP，TCP 稳定 · 交换文件",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1913,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 21,
+          "tcp": 59,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 2954,
+          "directP95Ms": 3075,
+          "allMedianMs": 2954,
+          "allP95Ms": 3075,
+          "captured": 80,
+          "reciprocal": 21,
+          "wildcard": 79,
+          "medianEdges": 1052,
+          "reopened": 80
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 21,
+          "tcp": 59,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 2953,
+          "directP95Ms": 3075,
+          "allMedianMs": 2953,
+          "allP95Ms": 3075,
+          "captured": 80,
+          "reciprocal": 21,
+          "wildcard": 77,
+          "medianEdges": 1052,
+          "reopened": 80
+        }
+      }
+    },
+    {
+      "id": "disjoint_center",
+      "kind": "center",
+      "label": "UDP 分配池完全分离 · 中心",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 12,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 3727,
+          "allP95Ms": 3730,
+          "captured": 12,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 196
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 12,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 3726,
+          "allP95Ms": 3727,
+          "captured": 12,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 366
+        }
+      }
+    },
+    {
+      "id": "disjoint_helper",
+      "kind": "helper",
+      "label": "UDP 分配池完全分离 · 辅助寻址",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1903,
+          "allP95Ms": 1903
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 3803,
+          "allP95Ms": 3804
+        }
+      }
+    },
+    {
+      "id": "restricted_file",
+      "kind": "file",
+      "label": "UDP 分配池分离，TCP 稳定 · 交换文件",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 40,
+          "relay": 0,
+          "failed": 0,
+          "direct": 40,
+          "percent": 100,
+          "wilson95": [
+            91.2,
+            100
+          ],
+          "directMedianMs": 2955,
+          "directP95Ms": 3076,
+          "allMedianMs": 2955,
+          "allP95Ms": 3076,
+          "reopened": 40
+        },
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 40,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            8.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 2525,
+          "allP95Ms": 2526
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 40,
+          "relay": 0,
+          "failed": 0,
+          "direct": 40,
+          "percent": 100,
+          "wilson95": [
+            91.2,
+            100
+          ],
+          "directMedianMs": 2969,
+          "directP95Ms": 3076,
+          "allMedianMs": 2969,
+          "allP95Ms": 3076,
+          "reopened": 40
+        }
+      }
+    },
+    {
+      "id": "blocked_file",
+      "kind": "file",
+      "label": "UDP 禁用，TCP 稳定 · 交换文件",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 24,
+          "quic": 0,
+          "tcp": 24,
+          "relay": 0,
+          "failed": 0,
+          "direct": 24,
+          "percent": 100,
+          "wilson95": [
+            86.2,
+            100
+          ],
+          "directMedianMs": 474,
+          "directP95Ms": 598,
+          "allMedianMs": 474,
+          "allP95Ms": 598,
+          "reopened": 24
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 24,
+          "quic": 0,
+          "tcp": 24,
+          "relay": 0,
+          "failed": 0,
+          "direct": 24,
+          "percent": 100,
+          "wilson95": [
+            86.2,
+            100
+          ],
+          "directMedianMs": 474,
+          "directP95Ms": 597,
+          "allMedianMs": 474,
+          "allP95Ms": 597,
+          "reopened": 24
+        }
+      }
+    },
+    {
+      "id": "scrambled_file",
+      "kind": "file",
+      "label": "UDP 与 TCP 均严格改写 · 交换文件",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 8763,
+          "allP95Ms": 8764
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 8763,
+          "allP95Ms": 8764
+        }
+      }
+    },
+    {
+      "id": "restricted_helper",
+      "kind": "helper",
+      "label": "UDP 分配池分离，TCP 稳定 · 辅助寻址",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 40,
+          "relay": 0,
+          "failed": 0,
+          "direct": 40,
+          "percent": 100,
+          "wilson95": [
+            91.2,
+            100
+          ],
+          "directMedianMs": 2984,
+          "directP95Ms": 2985,
+          "allMedianMs": 2984,
+          "allP95Ms": 2985,
+          "surviveHelperExit": 40,
+          "reopened": 40
+        },
+        "before": {
+          "build": "original",
+          "trials": 40,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 40,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            8.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 2526,
+          "allP95Ms": 2528
+        }
+      }
+    },
+    {
+      "id": "blocked_helper",
+      "kind": "helper",
+      "label": "UDP 禁用，TCP 稳定 · 辅助寻址",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 24,
+          "quic": 0,
+          "tcp": 24,
+          "relay": 0,
+          "failed": 0,
+          "direct": 24,
+          "percent": 100,
+          "wilson95": [
+            86.2,
+            100
+          ],
+          "directMedianMs": 404,
+          "directP95Ms": 406,
+          "allMedianMs": 404,
+          "allP95Ms": 406,
+          "surviveHelperExit": 24,
+          "reopened": 24
+        }
+      }
+    },
+    {
+      "id": "scrambled_helper",
+      "kind": "helper",
+      "label": "UDP 与 TCP 均严格改写 · 辅助寻址",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 12,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            24.2
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11915,
+          "allP95Ms": 11918
+        }
+      }
+    },
+    {
+      "id": "qr_clean",
+      "kind": "plain",
+      "label": "独立扫码 · 正常入口",
+      "pools": [
+        0
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 24,
+          "quic": 24,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 24,
+          "percent": 100,
+          "wilson95": [
+            86.2,
+            100
+          ],
+          "directMedianMs": 35,
+          "directP95Ms": 35,
+          "allMedianMs": 35,
+          "allP95Ms": 35,
+          "scanMedianMs": 90
+        },
+        "after": {
+          "build": "adaptive",
+          "trials": 24,
+          "quic": 24,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 24,
+          "percent": 100,
+          "wilson95": [
+            86.2,
+            100
+          ],
+          "directMedianMs": 35,
+          "directP95Ms": 35,
+          "allMedianMs": 35,
+          "allP95Ms": 35,
+          "scanMedianMs": 91
+        }
+      }
+    },
+    {
+      "id": "auto_default_file",
+      "kind": "file",
+      "label": "自动，未授权 TCP，应用并发 · 交换文件",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 74,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 6,
+          "direct": 74,
+          "percent": 92.5,
+          "wilson95": [
+            84.6,
+            96.5
+          ],
+          "directMedianMs": 799,
+          "directP95Ms": 3799,
+          "allMedianMs": 879,
+          "allP95Ms": 8774,
+          "captured": 80,
+          "reciprocal": 74,
+          "wildcard": 80,
+          "medianEdges": 253,
+          "reopened": 74
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 66,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 14,
+          "direct": 66,
+          "percent": 82.5,
+          "wilson95": [
+            72.7,
+            89.3
+          ],
+          "directMedianMs": 875,
+          "directP95Ms": 3484,
+          "allMedianMs": 1319,
+          "allP95Ms": 8775,
+          "captured": 80,
+          "reciprocal": 66,
+          "wildcard": 80,
+          "medianEdges": 276,
+          "reopened": 66
+        }
+      }
+    },
+    {
+      "id": "stress_file",
+      "kind": "file",
+      "label": "增加时延和检查包丢失 · 交换文件",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 36,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 4,
+          "direct": 36,
+          "percent": 90,
+          "wilson95": [
+            76.9,
+            96
+          ],
+          "directMedianMs": 857,
+          "directP95Ms": 2936,
+          "allMedianMs": 967,
+          "allP95Ms": 8780,
+          "captured": 40,
+          "reciprocal": 36,
+          "wildcard": 40,
+          "medianEdges": 242
+        },
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 34,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 6,
+          "direct": 34,
+          "percent": 85,
+          "wilson95": [
+            70.9,
+            92.9
+          ],
+          "directMedianMs": 1625,
+          "directP95Ms": 3885,
+          "allMedianMs": 1738,
+          "allP95Ms": 8774,
+          "captured": 40,
+          "reciprocal": 35,
+          "wildcard": 40,
+          "medianEdges": 351
+        }
+      }
+    },
+    {
+      "id": "auto_default_helper",
+      "kind": "helper",
+      "label": "自动，未授权 TCP，应用并发 · 辅助寻址",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 80,
+          "quic": 80,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 800,
+          "directP95Ms": 2513,
+          "allMedianMs": 800,
+          "allP95Ms": 2513,
+          "captured": 80,
+          "reciprocal": 80,
+          "wildcard": 80,
+          "medianEdges": 123,
+          "surviveHelperExit": 80,
+          "reopened": 80
+        }
+      }
+    },
+    {
+      "id": "stress_helper",
+      "kind": "helper",
+      "label": "增加时延和检查包丢失 · 辅助寻址",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "after": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 40,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 40,
+          "percent": 100,
+          "wilson95": [
+            91.2,
+            100
+          ],
+          "directMedianMs": 1348,
+          "directP95Ms": 4996,
+          "allMedianMs": 1348,
+          "allP95Ms": 4996,
+          "captured": 40,
+          "reciprocal": 40,
+          "wildcard": 40,
+          "medianEdges": 182,
+          "surviveHelperExit": 40
+        }
+      }
+    },
+    {
+      "id": "respond8",
+      "kind": "file",
+      "label": "随机映射端发送应答，晚 8 秒导入",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 40,
+          "quic": 21,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 19,
+          "direct": 21,
+          "percent": 52.5,
+          "wilson95": [
+            37.5,
+            67.1
+          ],
+          "directMedianMs": 622,
+          "directP95Ms": 1472,
+          "allMedianMs": 1472,
+          "allP95Ms": 8780,
+          "captured": 40,
+          "reciprocal": 23,
+          "wildcard": 40,
+          "medianEdges": 291
+        },
+        "pilot": {
+          "build": "delayedPilot",
+          "trials": 40,
+          "quic": 35,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 5,
+          "direct": 35,
+          "percent": 87.5,
+          "wilson95": [
+            73.9,
+            94.5
+          ],
+          "directMedianMs": 285,
+          "directP95Ms": 1471,
+          "allMedianMs": 373,
+          "allP95Ms": 8779,
+          "captured": 40,
+          "reciprocal": 35,
+          "wildcard": 40,
+          "medianEdges": 119
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 40,
+          "quic": 36,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 4,
+          "direct": 36,
+          "percent": 90,
+          "wilson95": [
+            76.9,
+            96
+          ],
+          "directMedianMs": 239,
+          "directP95Ms": 1389,
+          "allMedianMs": 241,
+          "allP95Ms": 8775,
+          "captured": 40,
+          "reciprocal": 36,
+          "wildcard": 40,
+          "medianEdges": 74
+        }
+      }
+    },
+    {
+      "id": "respond16",
+      "kind": "file",
+      "label": "随机映射端发送应答，晚 16 秒导入",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 60,
+          "quic": 27,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 33,
+          "direct": 27,
+          "percent": 45,
+          "wilson95": [
+            33.1,
+            57.5
+          ],
+          "directMedianMs": 458,
+          "directP95Ms": 706,
+          "allMedianMs": 8772,
+          "allP95Ms": 8775,
+          "captured": 60,
+          "reciprocal": 28,
+          "wildcard": 60,
+          "medianEdges": 204
+        },
+        "pilot": {
+          "build": "delayedPilot",
+          "trials": 60,
+          "quic": 48,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 12,
+          "direct": 48,
+          "percent": 80,
+          "wilson95": [
+            68.2,
+            88.2
+          ],
+          "directMedianMs": 237,
+          "directP95Ms": 385,
+          "allMedianMs": 240,
+          "allP95Ms": 8775,
+          "captured": 60,
+          "reciprocal": 48,
+          "wildcard": 60,
+          "medianEdges": 73
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 60,
+          "quic": 52,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 8,
+          "direct": 52,
+          "percent": 86.7,
+          "wilson95": [
+            75.8,
+            93.1
+          ],
+          "directMedianMs": 240,
+          "directP95Ms": 382,
+          "allMedianMs": 240,
+          "allP95Ms": 8774,
+          "captured": 60,
+          "reciprocal": 52,
+          "wildcard": 60,
+          "medianEdges": 73
+        }
+      }
+    },
+    {
+      "id": "respond30",
+      "kind": "file",
+      "label": "随机映射端发送应答，晚 30 秒导入",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 24,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 24,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            13.8
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 8772,
+          "allP95Ms": 8777,
+          "captured": 24,
+          "reciprocal": 0,
+          "wildcard": 24,
+          "medianEdges": 50
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 24,
+          "quic": 21,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 3,
+          "direct": 21,
+          "percent": 87.5,
+          "wilson95": [
+            69,
+            95.7
+          ],
+          "directMedianMs": 241,
+          "directP95Ms": 385,
+          "allMedianMs": 241,
+          "allP95Ms": 8773,
+          "captured": 24,
+          "reciprocal": 21,
+          "wildcard": 24,
+          "medianEdges": 50
+        }
+      }
+    },
+    {
+      "id": "dual_confirm",
+      "kind": "file",
+      "label": "双端随机 · 独立复核（池宽 1024）",
+      "pools": [
+        1024
+      ],
+      "groups": {
+        "beforeDelivery": {
+          "build": "adaptive",
+          "trials": 640,
+          "quic": 198,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 442,
+          "direct": 198,
+          "percent": 30.9,
+          "wilson95": [
+            27.5,
+            34.6
+          ],
+          "directMedianMs": 2462,
+          "directP95Ms": 3969,
+          "allMedianMs": 8776,
+          "allP95Ms": 8779,
+          "captured": 640,
+          "reciprocal": 199,
+          "wildcard": 633,
+          "medianEdges": 1290
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 640,
+          "quic": 220,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 420,
+          "direct": 220,
+          "percent": 34.4,
+          "wilson95": [
+            30.8,
+            38.1
+          ],
+          "directMedianMs": 2468,
+          "directP95Ms": 3964,
+          "allMedianMs": 8776,
+          "allP95Ms": 8780,
+          "captured": 640,
+          "reciprocal": 221,
+          "wildcard": 632,
+          "medianEdges": 1290
+        }
+      }
+    },
+    {
+      "id": "dual_center2048",
+      "kind": "center",
+      "label": "双端随机 · 中心 · 池宽 2048",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 80,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11841,
+          "allP95Ms": 11849,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 80,
+          "medianEdges": 584
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 3,
+          "tcp": 0,
+          "relay": 77,
+          "failed": 0,
+          "direct": 3,
+          "percent": 3.8,
+          "wilson95": [
+            1.3,
+            10.5
+          ],
+          "directMedianMs": 10683,
+          "directP95Ms": 10694,
+          "allMedianMs": 11841,
+          "allP95Ms": 11848,
+          "captured": 80,
+          "reciprocal": 4,
+          "wildcard": 72,
+          "medianEdges": 902
+        }
+      }
+    },
+    {
+      "id": "dual_center4096",
+      "kind": "center",
+      "label": "双端随机 · 中心 · 池宽 4096",
+      "pools": [
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 80,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11841,
+          "allP95Ms": 11844,
+          "captured": 80,
+          "reciprocal": 1,
+          "wildcard": 80,
+          "medianEdges": 584
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 80,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11841,
+          "allP95Ms": 11848,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 54,
+          "medianEdges": 902
+        }
+      }
+    },
+    {
+      "id": "dual_center16384",
+      "kind": "center",
+      "label": "双端随机 · 中心 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 80,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11842,
+          "allP95Ms": 11849,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 59,
+          "medianEdges": 584
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 80,
+          "failed": 0,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11841,
+          "allP95Ms": 11849,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 20,
+          "medianEdges": 902
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_center16384",
+      "kind": "center",
+      "label": "双端随机 UDP，TCP 稳定 · 中心 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 80,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 596,
+          "directP95Ms": 613,
+          "allMedianMs": 596,
+          "allP95Ms": 613,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 1,
+          "medianEdges": 30
+        }
+      }
+    },
+    {
+      "id": "dual_helper2048",
+      "kind": "helper",
+      "label": "双端随机 · 辅助节点 · 池宽 2048",
+      "pools": [
+        2048
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1912,
+          "allP95Ms": 1925,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 3,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 77,
+          "direct": 3,
+          "percent": 3.8,
+          "wilson95": [
+            1.3,
+            10.5
+          ],
+          "directMedianMs": 5162,
+          "directP95Ms": 6399,
+          "allMedianMs": 11927,
+          "allP95Ms": 11932,
+          "captured": 80,
+          "reciprocal": 3,
+          "wildcard": 68,
+          "medianEdges": 902,
+          "surviveHelperExit": 3
+        }
+      }
+    },
+    {
+      "id": "dual_helper4096",
+      "kind": "helper",
+      "label": "双端随机 · 辅助节点 · 池宽 4096",
+      "pools": [
+        4096
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1912,
+          "allP95Ms": 1916,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11928,
+          "allP95Ms": 11946,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 60,
+          "medianEdges": 902
+        }
+      }
+    },
+    {
+      "id": "dual_helper16384",
+      "kind": "helper",
+      "label": "双端随机 · 辅助节点 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1923,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 11928,
+          "allP95Ms": 11933,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 17,
+          "medianEdges": 902
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_helper16384",
+      "kind": "helper",
+      "label": "双端随机 UDP，TCP 稳定 · 辅助节点 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 80,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 2985,
+          "directP95Ms": 2988,
+          "allMedianMs": 2985,
+          "allP95Ms": 2988,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 8,
+          "medianEdges": 366,
+          "surviveHelperExit": 80,
+          "reopened": 80
+        }
+      }
+    },
+    {
+      "id": "dual_file16384",
+      "kind": "file",
+      "label": "双端随机 · 独立文件 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "before": {
+          "build": "original",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 1911,
+          "allP95Ms": 1913,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 2
+        },
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 80,
+          "direct": 0,
+          "percent": 0,
+          "wilson95": [
+            0,
+            4.6
+          ],
+          "directMedianMs": null,
+          "directP95Ms": null,
+          "allMedianMs": 8776,
+          "allP95Ms": 8779,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 17,
+          "medianEdges": 1290
+        }
+      }
+    },
+    {
+      "id": "dual_tcp_file16384",
+      "kind": "file",
+      "label": "双端随机 UDP，TCP 稳定 · 独立文件 · 池宽 16384",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "handoff",
+          "trials": 80,
+          "quic": 0,
+          "tcp": 80,
+          "relay": 0,
+          "failed": 0,
+          "direct": 80,
+          "percent": 100,
+          "wilson95": [
+            95.4,
+            100
+          ],
+          "directMedianMs": 2971,
+          "directP95Ms": 3079,
+          "allMedianMs": 2971,
+          "allP95Ms": 3079,
+          "captured": 80,
+          "reciprocal": 0,
+          "wildcard": 16,
+          "medianEdges": 1052,
+          "reopened": 80
+        }
+      }
+    },
+    {
+      "id": "package_center",
+      "kind": "center",
+      "label": "Linux 压缩包 · 单端随机 · 中心",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 1031,
+          "directP95Ms": 2280,
+          "allMedianMs": 1031,
+          "allP95Ms": 2280,
+          "captured": 12,
+          "reciprocal": 12,
+          "wildcard": 12,
+          "medianEdges": 169,
+          "byPool": {
+            "1024": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 698,
+              "directP95Ms": 1177,
+              "allMedianMs": 698,
+              "allP95Ms": 1177,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 74
+            },
+            "2048": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 868,
+              "directP95Ms": 2091,
+              "allMedianMs": 868,
+              "allP95Ms": 2091,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 123
+            },
+            "4096": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 2088,
+              "directP95Ms": 2280,
+              "allMedianMs": 2088,
+              "allP95Ms": 2280,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 265
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "package_tcp_center",
+      "kind": "center",
+      "label": "Linux 压缩包 · 双端随机 UDP，TCP 稳定 · 中心",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 4,
+          "quic": 0,
+          "tcp": 4,
+          "relay": 0,
+          "failed": 0,
+          "direct": 4,
+          "percent": 100,
+          "wilson95": [
+            51,
+            100
+          ],
+          "directMedianMs": 596,
+          "directP95Ms": 613,
+          "allMedianMs": 596,
+          "allP95Ms": 613,
+          "captured": 4,
+          "reciprocal": 0,
+          "wildcard": 0,
+          "medianEdges": 30
+        }
+      }
+    },
+    {
+      "id": "package_helper",
+      "kind": "helper",
+      "label": "Linux 压缩包 · 单端随机 · 辅助节点",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 12,
+          "quic": 12,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 0,
+          "direct": 12,
+          "percent": 100,
+          "wilson95": [
+            75.8,
+            100
+          ],
+          "directMedianMs": 629,
+          "directP95Ms": 4844,
+          "allMedianMs": 629,
+          "allP95Ms": 4844,
+          "captured": 12,
+          "reciprocal": 12,
+          "wildcard": 12,
+          "medianEdges": 74,
+          "surviveHelperExit": 12,
+          "byPool": {
+            "1024": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 628,
+              "directP95Ms": 958,
+              "allMedianMs": 628,
+              "allP95Ms": 958,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 74,
+              "surviveHelperExit": 4
+            },
+            "2048": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 629,
+              "directP95Ms": 2024,
+              "allMedianMs": 629,
+              "allP95Ms": 2024,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 74,
+              "surviveHelperExit": 4
+            },
+            "4096": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 624,
+              "directP95Ms": 4844,
+              "allMedianMs": 624,
+              "allP95Ms": 4844,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 74,
+              "surviveHelperExit": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "package_tcp_helper",
+      "kind": "helper",
+      "label": "Linux 压缩包 · 双端随机 UDP，TCP 稳定 · 辅助节点",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 4,
+          "quic": 0,
+          "tcp": 4,
+          "relay": 0,
+          "failed": 0,
+          "direct": 4,
+          "percent": 100,
+          "wilson95": [
+            51,
+            100
+          ],
+          "directMedianMs": 2985,
+          "directP95Ms": 2987,
+          "allMedianMs": 2985,
+          "allP95Ms": 2987,
+          "captured": 4,
+          "reciprocal": 0,
+          "wildcard": 1,
+          "medianEdges": 366,
+          "surviveHelperExit": 4,
+          "reopened": 4
+        }
+      }
+    },
+    {
+      "id": "package_file",
+      "kind": "file",
+      "label": "Linux 压缩包 · 单端随机 · 交换文件",
+      "pools": [
+        1024,
+        2048,
+        4096
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 12,
+          "quic": 10,
+          "tcp": 0,
+          "relay": 0,
+          "failed": 2,
+          "direct": 10,
+          "percent": 83.3,
+          "wilson95": [
+            55.2,
+            95.3
+          ],
+          "directMedianMs": 1342,
+          "directP95Ms": 3597,
+          "allMedianMs": 1522,
+          "allP95Ms": 8777,
+          "captured": 12,
+          "reciprocal": 10,
+          "wildcard": 12,
+          "medianEdges": 368,
+          "byPool": {
+            "1024": {
+              "trials": 4,
+              "quic": 4,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 0,
+              "direct": 4,
+              "percent": 100,
+              "wilson95": [
+                51,
+                100
+              ],
+              "directMedianMs": 350,
+              "directP95Ms": 1522,
+              "allMedianMs": 350,
+              "allP95Ms": 1522,
+              "captured": 4,
+              "reciprocal": 4,
+              "wildcard": 4,
+              "medianEdges": 138
+            },
+            "2048": {
+              "trials": 4,
+              "quic": 3,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 1,
+              "direct": 3,
+              "percent": 75,
+              "wilson95": [
+                30.1,
+                95.4
+              ],
+              "directMedianMs": 1691,
+              "directP95Ms": 3597,
+              "allMedianMs": 1691,
+              "allP95Ms": 8775,
+              "captured": 4,
+              "reciprocal": 3,
+              "wildcard": 4,
+              "medianEdges": 391
+            },
+            "4096": {
+              "trials": 4,
+              "quic": 3,
+              "tcp": 0,
+              "relay": 0,
+              "failed": 1,
+              "direct": 3,
+              "percent": 75,
+              "wilson95": [
+                30.1,
+                95.4
+              ],
+              "directMedianMs": 2271,
+              "directP95Ms": 3493,
+              "allMedianMs": 2271,
+              "allP95Ms": 8777,
+              "captured": 4,
+              "reciprocal": 3,
+              "wildcard": 4,
+              "medianEdges": 460
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "package_tcp_file",
+      "kind": "file",
+      "label": "Linux 压缩包 · 双端随机 UDP，TCP 稳定 · 交换文件",
+      "pools": [
+        16384
+      ],
+      "groups": {
+        "after": {
+          "build": "package",
+          "trials": 4,
+          "quic": 0,
+          "tcp": 4,
+          "relay": 0,
+          "failed": 0,
+          "direct": 4,
+          "percent": 100,
+          "wilson95": [
+            51,
+            100
+          ],
+          "directMedianMs": 2954,
+          "directP95Ms": 3076,
+          "allMedianMs": 2954,
+          "allP95Ms": 3076,
+          "captured": 4,
+          "reciprocal": 0,
+          "wildcard": 2,
+          "medianEdges": 1052,
+          "reopened": 4
+        }
+      }
+    }
+  ]
+}

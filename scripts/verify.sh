@@ -150,6 +150,7 @@ case ${1:-unit} in
         net_test test_personal
         net_test connection_health
         net_test session_recovery
+        net_test relay_catalog
         net_test peer_updates
         net_test console
         net_test carriers --quic
@@ -169,6 +170,37 @@ case ${1:-unit} in
     traversal)
         peers
         require_tools nft tc nsenter
+        for scenario in ordinary primary paired second restricted fixed relay; do net_test traversal "$scenario"; done
+        net_test traversal cross --app
+        net_test traversal cross --app --partial
+        net_test traversal cooldown --app --retries 0
+        net_test traversal cooldown --app --cancel
+        net_test traversal second --retry
+        net_test traversal restricted --retry
+        net_test traversal second --app --misses 2
+        net_test traversal restricted --app --retries 0
+        net_test traversal restricted --app --retries 0 --random-home
+        net_test traversal mobile --app --single-observer --both --random-home --sharing 2048 --measure
+        net_test traversal mobile --app --single-observer --sharing 2048 --measure
+        for layer in home carrier both; do
+            net_test topology stacked-random --random-home --lease "$layer" --count 1 --parallel
+        done
+        net_test traversal restricted --app --cancel
+        # Real independent pairing. No center, public observer or actual device.
+        net_test pair_traversal plain source --qr --app --reopen --require quic
+        net_test pair_traversal plain source --qr --app --fixed --qr-timeout-ms 1800 --require failed
+        net_test pair_traversal auto paired --app --concurrent --reopen --revoke --require quic
+        net_test pair_traversal auto paired --app --addresses --export-first --swap --require quic
+        # Reuse existing listeners across an address refresh. Freeze new UDP
+        # flows after the first echo and exercise all three media channels.
+        net_test pair_traversal auto paired --app --addresses --existing-share --stream-seconds 3 --require quic
+        net_test pair_traversal auto blocked --app --transport auto --tcp-observer --revoke --require tcp
+        net_test pair_traversal auto blocked --app --transport auto --tcp-observer --one-sided --require failed
+        net_test pair_traversal helper paired --interactive --cli --misses 1 --require quic
+        net_test pair_traversal helper paired --interactive --misses 1 --retries 0 --require failed
+        net_test pair_traversal helper restricted --app --transport auto --concurrent --reopen --revoke --require tcp
+        net_test pair_traversal helper scrambled --app --transport auto --retries 0 --require failed
+        for protocol in PCP NAT-PMP 'UPnP IGD'; do net_test gateway "$protocol" --upstream; done
         for mode in public-dependent one-dependent stacked stacked-rewrite dependent stacked-dependent \
                 stacked-random stacked-v6 stacked-v6-filtered stacked-tcp stacked-no-udp stacked-random-tcp; do
             net_test topology "$mode" --count 1 --cold 5

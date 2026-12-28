@@ -50,7 +50,14 @@ internal static partial class Lab
             b.Call("paths", new { helperRelay = false });
             Check(stream.Closed());
         }
-        Check(Rejected(echo.Link(a, b, "direct").Dest));
+        // A listener may still be waiting for its allowed direct attempts.
+        // Require an actual close and prove no second payload reached the target.
+        var noRelay = echo.Link(a, b, "direct").Dest;
+        long count = echo.Count;
+        var timer = Stopwatch.StartNew();
+        Check(Rejected(noRelay, 16));
+        Console.WriteLine($"Direct-only listener closed after {timer.ElapsedMilliseconds} ms");
+        Check(echo.Hits == 1 && echo.Count == count);
     }
 
     private static Socket Datagram(string host = Host, int port = 0)
@@ -67,7 +74,8 @@ internal static partial class Lab
     }
 
     // A lab-only IPv4 binding response. Record the observed source of each request.
-    private static List<IPEndPoint> Reflect(Socket server, string? advertised, bool strict = false)
+    private static List<IPEndPoint> Reflect(Socket server, string? advertised, bool strict = false, bool keepAlive = false,
+        Action<IPAddress>? served = null)
     {
         server.Timeout(15);
         List<IPEndPoint> seen = [];
@@ -76,6 +84,8 @@ internal static partial class Lab
             EndPoint peer = server.LocalEndPoint!;
             byte[] data = new byte[128];
             int size = server.ReceiveFrom(data, ref peer);
+            if (keepAlive && size == 20 && data.AsSpan(0, 8).SequenceEqual(Convert.FromHexString("001100002112A442")))
+                continue; // The pairing offer may refresh its lease while the reply is in transit.
             if (strict) Check(size == 20 && data.AsSpan(0, 8).SequenceEqual(Convert.FromHexString("000100002112A442")));
             if (size < 20 || data[0] != 0 || data[1] != 1) continue;
             var remote = (IPEndPoint)peer;
@@ -84,6 +94,7 @@ internal static partial class Lab
             WriteUInt16BigEndian(response.AsSpan(26), (ushort)(remote.Port ^ 0x2112));
             for (int i = 0; i < 4; i++) response[28 + i] ^= data[i + 4];
             server.SendTo(response, peer);
+            served?.Invoke(remote.Address);
             if (advertised != null || !seen.Contains(remote)) seen.Add(remote);
         }
         return seen;

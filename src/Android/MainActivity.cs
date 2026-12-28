@@ -200,6 +200,7 @@ public sealed class MainActivity : AwAUIAndroidActivity, IServiceConnection
 
     protected override void OnStart()
     {
+        UiMemory.Shown();
         base.OnStart();
         client?.SetVisible(true);
         // The visible screen depends on the agent. Tell Android about that
@@ -231,6 +232,40 @@ public sealed class MainActivity : AwAUIAndroidActivity, IServiceConnection
             UnbindService(this);
         }
         base.OnStop();
+        UiMemory.Hidden(scan is null && picker is null && vpnApproval is null);
+    }
+
+    // The software renderer can leave tens of MiB of temporary glyph and
+    // frame storage committed when its frame clock stops. Return pages only
+    // in the UI process, after a sustained absence. No Activity, view or
+    // agent is captured by the delayed work.
+    private static class UiMemory
+    {
+        private static int visible, generation;
+        private static long nextTrim;
+
+        internal static void Shown()
+        {
+            Interlocked.Increment(ref visible);
+            Interlocked.Increment(ref generation);
+        }
+
+        internal static void Hidden(bool idle)
+        {
+            if (Interlocked.Decrement(ref visible) == 0 && idle)
+                _ = TrimAfterPause(Interlocked.Increment(ref generation));
+        }
+
+        private static async Task TrimAfterPause(int ticket)
+        {
+            var wait = Math.Max(1500, Volatile.Read(ref nextTrim) - System.Environment.TickCount64);
+            await Task.Delay((int)wait).ConfigureAwait(false);
+            if (ticket != Volatile.Read(ref generation) || Volatile.Read(ref visible) != 0) return;
+            if (GC.GetTotalMemory(false) < 24L * 1024 * 1024 &&
+                GC.GetGCMemoryInfo().TotalCommittedBytes < 32L * 1024 * 1024) return;
+            Volatile.Write(ref nextTrim, System.Environment.TickCount64 + 10000);
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
     }
 
     // The binding conveys lifecycle only. Commands still require the
@@ -248,6 +283,13 @@ internal sealed class MobileClient(MainActivity activity, bool software) : Local
     private volatile bool canRequest;
     public override BackgroundAccess Background => background;
     public override bool CanRequestBackground => canRequest;
+    // Android's battery exemption does not report ColorOS' separate
+    // background activity policy. Never claim the vendor switch is enabled.
+    public override bool OemBatteryControl { get; } =
+        HasOemBatteryControl(Build.Manufacturer) || HasOemBatteryControl(Build.Brand);
+
+    private static bool HasOemBatteryControl(string? name) =>
+        name?.ToLowerInvariant() is "oneplus" or "oppo" or "realme";
 
     internal void RefreshBackground()
     {
@@ -347,6 +389,28 @@ internal sealed class MobileClient(MainActivity activity, bool software) : Local
         });
     }
 
+    private bool askedPermissions;
+
+    private void AskPermissions(CancellationToken cancel)
+    {
+        if (askedPermissions || !IsVisible || activity.IsFinishing || activity.IsDestroyed ||
+            cancel.IsCancellationRequested) return;
+        try
+        {
+            List<string> requests = [];
+            if (NeedsLocalPermission && !activity.ShouldShowRequestPermissionRationale(LocalNetwork))
+                requests.Add(LocalNetwork);
+            if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
+                activity.CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Permission.Granted &&
+                !activity.ShouldShowRequestPermissionRationale(Android.Manifest.Permission.PostNotifications))
+                requests.Add(Android.Manifest.Permission.PostNotifications);
+            if (requests.Count == 0) return;
+            activity.RequestPermissions(requests.ToArray(), 100);
+            askedPermissions = true;
+        }
+        catch (Java.Lang.RuntimeException) { } // The running agent is independent of this dialog.
+    }
+
     public override async Task<bool> StartAsync(CancellationToken cancel)
     {
         activity.RunOnUiThread(() =>
@@ -354,15 +418,8 @@ internal sealed class MobileClient(MainActivity activity, bool software) : Local
             if (activity.IsFinishing || activity.IsDestroyed || cancel.IsCancellationRequested) return;
             try
             {
-                activity.StartForegroundService(new Intent(activity, typeof(AgentService)));
-                List<string> requests = [];
-                if (NeedsLocalPermission && !activity.ShouldShowRequestPermissionRationale(LocalNetwork))
-                    requests.Add(LocalNetwork);
-                if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
-                    activity.CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Permission.Granted &&
-                    !activity.ShouldShowRequestPermissionRationale(Android.Manifest.Permission.PostNotifications))
-                    requests.Add(Android.Manifest.Permission.PostNotifications);
-                if (requests.Count > 0) activity.RequestPermissions(requests.ToArray(), 100);
+                using var intent = new Intent(activity, typeof(AgentService));
+                activity.StartForegroundService(intent);
             }
             catch (Exception error) when (error is Java.Lang.IllegalStateException or Java.Lang.SecurityException)
             {
@@ -372,7 +429,11 @@ internal sealed class MobileClient(MainActivity activity, bool software) : Local
         for (var i = 0; i < 45 && !cancel.IsCancellationRequested; i++)
         {
             await Task.Delay(100, cancel).ConfigureAwait(false);
-            if (File.Exists(Path.Combine(DirectoryPath, "ipc.json")) && (await GetStatusAsync(cancel)).Ok) return true;
+            if (!File.Exists(Path.Combine(DirectoryPath, "ipc.json")) || !(await GetStatusAsync(cancel)).Ok) continue;
+            // Opening a system prompt may pause the activity. Wait until
+            // the agent has actually started and authenticated over IPC.
+            activity.RunOnUiThread(() => AskPermissions(cancel));
+            return true;
         }
         return false;
     }

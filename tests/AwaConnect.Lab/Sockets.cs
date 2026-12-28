@@ -45,13 +45,14 @@ internal static partial class Lab
         catch { stream.Dispose(); throw; }
     }
 
-    internal static bool Rejected(string dest)
+    internal static bool Rejected(string dest) => Rejected(dest, 4);
+    internal static bool Rejected(string dest, double timeout)
     {
         try
         {
             using var sock = Connect(dest, 3);
             sock.SendAll("request"u8);
-            return sock.Closed();
+            return sock.Closed(timeout);
         }
         catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset
             or SocketError.ConnectionAborted or SocketError.Shutdown)
@@ -132,7 +133,7 @@ internal sealed class Echo : IDisposable
     internal string Address { get; }
 
     internal Echo(string protocol = "tcp", string host = Host, byte[]? trailer = null, int chunk = 65536,
-        double pause = 0, Func<byte[], byte[]>? response = null)
+        double pause = 0, Func<byte[], byte[]>? response = null, int port = 0)
     {
         Check(protocol is "tcp" or "udp");
         Protocol = protocol;
@@ -143,7 +144,7 @@ internal sealed class Echo : IDisposable
         var ip = IPAddress.Parse(host);
         listener = protocol == "udp" ? new Socket(ip.AddressFamily, SocketType.Dgram, ProtocolType.Udp)
             : new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-        listener.Bind(new IPEndPoint(ip, 0));
+        listener.Bind(new IPEndPoint(ip, port));
         if (protocol == "tcp") listener.Listen(128);
         Address = listener.LocalEndPoint!.ToString()!;
         worker = new Thread(Serve) { IsBackground = true };

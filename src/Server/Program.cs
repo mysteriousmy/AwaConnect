@@ -25,8 +25,10 @@ public static class Program
             {
                 Console.WriteLine("""
                     AwaConnect Server
-                      awaconnect-server [serve] [--data DIR] [--admin-port PORT] [--quic-port PORT]
+                      awaconnect-server [serve] [--data DIR] [--admin-port PORT] [--quic-port PORT] [--stun-alt-port PORT]
                         Defaults to serve --data ./data --admin-port 7450
+                        New release installs enable QUIC relay on UDP 7444 when relay is allowed.
+                        --quic-port 0 disables QUIC. An explicit port overrides the console setting.
                         Open http://127.0.0.1:7450/ to set up or sign in.
                         Use --admin-port 0 to run an initialized center without the console.
                         Optional: --admin-origin https://admin.example, --admin-unix
@@ -37,10 +39,10 @@ public static class Program
                         Optional: AWA_TITLE, AWA_ADMIN_ACCOUNT, AWA_PERSONAL_ACCOUNT and its
                         password, AWA_DB_DRIVER, AWA_LISTEN, AWA_STUN_PORT and relay settings.
                         Runtime: AWA_DATA, AWA_ADMIN_PORT, AWA_ADMIN_ORIGIN, AWA_ADMIN_UNIX,
-                        AWA_ADMIN_BRIDGE (initialized containers only), AWA_QUIC_PORT.
+                        AWA_ADMIN_BRIDGE (initialized containers only), AWA_QUIC_PORT and AWA_STUN_ALT_PORT.
                         Explicit CLI arguments override their corresponding environment settings.
                       init [--data DIR] [--endpoint https://127.0.0.1:7443] [--listen 127.0.0.1]
-                           [--stun-port 7443] [--lease-seconds 120] [--no-relay]
+                           [--stun-port 7443] [--quic-port 7444] [--lease-seconds 120] [--no-relay]
                            [--max-relays 128] [--relay-mbps 0] [--relay-bytes 68719476736]
                       limits [--data DIR] [--max-relays N] [--relay-mbps N] [--relay-bytes N] (offline)
                       firewall [status | allow | remove] [--data DIR] [--public] [--json] [--approve ID]
@@ -96,6 +98,8 @@ public static class Program
                 RelayBytes = long.Parse(Take("relay-bytes", config.RelayBytes.ToString()))
             };
             var deployment = new Deployment(Environment.GetEnvironmentVariable);
+            int? QuicOption() => options.Remove("--quic-port", out var value)
+                ? int.Parse(value) : deployment.QuicPort;
             var home = Path.GetFullPath(Take("data", deployment.Get("DATA") ?? "./data"));
             if (firewall != null)
             {
@@ -112,6 +116,7 @@ public static class Program
                 var config = WithLimits(new Instance(url.AbsoluteUri.TrimEnd('/'), Take("listen", "127.0.0.1"),
                     int.Parse(Take("stun-port", url.Port.ToString())), Take("no-relay", "false") != "true",
                     int.Parse(Take("lease-seconds", "120"))));
+                config = config with { QuicPort = QuicRelay.InitialPort(config.Relay, QuicOption()) };
                 Check();
                 using var newInstance = Registry.Initialize(home, config);
                 Console.WriteLine($"已初始化 {config.Endpoint}\n实例指纹 {newInstance.Fingerprint}");
@@ -136,7 +141,12 @@ public static class Program
                 throw new CommandError("中心尚未初始化，请直接启动 awaconnect-server 并打开安装向导");
             if (args[0] is "serve" or "bootstrap")
             {
-                int quicPort = int.Parse(Take("quic-port", deployment.Get("QUIC_PORT") ?? "0"));
+                int? quicPort = QuicOption();
+                if (quicPort is not (null or 0 or >= 1024 and <= 65535))
+                    throw new CommandError("QUIC 中继端口应为 0 或 1024 至 65535");
+                int stunAltPort = int.Parse(Take("stun-alt-port", deployment.Get("STUN_ALT_PORT") ?? "0"));
+                if (stunAltPort is not (0 or >= 1024 and <= 65535))
+                    throw new CommandError("备用 STUN 端口应为 0 或 1024 至 65535");
                 string? origin = options.Remove("--admin-origin", out var address) ? address : deployment.Get("ADMIN_ORIGIN");
                 bool forceUnix = options.Remove("--admin-unix");
                 bool unix = forceUnix || deployment.Flag("ADMIN_UNIX");
@@ -150,7 +160,7 @@ public static class Program
                     throw new CommandError("实例已初始化，保留原配置。请使用 serve 启动");
                 if (!initialized && (args[0] == "bootstrap" || deployment.Flag("SETUP")))
                 {
-                    deployment.Bootstrap(home, binding?.Port ?? 0, quicPort);
+                    deployment.Bootstrap(home, binding?.Port ?? 0, quicPort, stunAltPort);
                     Console.WriteLine("中心已初始化。以后启动将沿用数据目录中的配置和账号");
                     if (args[0] == "bootstrap") return 0;
                     initialized = true;
@@ -161,12 +171,12 @@ public static class Program
                         throw new CommandError("实例尚未初始化，请直接启动 awaconnect-server 进入向导，或先运行 init");
                     if (binding.Unix || origin != null)
                         Console.WriteLine("首次安装时，请仅允许受信任的管理设备访问向导。");
-                    if (!await new FirstRun(home, binding, quicPort).StartAsync()) return 0;
+                    if (!await new FirstRun(home, binding, quicPort, stunAltPort).StartAsync()) return 0;
                 }
                 using var active = new Registry(home);
                 if (binding?.Port == active.Config.Address.Port)
                     throw new CommandError("管理端口与设备端口必须分开");
-                await Host.RunAsync(active, binding, quicPort);
+                await Host.RunAsync(active, binding, quicPort, stunAltPort);
                 return 0;
             }
             using var registry = new Registry(home);

@@ -31,7 +31,7 @@ free
 
 如果固件只有 `opkg` 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 `.apk` 只能在对应路由器上安装。LuCI 需要系统已有 `luci-base` 和 `rpcd`，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。
 
-1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.1.2-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.1.2-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
+1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.0-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.0-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
 2. 在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 `scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/`。
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. 下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。`--force-non-repository` 仅允许安装本地文件，验签仍然启用。
 
 ```sh
-set -- ./awaconnect-0.1.2-r1.apk ./luci-app-awaconnect-0.1.2-r1.apk ./awaconnect-web-0.1.2-r1.apk
+set -- ./awaconnect-0.2.0-r1.apk ./luci-app-awaconnect-0.2.0-r1.apk ./awaconnect-web-0.2.0-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -73,7 +73,7 @@ apk --keys-dir "$stage/keys" --no-network verify "$@" &&
 
 ![选择配对有效期并生成二维码](images/luci-invite-zh.png)
 
-① 选择配对关系的有效期。② 点 **生成二维码**，让手机和路由器处在同一可信局域网。手机打开「我的设备 → 扫码」，核对名称和指纹后点「发送配对请求」。邀请二维码只有 10 分钟有效，不要转发给其他人。若要核对完整设备 ID，可在路由器执行 `awactl status | jsonfilter -e '@.data.id'`。
+① 选择配对关系的有效期。② 点 **生成二维码**，让手机和路由器处在同一可信局域网。手机打开「我的设备 → 扫码」，核对名称和指纹。仅 IPv4 时在这个可信局域网内先点「同一 Wi-Fi 或有公网入口？尝试直接发送」，再点「发送配对请求」。邀请二维码只有 10 分钟有效，不要转发给其他人。若要核对完整设备 ID，可在路由器执行 `awactl status | jsonfilter -e '@.data.id'`。
 
 ![核对设备和配对码](images/luci-request-zh.png)
 

@@ -5,11 +5,11 @@ namespace AwaConnect.Lab;
 internal static partial class Lab
 {
     // All sockets and routes in this fixture belong to our isolated namespace.
-    private sealed class RouterModel(string method)
+    private sealed class RouterModel(string method, string wanIp)
     {
-        internal const string Ip = "192.168.57.1", Local = "192.168.57.2", Public = "203.0.113.51";
+        internal const string Ip = "192.168.57.1", Local = "192.168.57.2";
         private const string Kind = "urn:schemas-upnp-org:service:WANIPConnection:1";
-        private readonly byte[] wan = IPAddress.Parse(Public).GetAddressBytes();
+        private readonly byte[] wan = IPAddress.Parse(wanIp).GetAddressBytes();
         private readonly Dictionary<int, Dictionary<string, string>> records = [];
         private readonly List<(int Port, uint Lifetime)> changes = [];
         internal (int Port, uint Lifetime)[] Changes { get { lock (changes) return changes.ToArray(); } }
@@ -58,7 +58,7 @@ internal static partial class Lab
             {
                 switch (action)
                 {
-                    case "GetExternalIPAddress": result["ExternalIPAddress"] = Public; break;
+                    case "GetExternalIPAddress": result["ExternalIPAddress"] = wanIp; break;
                     case "GetSpecificPortMappingEntry":
                         if (!records.TryGetValue(port, out var mapping)) return (500, "<error><errorCode>714</errorCode></error>");
                         result = mapping;
@@ -148,6 +148,8 @@ internal static partial class Lab
     private static void GatewayTest(Options options)
     {
         string method = options.Next();
+        bool upstream = options.Flag("--upstream");
+        options.End();
         Check(method is "PCP" or "NAT-PMP" or "UPnP IGD");
         Isolated();
         using var scope = new Scope();
@@ -160,7 +162,7 @@ internal static partial class Lab
         Bind(host, "lan", RouterModel.Local);
         Ip(host, "route", "add", "default", "via", RouterModel.Ip);
         Ip(host, "neigh", "replace", RouterModel.Ip, "dev", "lan", "lladdr", mac, "nud", "permanent");
-        var model = new RouterModel(method);
+        var model = new RouterModel(method, upstream ? "100.64.1.7" : "203.0.113.51");
         model.Start(scope);
         Agent a;
         using (Inside(host)) a = Fresh(scope, root, "Desk", []);
@@ -171,6 +173,9 @@ internal static partial class Lab
         Check(a.Error("paths", new { gateway = new string('0', 64) }) == "gateway_changed" && model.Changes.Length == 0);
         a.Call("paths", new { gateway = preview["token"] });
         Until(() => a.Status()["personal"].A("mapping").FirstOrDefault().Opt("method") == method, 12);
+        var settings = a.Status().At("personal");
+        Check(settings.A("mapping").First().B("firstHop") == upstream);
+        Check(settings.B("mappedUdp") != upstream, "An upstream-only lease must not publish a private WAN IP");
         var first = model.Changes[0];
         Check(first.Port > 1023 && first.Lifetime == 1800);
         if (method == "PCP")

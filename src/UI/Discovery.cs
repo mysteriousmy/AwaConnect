@@ -79,9 +79,13 @@ public sealed partial class Dashboard
 
         if(automatic)
         {
-            options.Children.Add(T("两端都开启后，已配对设备可通过现有 QUIC 直连交换地址。双方都已失联时，请用辅助节点或交换地址码。","small muted"));
-            if(relay || state.Personal.Transport is "tcp" or "relay")
-                options.Children.Add(Warning("当前连接方式不使用 QUIC 直连，自动探测已暂停。"));
+            if(relay || state.Personal.Transport=="relay")
+                options.Children.Add(Warning("当前仅使用中继，自动探测已暂停。"));
+            else if(state.Personal.Transport=="tcp")
+                options.Children.Add(T("仅 TCP 直连时暂停周期性 UDP 探测。","small muted"));
+            else options.Children.Add(T("两端开启后，交换配对码时会尝试多个实测地址。已配对设备可通过现有 QUIC 连接更新地址。","small muted"));
+            if(custom && !relay && ipv4?.TcpObservation==true && state.Personal is {Transport:"tcp" or "auto",Tcp:true,Punch:true,Helper:null})
+                options.Children.Add(T("配对时也会向同一自建服务尝试一次 TCP 探测。服务需支持同端口的 TCP STUN。","small muted"));
         }
         if(ipv4!=null && ipv4.Provider!="off")
             options.Children.Add(Info(ipv4.Provider=="custom"?"自建服务":"Cloudflare",ProbeStatus(ipv4)));

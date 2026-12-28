@@ -41,14 +41,14 @@ function run(executable, args) {
   return p
 }
 
-async function localConsole(portNumber, call) {
-  const tab=await browser.newPage({locale:'zh-CN',viewport:{width:1210,height:870}})
+async function localConsole(portNumber, call, height=870) {
+  const tab=await browser.newPage({locale:'zh-CN',viewport:{width:1210,height}})
   tab.setDefaultTimeout(15000)
   // The accessibility mirror positions the AwAUI controls in canvas coordinates.
   await tab.goto('http://127.0.0.1:'+portNumber+'/')
   await tab.locator('#boot').waitFor({state:'detached',timeout:22000})
   const press=async(label,role='button')=>{
-    const el=tab.getByRole(role,{name:label,exact:typeof label==='string'}).first()
+    const el=tab.locator('[data-awaui-a11y]').getByRole(role,{name:label,exact:typeof label==='string'}).first()
     await el.waitFor({state:'attached'})
     await pause(330)
     const center = () => el.evaluate(e=>[
@@ -56,7 +56,7 @@ async function localConsole(portNumber, call) {
     ])
     for(let n=0; n<8; n++) {
       const [x,y]=await center()
-      assert(x>=0&&y>=0&&x<1210&&y<870,'Outside viewport '+label)
+      assert(x>=0&&y>=0&&x<1210&&y<height,'Outside viewport '+label)
       await tab.mouse.move(x,y)
       await pause(130)
       const [left,top]=await center()
@@ -226,10 +226,12 @@ try {
     const {code}=device??call('login','--account','home','--center',address,'--password-stdin')
     if(device && nodes.length===1) {
       const manager=nodes[0]
+      await guide(device.tab,'center-confirm-code',['显示确认二维码','核对完整指纹'])
       const image=await device.image('显示确认二维码')
       await until(()=>manager.call('status').account.requests.some(r=>r.id===id))
       await pause(1350)
       await manager.device.scan(image,'确认加入')
+      await guide(manager.device.tab,'manager-review',[['新设备上的确认码','textbox'],'确认加入'])
       assert(call('status').account.pending)
       await manager.device.press('确认加入')
       console.log('OK two login QR sources and device-bound confirmation on a manager')
@@ -257,7 +259,7 @@ try {
       await click('确认加入')
     }
     await until(()=>call('status').phase==='online')
-    nodes.push({call,id,device})
+    nodes.push({call,id,device,localPort})
     if(web&&nodes.length===2)await quickShare(...nodes)
   }
   const [home,office,phone]=nodes
@@ -268,9 +270,33 @@ try {
   await page.getByText('Moonlight 串流',{exact:true}).waitFor()
   await page.getByText(/可离线至/).first().waitFor()
   await page.locator('.toast').waitFor({state:'hidden'})
+  await page.locator('.p-card').filter({hasText:'我的手机'}).click()
+  await guide(page,'manager-change',['设为管理设备'])
+  await click('设为管理设备')
+  await click('确认变更')
+  await until(()=>phone.call('status').account?.manager && !home.call('status').account?.manager)
+  await page.locator('.toast').waitFor({state:'hidden'})
   await view('personal')
   await guide(page,'center-devices',['添加设备','高级模式','停止共享'],true)
   await guide(page,'center-hero',[],true)
+  if(web && process.env.AWA_GUIDE_DIR) {
+    const {tab,press}=await localConsole(home.localPort,home.call,1120)
+    await press('共享此设备')
+    await press('虚拟组网')
+    await press(/^允许 办公室笔记本/,'switch')
+    await press(/^允许 我的手机/,'switch')
+    const members=tab.getByRole('switch',{name:/^允许成员互访/})
+    await members.waitFor({state:'attached'})
+    assert.equal(await members.getAttribute('aria-checked'),'false')
+    await guide(tab,'family-isolation',[[/^允许 办公室笔记本/,'switch'],[/^允许 我的手机/,'switch'],[members,'switch']])
+    await press(/^允许成员互访/,'switch')
+    await press('高级选项')
+    const direct=tab.getByRole('switch',{name:/^优先直连/})
+    await direct.waitFor({state:'attached'})
+    assert.equal(await direct.getAttribute('aria-checked'),'false')
+    await guide(tab,'family-forward',[[members,'switch'],[direct,'switch'],'保存并检查网卡'])
+    await tab.close()
+  }
   await click('切换主题')
   await view('personal-light')
   await click('停止共享')

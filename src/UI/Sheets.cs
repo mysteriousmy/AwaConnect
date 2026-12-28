@@ -63,6 +63,7 @@ public sealed partial class Dashboard
             var prefs=state.Personal;
             enableTcp=prefs.Tcp;enablePunch=prefs.Punch;enableLan=prefs.Lan;carrier=prefs.Carrier;
             outbound=prefs.Transport??"auto";
+            traversalRetries=Math.Clamp(prefs.TraversalRetries??2,0,4);
         }
         if(next==Sheet.Assistant)
         {
@@ -432,14 +433,16 @@ public sealed partial class Dashboard
             p.PairUntil is long deadline?Info("配对有效至",Labels.LocalTime(deadline,"yyyy-MM-dd HH:mm")):null,
             expired?Button("重新配对",StartPairing,PairIcon,true):null,
             link.Connected?Info("业务连接",link.Streams>0?$"{link.Streams} 条":"等待应用访问"):null,
+            p.Trusted&&art.ForPeer(p.Id) is { } chart?Traffic(chart):null,
             p.Trusted?LinkButton("path-details","网络诊断",()=>Open(Sheet.PathDetails,p.Id)):null,
             p.Contact is { At:>0 } c?Info("最近连通",Labels.LocalTime(c.At,"MM-dd HH:mm:ss")+" · "+Labels.Transport(c.Path,c.Carrier)):null,
             !link.Connected&&!link.Connecting&&p.Contact?.Failure is string failure?Warning(Labels.Event(failure)):
+                link.Verified?Note("已通过中继与对端核对共享列表。空闲时释放通道，访问应用时按需转发。"):
                 p.Offline&&link.Streams==0?Note("空闲时通道会自动释放。访问本机入口时会重新连接，也可随时读取对端共享列表。"):null,
             !p.Online && p.LastSeen is long last ? Info("本次运行最后在线",Labels.LocalTime(last,"yyyy-MM-dd HH:mm:ss")):null,
             state.Online && !p.Approved ? Warning("中心名册中已没有此公钥。本机仍保留核验记录，无法建立新连接。"):null,
             duplicate ? Warning("存在同名设备。请按完整公钥指纹分辨，重新安装的设备需要重新核验。"):null,
-            p.Trusted && (p.Approved||p.Offline) ? Button(busy?"正在读取…":link.Connected?"查看共享":"连接此设备",()=>Discover(p.Id),Link2,true,disabled:busy||!p.Offline&&(!p.Online||!state.Online)):null,
+            p.Trusted && (p.Approved||p.Offline) ? Button(busy?"正在读取…":link.CanBrowse?"查看共享":"连接此设备",()=>Discover(p.Id),Link2,true,disabled:busy||!p.Offline&&(!p.Online||!state.Online)):null,
             paired && link.Connected && state.MultiPair ? Button("断开当前连接",()=>_=Execute(new("disconnectPeer"){Id=p.Id},_=>{
                 CloseSheet();
                 Notify("已断开，配对和权限已保留。应用访问时会重新连接。");

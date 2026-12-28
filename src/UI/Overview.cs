@@ -9,6 +9,7 @@ public sealed partial class Dashboard
 {
     private Node Overview()
     {
+        if (DesktopStartup) return StartupPage();
         var top = Hero();
         if (state.Phase == "foreground_denied")
             return Box("page", top, Box("panel padded",
@@ -35,6 +36,38 @@ public sealed partial class Dashboard
         if (state.Center == null || state.Phase == "pending")
             return Box("page",top,Onboarding());
         return Box("page",top,Box("split",Traffic(),DeviceSummary()),Routes(true));
+    }
+
+    private Node StartupPage()
+    {
+        bool starting = state.Phase == "starting";
+        bool registered = !starting && StartRegistered;
+        string phase = registered ? "service_stopped" : state.Phase;
+        var (title, detail) = phase switch
+        {
+            "starting" => ("正在连接本机服务", "首次打开会自动启动后台并创建本机身份。"),
+            "agent_missing" => ("找不到本机服务程序", "请完整解压到同一个文件夹，保留 agent 目录，再打开根目录的 AwaConnect。"),
+            "agent_blocked" => ("系统阻止了后台启动", OperatingSystem.IsWindows()
+                ? "请检查安全软件或公司策略是否允许运行 agent\\awaconnect.exe。"
+                : "请确认 agent/awaconnect 有执行权限，并且所在目录允许运行程序。"),
+            "agent_start_timeout" => ("本机服务启动较慢", "正在等后台响应。如果一直没有就绪，可以重新尝试启动。"),
+            "agent_start_failed" => ("本机服务未能启动", "请检查解压是否完整、当前用户能否写入数据目录，以及系统是否允许运行后台程序。"),
+            "service_stopped" => ("系统服务已停止", "这台电脑已安装系统服务。启动后即可恢复本机连接。"),
+            "agent_unavailable" => ("本机服务未运行", "点击下方按钮启动后台，已有配对和共享设置会保留。"),
+            _ => ("暂时无法连接本机服务", Labels.Event(phase))
+        };
+        var intro = Box("stack hero-intro",
+            Box("row hero-eyebrow", Box("live-pill row waiting", Dot("amber"), T(Labels.Phase(phase), "small strong")),
+                Box("separator"), T("AWACONNECT", "hero-tag")),
+            T(title, "hero-title ellipsis"), T(detail, "hero-desc"));
+        var hero = Box("panel hero", Box("hero-scene", Artwork(), intro));
+        if (starting) return Box("page", hero);
+        string action = registered ? "启动系统服务" : phase == "agent_unavailable" ? "启动本机服务"
+            : phase == "agent_missing" ? "重新检测" : "重试";
+        return Box("page", hero, Box("panel padded",
+            Section("本机服务"),
+            T("后台负责保持设备连接。关闭控制窗口后，连接仍会继续。", "paragraph"),
+            Box("row end", Button(action, Refresh, registered ? Server : RefreshCw, true, disabled: hostWriting))));
     }
 
     private Div Artwork()
@@ -144,22 +177,32 @@ public sealed partial class Dashboard
     }
     private static Node Section(string title,Node? aside=null)=>Box("row section",T(title,"section-title"),Space(),aside);
 
-    private Node Traffic()
+    private Node Traffic(NetworkArt.History? peer=null)
     {
+        var graph=peer??art.Total;
         Node Rate(bool download,double bytes)
         {
             var (number,unit)=Labels.Volume(bytes);
             return Box("row rate",Glyph(download?ArrowDown:ArrowUp,16,download?"fg-mint":"fg-blue"),
                 T(download?"下载":"上传","small muted"),T(number,"rate-num"),T(unit+"/s","micro muted"));
         }
-        return Box("panel traffic grow",
-            Section("实时流量",videoIssue is { } route?
+        return Box(peer==null?"panel traffic grow":"panel traffic peer-history",
+            Section(peer==null?"实时流量":"设备流量",peer==null&&videoIssue is { } route?
                 LinkButton("stream-stats","串流丢包",()=>Open(Sheet.Connection,route)):
                 Box("row realtime",Dot(),T("最近 60 秒","small muted"))),
-            Box("row rates",Rate(true,art.ReceiveRate),Rate(false,art.SendRate)),
-            Box("plot-row",Box("plot-labels",T(Labels.Bytes(art.Scale),"tiny dim"),Space(),T("0 B","tiny dim")),
-                new DrawingSurface(art.Traffic){Class="plot",PaintVersion=unchecked((int)state.Now)}),
+            Box("row rates",Rate(true,graph.ReceiveRate),Rate(false,graph.SendRate)),
+            Box("plot-row",Box("plot-labels",T(Labels.Bytes(graph.Scale),"tiny dim"),Space(),T("0 B","tiny dim")),
+                new DrawingSurface(graph.Plot){Class="plot",PaintVersion=graph.Version}),
             Box("row plot-times",T("60 s","tiny dim"),Space(),T("40 s","tiny dim"),Space(),T("20 s","tiny dim"),Space(),T("现在","tiny dim")));
+    }
+
+    private Node? PeerRates(Device peer)
+    {
+        if(art.ForPeer(peer.Id) is not { } chart)return null;
+        Node Speed(bool download,double rate) => Box("row peer-speed",
+            Glyph(download?ArrowDown:ArrowUp,13,rate<=0?"dim":download?"fg-mint":"fg-blue"),
+            T(Labels.Bytes(rate)+"/s",rate<=0?"micro dim":"micro strong"));
+        return Box("row peer-rates",Speed(true,chart.ReceiveRate),Speed(false,chart.SendRate));
     }
 
     private Node DeviceSummary()
@@ -183,7 +226,7 @@ public sealed partial class Dashboard
         return Click("peer-"+peer.Id,peer.Name,"click peer row"+(simple?" simple":""),()=>Open(Sheet.Device,peer.Id),
             Box("device-avatar"+(online?" online":""),Glyph(peer.Trusted?Laptop:Arc.ArcIcons.Monitor,18)),
             Box("stack tight grow",Box("row inline-title",T(peer.Name,"strong ellipsis"),peer.Trusted?Glyph(ShieldCheck,14,"fg-mint"):null),
-                T(Labels.Short(peer.Id),"mono micro dim")),
+                T(Labels.Short(peer.Id),"mono micro dim"),!simple?PeerRates(peer):null),
             Box("row online-text",Dot(online?"mint":link.Connecting||link.Interrupted?"amber":"grey"),T(link.Text,online?"small fg-mint":"small muted")),
             !simple&&!compact?T(peer.Trusted?"已核验":"未核验","small muted trust-col"):null,
             simple?null:Glyph(ChevronRight,16,"dim"));

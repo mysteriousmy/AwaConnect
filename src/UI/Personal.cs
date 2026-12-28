@@ -36,6 +36,7 @@ public sealed partial class Dashboard
     """;
 
     private string accountName="",secret="",carrier="auto",outbound="auto";
+    private int traversalRetries=2;
     private GatewayInfo? router;
     private bool mapTcp,helperRelay;
     private string stunAddress="";
@@ -92,10 +93,12 @@ public sealed partial class Dashboard
         string title=!Joined?standalone?"独立配对":"连接你的设备":state.Name;
         string detail;
         if(!Joined)detail=standalone?"扫码或交换配对文件，无需登录中心。":"登录同一个设备账号，确认后即可共享应用。";
-        else if(state.Account is {Pending:true})detail="请在中心或管理设备上核对确认码。";
+        else if(state.Account is {Pending:true})detail="请用管理手机扫码，或在中心确认。";
         else if(connected>0)detail=$"{connected} 台设备已连接  ·  "+(live>0?$"{live} 条业务连接":"等待应用访问");
         else if(standalone && state.Phase=="pair_expired")detail="配对已过期，可在设备列表重新配对。";
         else if((discoveringPeer!=null&&busy)||state.Devices.Any(p=>state.LinkTo(p).Connecting))detail="正在与对端建立加密连接…";
+        else if(state.Devices.Any(p=>state.LinkTo(p).Verified))detail="中继已连通，打开共享应用时按需转发。";
+        else if(state.Devices.Any(p=>state.LinkTo(p).Ready))detail="本机入口已就绪，打开应用即可按需连接。";
         else if(standalone&&state.Devices.Any(p=>p.Contact?.Failure!=null))detail="上次连接未成功，请检查对端网络后重试。";
         else if(standalone&&state.Devices.Any(p=>p.Contact is {At:>0}))detail="空闲通道会自动释放，访问时重新连接。";
         else if(standalone)detail="已配对，访问共享服务时按需连接。";
@@ -164,7 +167,7 @@ public sealed partial class Dashboard
             var pending=Box("panel padded personal-invite",Section("新设备申请"));
             foreach(var device in info.Requests)
                 pending.Children.Add(Option("review-"+device.Id,ShieldCheck,device.Name,
-                    "核对设备上的 8 位确认码 · "+Labels.LocalTime(device.Expires)+" 前有效",()=>Open(Sheet.Review,device.Id)));
+                    (client.CanScanPair?"扫码确认":"识别二维码或填码")+" · "+Labels.LocalTime(device.Expires)+" 前有效",()=>Open(Sheet.Review,device.Id)));
             page.Children.Add(pending);
         }
         if(state.Account?.Failure is string problem)page.Children.Add(Warning("设备名单同步未完成。"+Labels.Event(problem)));
@@ -200,14 +203,18 @@ public sealed partial class Dashboard
             bool canReach=!expired&&CanReach(peer);
             var details=Box("stack grow tight",duplicate?Box("row",T(peer.Name,"grow personal-name ellipsis"),
                 T(peer.Id[..Math.Min(6,peer.Id.Length)],"mono micro muted")):T(peer.Name,"personal-name ellipsis"),
-                Box("row",Dot(link.Connected?"mint":reading||link.Connecting||link.Interrupted||peer.Contact?.Failure!=null?"amber":"grey"),
-                    T(status,"grow small ellipsis "+(link.Connected?"fg-mint":link.Interrupted?"fg-amber":"muted"))));
+                Box("row",Dot(link.Connected?"mint":reading||link.Connecting||link.Interrupted||peer.Contact?.Failure!=null?"amber":link.CanBrowse?"mint":"grey"),
+                    T(status,"grow small ellipsis "+(link.Connected||link.CanBrowse&&!reading?"fg-mint":link.Interrupted?"fg-amber":"muted"))),
+                PeerRates(peer));
+            var curve=art.ForPeer(peer.Id);
+            bool roomy=!mobile&&(compact||peers.Length>3);
             list.Children.Add(Box("row personal-device",
                 Click("peer-"+peer.Id,duplicate?peer.Name+" "+Labels.Short(peer.Id):peer.Name,"click row grow",()=>Open(Sheet.Device,peer.Id),
-                    Box("tile blue",Glyph(PhoneLabel(peer.Name)?Smartphone:Laptop,18)),details),
-                Button(expired?"重新配对":reading?"读取中":!canReach?"详情":link.Connected?"查看共享":peer.Contact?.Failure!=null?"重试":"连接",
+                    Box("tile blue",Glyph(PhoneLabel(peer.Name)?Smartphone:Laptop,18)),details,
+                    roomy&&curve is {HasTraffic:true}?new DrawingSurface(curve.Spark){Class="peer-spark",PaintVersion=curve.Version}:null),
+                Button(expired?"重新配对":reading?"读取中":!canReach?"详情":link.CanBrowse?"查看共享":peer.Contact?.Failure!=null?"重试":"连接",
                     ()=>{if(expired)StartPairing();else if(!canReach)Open(Sheet.Device,peer.Id);else Discover(peer.Id,quick:!link.Connected);},
-                    !compact&&canReach&&!link.Connected?Link2:null,expired||canReach&&!link.Connected,disabled:busy),
+                    !compact&&canReach&&!link.CanBrowse?Link2:null,expired||canReach&&!link.CanBrowse,disabled:busy),
                 compact?null:IconButton("identity-"+peer.Id,ChevronRight,"设备详情",()=>Open(Sheet.Device,peer.Id))));
         }
         // Keep the graph in view without stretching it to the height of a long device list.
@@ -271,12 +278,10 @@ public sealed partial class Dashboard
             return;
         }
         if(current is {Enabled:true} && only.Network==null){
-            var group=current.Share.Bundle==null?null:BundleIds(current,null);
-            bool ready=group==null?current is {Bound:not null,Error:null}:
-                group.Count==only.Ports.Length && state.Accesses.Where(x=>group.Contains(x.Id)).All(x=>
-                    x.Enabled && x.Bound!=null && x.Error==null && x.Share.Revision==only.Revision);
+            bool ready=state.EntryReady(current);
             Open(Sheet.Access,current.Id);
             if(!ready)Notify("部分端口未就绪，请检查占用后重试",true);
+            else if(only.Preset=="moonlight")CheckMoonlight(current.Id);
             return;
         }
         if(current is {Enabled:true,Error:null} && only.Network!=null)
@@ -448,6 +453,7 @@ public sealed partial class Dashboard
     {
         if(state.Personal.Gateway==null)return "未开启 · PCP、NAT-PMP、UPnP";
         return state.Personal.Mapping.FirstOrDefault() switch {
+            {FirstHop:true,Method:{ } first}=>first+" · 首层已映射，上游仍有 NAT",
             {Method:{ } kind}=>kind+" · 加密传输入口已映射",
             {Error:{ } error}=>Labels.Event(error),
             _=>"已授权 · 等待可用的路由器或设备"
@@ -457,7 +463,7 @@ public sealed partial class Dashboard
         var prefs=state.Personal;
         bool saved=router!=null&&prefs.Gateway?.Token==router.Token;
         void Save(){if(router!=null)Apply(new("paths"){Gateway=router.Token,MapTcp=mapTcp,IfMatch=editingTag},"已授权此网关");}
-        var form=Box("stack form",Note("只在你管理的家庭网络中启用。路由器会为加密直连端口创建临时公网入口，不会映射管理界面、桌面或应用端口。"),
+        var form=Box("stack form",Note("仅在你管理的家庭网络中启用。只为加密直连端口申请临时映射。如果上游还有 NAT，仍要尝试打洞。"),
             Info("状态",RouterSummary()),router==null?Warning("无法确认当前默认网关。请连接可信家庭网络后重试。"):
             Box("stack connection-stats",Info("路由器",router.Ip),Info("本机",router.Local),Info("网关标识",Labels.Short(router.Token))));
         if(saved){
@@ -490,6 +496,8 @@ public sealed partial class Dashboard
         bool supported=state.Personal.Transport!=null;
         bool relay=outbound=="relay"||state.Mode=="relay";
         bool fixedDirect=outbound is "tcp" or "quic";
+        bool assisted=state.Independent && state.Personal.Helper is {Checks:true};
+        bool canSetRetries=(!state.Independent || assisted) && state.Mode=="auto" && outbound=="auto" && state.Personal.TraversalRetries!=null;
         bool tcp=outbound=="tcp"||enableTcp;
         bool helperMissing=relay&&state.Independent&&state.Personal.Helper?.Relay!=true;
         bool conflict=state.Mode=="relay"&&fixedDirect||state.Mode=="direct"&&outbound=="relay";
@@ -518,21 +526,41 @@ public sealed partial class Dashboard
             else if(incompatible)form.Children.Add(Warning("部分入口的连接策略与此选择冲突。这些入口的新连接将失败，已有连接不受影响。"));
         }
         else form.Children.Add(Note("更新本机设备服务后，可固定直连协议或选择仅中继。"));
-        if(!state.Independent&&!fixedDirect&&state.Mode!="direct")
+        if(canSetRetries)
+            form.Children.Add(Box("stack field",T("IPv4 打洞失败后重试次数","small strong"),
+                ChoiceRow(traversalRetries.ToString(CultureInfo.InvariantCulture),key=>traversalRetries=int.Parse(key,CultureInfo.InvariantCulture),
+                    ("0","关"),("1","1"),("2","2"),("3","3"),("4","4")),
+                T(traversalRetries==0?"只尝试一次，有中继权限时可自动回退。":
+                    $"首次尝试另计。{(assisted?"辅助节点":"中心")}协调时最多重试 {traversalRetries} 次，每次约 4 秒。连接成功即停止。","small muted")));
+        bool showCarrier=!state.Independent&&!fixedDirect&&state.Mode!="direct";
+        bool unavailable=showCarrier&&state.Online&&carrier=="quic"&&(!state.Relay||state.RelayQuicPort==0);
+        if(showCarrier)
+        {
             form.Children.Add(Box("stack field",T(relay?"中继协议":"备用中继协议","small strong"),
                 ChoiceRow("via-"+carrier,SelectRelay,("via-auto","自动"),("via-tcp","TLS"),("via-wss","WSS")),
                 ChoiceRow("via-"+carrier,SelectRelay,("via-h2","HTTP/2"),("via-quic","QUIC"))));
+            if(unavailable)form.Children.Add(Warning("中心未开启 QUIC 中继。请在中心管理后台启用，或改选自动。"));
+            else if(state.Online&&state.Relay&&carrier is "auto" or "quic"&&state.RelayQuicPort is int port)
+                form.Children.Add(T(port==0?"中心未开启 QUIC 中继，自动模式优先使用 HTTP/2。":
+                    carrier=="auto"&&state.RelayQuicDeferred?$"刚才未能连通 UDP {port}，暂用备用协议。稍后新连接会再次尝试 QUIC。":
+                    carrier=="auto"?$"中继优先使用 QUIC（UDP {port}），不可达时自动尝试 HTTP/2。":
+                    $"仅通过 UDP {port} 连接中心中继。端口不可达时不会切换协议。","small muted"));
+        }
         if(state.Mode!="relay")
         {
             if(outbound!="tcp")form.Children.Add(SwitchOption("direct-tcp",fixedDirect||relay?"接收 TCP 直连":"允许 TCP 直连",
                 fixedDirect||relay?"允许对端通过 TCP 访问已授权的服务，不改变本机发起的连接。":"可接收 TCP 直连，QUIC 不通时也可主动尝试 TCP。",
                 enableTcp,v=>enableTcp=v));
-            if(tcp)form.Children.Add(SwitchOption("punch-tcp","双向尝试 TCP","双方都主动连接，效果取决于网络环境。",enablePunch,v=>enablePunch=v));
+            if(tcp)form.Children.Add(SwitchOption("punch-tcp","双向尝试 TCP",
+                state.Independent?"两端开启后，可通过辅助节点或兼容的自建 STUN 获取 TCP 地址，尝试同时连接。":"双方都主动连接，效果取决于网络环境。",enablePunch,v=>enablePunch=v));
             form.Children.Add(SwitchOption("lan","局域网自动重连","仅在可信局域网使用，发现结果仍要核对设备身份和授权。",enableLan,v=>enableLan=v));
         }
+        if(!relay && outbound!="tcp" && state.Nat?.Traversal is { } trace)form.Children.Add(TraversalResult(trace));
+        if(!state.Independent && !relay && outbound!="tcp" && state.DirectIpv4 && state.Nat is {Observed:true,Comparison:{ } comparison})
+            form.Children.Add(CompareNetwork(comparison));
         form.Children.Add(T("已建立的会话保持原协议。重新连接应用后使用新设置。","small muted"));
         form.Children.Add(Actions("保存",()=>Apply(new("paths"){Transport=supported?outbound:null,Tcp=tcp,Punch=tcp&&enablePunch,
-            Lan=enableLan,Carrier=carrier,IfMatch=editingTag},"已保存，新连接将使用所选方式"),disabled:helperMissing||conflict));
+            Lan=enableLan,Carrier=carrier,TraversalRetries=canSetRetries?traversalRetries:null,IfMatch=editingTag},"已保存，新连接将使用所选方式"),disabled:helperMissing||conflict||unavailable));
         return form;
     }
 
@@ -540,6 +568,7 @@ public sealed partial class Dashboard
         null=>"两端都换网或没有旧地址时，协助双方同时打洞。",
         {Connected:false}=>state.Personal.Pair?"正在连接辅助节点":"配对后自动连接",
         {Relay:true}=>"辅助节点已连接 · 允许中继",
+        {Checks:true,TcpPeers:>0}=>"已连接 · 可协调 QUIC 和 TCP 直连",
         {Coordinated:true}=>"已连接 · 按需协调打洞",
         _=>"已连接 · 定期交换地址"
     };

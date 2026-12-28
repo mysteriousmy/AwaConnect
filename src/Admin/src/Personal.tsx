@@ -46,7 +46,10 @@ function DeviceSetup({view,close}: {view:PersonalView;close:()=>void}) {
       </li>
       <li><b>用设备账号登录</b><div className="copyline"><code>{view.account}</code>
         <CopyButton variant="plain" label="复制设备账号" iconOnly value={view.account}/></div></li>
-      <li><b>核对新设备显示的 8 位码</b><p>在本页或管理设备上确认申请。首次共享时再选择应用和可访问的设备。</p></li>
+      <li><b>{view.manager ? '用管理设备扫码确认' : '确认第一台管理设备'}</b>
+        <p>{view.manager
+          ? '在新设备点「显示确认二维码」，用管理手机扫描，核对名称和指纹后点「确认加入」。也能在后台输入 8 位确认码。'
+          : '建议先添加自己的手机。在后台确认申请时，勾选「允许这台设备确认以后的加入申请」。以后添加电脑就能用手机扫码确认。'}</p></li>
     </ol>
     <details><summary>使用命令行添加设备</summary>
       <p>展开并保存上方二维码图片，将它放到新设备的当前目录。依次运行以下命令。</p>
@@ -118,7 +121,8 @@ function ReviewDialog({candidate,manager,close,deny,center}: {candidate: Join;ma
         {reading?'正在本地识别…':'从图片识别确认二维码'}
       </Button>
       <Notice text={problem}/>
-      <p>请亲自在新设备上核对。图片只在当前浏览器识别，仍需点击确认加入。访问应用还需要共享方授权。</p>
+      <p>请在新设备上核对指纹。图片只在当前浏览器识别。确认加入后仍需单独授权应用。</p>
+      {!manager && <p>如果这是你常用的手机，勾选下方选项后，就能用它扫描其他设备的确认二维码。</p>}
       {!manager && <label className="check-line"><input type="checkbox" checked={allow} onChange={e=>setAllow(e.target.checked)}/>允许这台设备确认以后的加入申请</label>}
       <details><summary>核对完整设备指纹</summary><code className="pem">{candidate.id}</code></details>
     </>}

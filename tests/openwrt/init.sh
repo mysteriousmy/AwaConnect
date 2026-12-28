@@ -211,6 +211,10 @@ package_test() {
     echo APK-LIFECYCLE=ok
 }
 
+# A private host umask can make the copied fixtures inaccessible to the
+# guest's unprivileged test user. Keep the enrollment file private.
+chmod 711 /app /app/site
+chmod 644 /app/fingerprint /app/peer /app/site/sample.bin
 chmod 755 /app/run.sh
 if [ -d /app/keys ]; then
     (package_test)
@@ -220,6 +224,7 @@ if [ -d /app/keys ]; then
 fi
 chown 65534:65534 /app/invite
 chmod 600 /app/invite
+chmod 755 /app/awaconnect
 start-stop-daemon -S -c nobody:nogroup -d /app -x /app/run.sh
 echo GUEST-RESULT=$?
 reboot -f

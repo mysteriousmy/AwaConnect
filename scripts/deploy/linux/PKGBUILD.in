@@ -14,6 +14,7 @@ options=('!debug' '!strip')
 _base="$url/releases/download/v$pkgver/AwaConnect-$pkgver-linux"
 source_x86_64=("$_base-x64.tar.gz")
 source_aarch64=("$_base-arm64.tar.gz")
+noextract=("AwaConnect-$pkgver-linux-x64.tar.gz" "AwaConnect-$pkgver-linux-arm64.tar.gz")
 sha256sums_x86_64=('@X64@')
 sha256sums_aarch64=('@ARM64@')
 
@@ -24,12 +25,14 @@ package() {
         aarch64) rid=arm64 ;;
         *) return 2 ;;
     esac
-    local dir="$srcdir/AwaConnect-$pkgver-linux-$rid"
     install -d "$target" "$pkgdir/usr/bin"
-    cp -R "$dir/." "$target"
+    bsdtar -xf "$srcdir/AwaConnect-$pkgver-linux-$rid.tar.gz" -C "$target"
     ln -s /opt/awaconnect/client/agent/awaconnect "$pkgdir/usr/bin/awaconnect"
-    ln -s /opt/awaconnect/client/desktop/AwaConnect "$pkgdir/usr/bin/awaconnect-ui"
-    install -Dm644 "$dir/org.awaconnect.Desktop.desktop" -t "$pkgdir/usr/share/applications/"
-    install -Dm644 "$dir/awaconnect-agent.service" -t "$pkgdir/usr/lib/systemd/user/"
-    install -Dm644 "$dir/LICENSE" "$dir/THIRD-PARTY-NOTICES.txt" -t "$pkgdir/usr/share/licenses/$pkgname/"
+    ln -s /opt/awaconnect/client/AwaConnect "$pkgdir/usr/bin/awaconnect-ui"
+    # Preserve login entries created before the root launcher was introduced.
+    install -d "$target/desktop"
+    ln -s ../AwaConnect "$target/desktop/AwaConnect"
+    install -Dm644 "$target/integration/org.awaconnect.Desktop.desktop" -t "$pkgdir/usr/share/applications/"
+    install -Dm644 "$target/integration/awaconnect-agent.service" -t "$pkgdir/usr/lib/systemd/user/"
+    install -Dm644 "$target/help/LICENSE" "$target/help/THIRD-PARTY-NOTICES.txt" -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

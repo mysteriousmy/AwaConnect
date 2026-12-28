@@ -95,6 +95,53 @@ async fn same_label_and_san_from_different_instance_are_rejected() {
 }
 
 #[tokio::test]
+async fn legacy_relay_negotiates_without_video_receipts_in_either_direction() {
+    let ca = TestCa::new();
+    for legacy_client in [true, false] {
+        let (a_id, mut a) = ca.peer();
+        let (b_id, mut b) = ca.peer();
+        if legacy_client {
+            std::sync::Arc::make_mut(&mut a.client).alpn_protocols =
+                vec![b"awaconnect-data/4".to_vec()];
+        } else {
+            std::sync::Arc::make_mut(&mut b.server).alpn_protocols =
+                vec![b"awaconnect-data/4".to_vec()];
+        }
+        let (left, right) = duplex(65536);
+        let (client, server) = tokio::join!(
+            http::peer_tls(&a, &b_id, true, left),
+            http::peer_tls(&b, &a_id, false, right)
+        );
+        for (_, protocol) in [client.unwrap(), server.unwrap()] {
+            assert!(protocol.groups() && !protocol.receipts());
+        }
+    }
+}
+
+#[tokio::test]
+async fn v5_relay_keeps_receipts_without_startup_in_both_directions() {
+    let ca = TestCa::new();
+    for legacy_client in [true, false] {
+        let (a_id, mut a) = ca.peer();
+        let (b_id, mut b) = ca.peer();
+        let legacy = vec![b"awaconnect-data/5".to_vec(), b"awaconnect-data/4".to_vec()];
+        if legacy_client {
+            std::sync::Arc::make_mut(&mut a.client).alpn_protocols = legacy;
+        } else {
+            std::sync::Arc::make_mut(&mut b.server).alpn_protocols = legacy;
+        }
+        let (left, right) = duplex(65536);
+        let (client, server) = tokio::join!(
+            http::peer_tls(&a, &b_id, true, left),
+            http::peer_tls(&b, &a_id, false, right)
+        );
+        for (_, protocol) in [client.unwrap(), server.unwrap()] {
+            assert!(protocol.groups() && protocol.receipts() && !protocol.startup());
+        }
+    }
+}
+
+#[tokio::test]
 async fn relay_only_handles_tls_records_and_agents_receive_exact_bytes() {
     let ca = TestCa::new();
     let (a_id, a) = ca.peer();
@@ -130,6 +177,8 @@ async fn relay_only_handles_tls_records_and_agents_receive_exact_bytes() {
         let ((mut client, left_protocol), (mut server, right_protocol)) =
             (client.unwrap(), server.unwrap());
         assert!(left_protocol.extended() && right_protocol.extended());
+        assert!(left_protocol.receipts() && right_protocol.receipts());
+        assert!(left_protocol.startup() && right_protocol.startup());
         let mut data = vec![0; marker.len()];
         client.write_all(marker.as_bytes()).await.unwrap();
         client.flush().await.unwrap();

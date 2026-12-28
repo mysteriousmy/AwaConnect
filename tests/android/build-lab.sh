@@ -15,7 +15,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 tar --exclude=obj --exclude=bin -cf - Directory.Build.props global.json \
   src/Protocol/WireFormat.cs src/Android src/UI src/Browser/wwwroot/fonts src/Native \
-  src/Agent/AgentRuntime.cs artifacts/web/wwwroot.zip \
+  src/Agent/AgentRuntime.cs src/Core/src/mesh/exit-exclusions.txt artifacts/web/wwwroot.zip \
   artifacts/android/libs/x86_64/libawaconnect_core.so | tar -C "$work" -xf -
 sed -i 's/<application android:label=/<application android:debuggable="true" android:label=/' \
   "$work/src/Android/Properties/AndroidManifest.xml"

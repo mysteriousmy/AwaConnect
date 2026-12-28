@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | 只有电脑和手机 | [独立配对](First-connection-zh-CN.md) | 两端能核对屏幕上的配对码，网络有可达路径 |
 | 长期使用多台自己的设备 | [Windows 或 Linux 部署中心](Self-hosting-zh-CN.md) → [个人模式](Personal-mode-zh-CN.md) | 管理员和设备账号各一个 |
+| 新电脑登录后不想手输确认码 | [把手机设为管理设备，扫码批准电脑](Personal-mode-zh-CN.md) | 设备账号和自己掌管的手机 |
 | 有 Docker 主机或 NAS | [Docker 与 Compose 一键部署](Docker-zh-CN.md) | Linux x64 或 ARM64 和可直达的域名或 IP |
 | 临时让朋友接入、指定端口或精细授权 | [高级模式](Advanced-mode-zh-CN.md) | 逐台批准、互认身份并明确授权 |
 | 电脑没有桌面 | [纯 CLI 和混合使用](Command-line-zh-CN.md) | 对应系统与处理器的 CLI 包 |

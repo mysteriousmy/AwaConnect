@@ -19,6 +19,25 @@ public sealed class DeploymentTests : IDisposable
     public void Dispose() => Directory.Delete(root, recursive: true);
 
     [Fact]
+    public void NewNativeCentersChooseAQuicPortButLegacyDescriptorsRemainClosed()
+    {
+        Assert.Equal(QuicRelay.Linked ? 7444 : 0, QuicRelay.InitialPort(true,null));
+        Assert.Equal(0, QuicRelay.InitialPort(false,null));
+        Assert.Equal(0, QuicRelay.InitialPort(true,0));
+        var cfg = new Instance("https://127.0.0.1:7443", "127.0.0.1", 7443, true, 120);
+        var saved = System.Text.Json.JsonSerializer.Serialize(cfg,Wire.Context.Instance);
+        Assert.DoesNotContain("quicPort",saved);
+        Assert.Equal(0,System.Text.Json.JsonSerializer.Deserialize(saved,Wire.Context.Instance)!.QuicPort);
+        env["AWA_QUIC_PORT"]="9444";
+        Assert.Equal(9444, Options.Prepare().Config.QuicPort);
+        Assert.Equal(0, Options.Prepare(0).Config.QuicPort);
+        foreach (int invalid in new[]{-1, 1, 1023, 7443, 65536})
+            Assert.Throws<CommandError>(() => Registry.Validate(cfg with { QuicPort = invalid }));
+        Assert.Throws<CommandError>(() => Registry.Validate(cfg with { QuicPort = 7444, Relay = false }));
+        Assert.Throws<CommandError>(() => Discovery.ValidatePort(7444,cfg,7444));
+    }
+
+    [Fact]
     public void SettingsHaveSafeNativeDefaultsAndSupportExplicitPorts()
     {
         var (request, config) = Options.Prepare();

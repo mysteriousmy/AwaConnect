@@ -19,6 +19,7 @@ use std::{
 };
 use tokio::{net::UdpSocket, sync::oneshot, time::timeout};
 pub mod behavior;
+pub(crate) mod profile;
 pub mod refresh;
 const COOKIE: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
 
@@ -104,6 +105,7 @@ pub struct Probe {
     // An export and a background refresh may share one QUIC socket. Never
     // replace another transaction or let its drop guard clear our response.
     serial: tokio::sync::Mutex<()>,
+    pub(crate) watchers: crate::direct::traversal::Watchers,
     active: AtomicBool,
     pending: Mutex<Option<Pending>>,
 }
@@ -174,10 +176,17 @@ impl AsyncUdpSocket for Shared {
         meta: &mut [RecvMeta],
     ) -> Poll<io::Result<usize>> {
         let n = ready!(self.0.poll_recv(cx, bufs, meta))?;
-        if self.1.active.load(Ordering::Acquire) {
+        let query = self.1.active.load(Ordering::Acquire);
+        let checks = self.1.watchers.active();
+        if query || checks {
             for (m, b) in meta.iter().zip(bufs).take(n) {
                 for packet in b[..m.len].chunks(m.stride.max(1)) {
-                    self.1.received(m.addr, packet);
+                    if query && packet.starts_with(&[1, 1]) {
+                        self.1.received(m.addr, packet);
+                    }
+                    if checks {
+                        self.1.watchers.receive(m.addr, packet);
+                    }
                 }
             }
         }
@@ -199,7 +208,10 @@ pub fn keep_offer(node: &Engine, peer: SocketAddr) {
 }
 
 pub async fn observe(node: &Engine, peer: SocketAddr) -> Result<SocketAddr> {
-    ensure!(direct::allowed(peer, false), "invalid_request");
+    ensure!(
+        direct::allowed(peer, false) || refresh::preset_endpoint(peer),
+        "invalid_request"
+    );
     if let Some(active) = node.direct.get() {
         return active.stun(peer).await;
     }
@@ -217,6 +229,28 @@ pub async fn observe(node: &Engine, peer: SocketAddr) -> Result<SocketAddr> {
         return probe.query(&socket, peer).await;
     }
     let udp = UdpSocket::from_std(socket)?;
+    observe_socket(&udp, peer).await
+}
+
+// Only used on an explicitly configured custom STUN endpoint, with
+// separate TCP listener and simultaneous-open consent. An observation on
+// UDP must never be copied into a TCP candidate (RFC 8489 section 6.2.2).
+pub(crate) async fn observe_tcp(port: u16, server: SocketAddr) -> Option<SocketAddr> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut stream = crate::tcp::observe_on(port, server).await.ok()?;
+    let req = request();
+    stream.write_all(&req).await.ok()?;
+    let mut response = [0u8; 1536];
+    stream.read_exact(&mut response[..20]).await.ok()?;
+    let len = u16::from_be_bytes([response[2], response[3]]) as usize;
+    if !len.is_multiple_of(4) || len > response.len() - 20 {
+        return None;
+    }
+    stream.read_exact(&mut response[20..20 + len]).await.ok()?;
+    parse(&req, &response[..20 + len])
+}
+
+pub(crate) async fn observe_socket(udp: &UdpSocket, peer: SocketAddr) -> Result<SocketAddr> {
     let req = request();
     let mut buf = [0; 1536];
     for ms in [350, 700] {

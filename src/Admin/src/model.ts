@@ -13,12 +13,14 @@ export type Connection = {
 export type Limits = { maxRelays: number; relayMbps: number; relayBytes: number }
 export type Driver = 'sqlite' | 'mysql' | 'mariadb' | 'postgresql'
 export const driverNames = { sqlite: 'SQLite', mysql: 'MySQL', mariadb: 'MariaDB', postgresql: 'PostgreSQL' }
-export type Site = { title: string; setup: boolean; passwordEnabled: boolean }
+export type Site = { title: string; setup: boolean; passwordEnabled: boolean
+  quicSupported?: boolean; quicOverride?: number; stunAltPort?: number }
 export type Credentials = {code: string} | {account: string; password: string}
 export type Center = {
   title: string; account: string; driver: Driver
   version: string; now: number; fingerprint: string; httpsExpires: number; invitations: number; quicPort?: number | null
-  config: Limits & { endpoint: string; listen: string; relay: boolean; leaseSeconds: number; stunPort: number }
+  quicFixed: boolean; quicSupported: boolean; stunAltPort: number
+  config: Limits & { endpoint: string; listen: string; relay: boolean; leaseSeconds: number; stunPort: number; quicPort?: number }
   network: { ready: boolean; uptime: number; online: string[]; connections: Connection[]; bytes: number; traffic: Sample[] }
   devices: Device[]; labels: Label[]; recent: Event[]
 }
@@ -39,6 +41,13 @@ const messages: Record<string, string> = {
   invalid_label: '请检查分组与备注，不能含控制字符。',
   relay_ended: '这条中继会话已经结束。',
   relay_busy: '有中继会话正在使用配额，请在中继空闲时保存。',
+  relay_disabled: '此实例已关闭中心中继。',
+  quic_unsupported: '当前中心未内置 QUIC 中继，请使用 Linux 或 Windows 正式发布包。',
+  quic_fixed: '端口由启动参数或 AWA_QUIC_PORT 指定。请在部署配置中修改。',
+  quic_changed: '其他管理员已修改中继端口，请刷新后重试。',
+  quic_invalid: '请使用 1024 至 65535 的独立 UDP 端口，避开主、备用探测端口。',
+  quic_bind: '未能监听新端口。请检查端口占用与实例证书，原设置已保留。',
+  quic_busy: '还有设备在使用 QUIC 中继或正在建立中继，请稍后再试。',
   device_changed: '设备状态已变化，请刷新后重新核对。',
 }
 
@@ -149,7 +158,7 @@ export const eventNames: Record<string, string> = {
   invite: '生成设备邀请', cancel_invites: '作废未使用的邀请', enroll: '收到设备申请',
   approved: '批准设备', revoked: '吊销设备', denied: '拒绝设备', renew: '设备更新证书',
   restore: '从备份恢复实例', annotate: '更新分组与备注', limits: '修改中继限制',
-  relay_stop: '结束中继会话', admin_login: '管理员登录', admin_code: '生成一次性登录码',
+  relay_stop: '结束中继会话', relay_quic: '调整 QUIC 中继端口', admin_login: '管理员登录', admin_code: '生成一次性登录码',
   personal_join:'收到新设备申请',personal_approved:'已确认设备',personal_denied:'已拒绝新设备',personal_mismatch:'确认码不匹配',
   personal_transfer:'生成旧设备迁入码',personal_transferred:'迁入个人设备',
   personal_manager:'更换管理设备',personal_account:'更新设备账号',personal_lock:'暂停新设备登录',

@@ -48,6 +48,47 @@
 
 还验证了跨配对组的可见范围、撤销、探测无响应时保留扫码或文件配对、辅助节点重启后名片不变，以及新旧节点间的兼容性。运营商是否允许直连仍须在对应接入网络验证。
 
+## 中心协调重试与应用入口
+
+以下保留早期版本的单项实验。[IPv4 冷启动对照](ipv4-traversal.md)记录了第一版自适应调度。后续的分批轮换、独立配对和 TCP 分项数据见[双端随机映射下的直连实测](ipv4-authorized.md)。
+
+2026-12-28 补测。在独立网络命名空间中，两端用 Linux x64 NativeAOT 客户端。中心启用第二个 UDP 观察端口。先保存 TCP 和 UDP 回环入口，再重启两端清空连接。随后同时向两个入口各发送一份 971 字节的随机数据。此前没有手动读取共享列表。
+
+每组先尝试主端口，未连通时再用临时端口。首次尝试不占重试次数。下表为双层随机映射、对端始终不可达时，每种设置各一次实测。从访问本机入口计时到收到并校验两份回显，包含最后转中继的时间。不要用这些单次测量推断公网成功率或超时上限。
+
+| 额外重试 | 总尝试组数 | 固定等待 | 按首轮授权时间计算等待 | 目标 TCP 接入 / UDP 数据报 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 3.73 秒 | 3.73 秒 | 1 / 1 |
+| 1 | 2 | 8.15 秒 | 7.79 秒 | 1 / 1 |
+| 2（默认） | 3 | 12.57 秒 | 11.84 秒 | 1 / 1 |
+| 3 | 4 | 16.99 秒 | 15.90 秒 | 1 / 1 |
+| 4 | 5 | 21.41 秒 | 19.95 秒 | 1 / 1 |
+
+另一次测试中，两端的主端口始终无法直连，前两组临时端口的对端数据包都被丢弃。默认设置下，第 3 组的 8 端口轮次成功建立 QUIC 通道，收到两份回显的耗时从 9.55 秒降至 8.83 秒。反向访问复用了相同的连接。测试还检查了等待时停用 TCP 入口不影响 UDP 等待者，最后一个入口停用后两端会话都释放，目标没有收到数据。
+
+以上结果与前面的固定端口矩阵分开统计。固定端口、仅中继模式和独立配对都不会启动这些额外的中心协调尝试。操作说明见[打洞过程](../wiki/Troubleshooting-zh-CN.md#查看中心模式的打洞过程)。
+
+## 交叉配对和中心等待
+
+使用早期交叉配对策略时，两端在控制连接上声明 `Awa-Traversal-Plan: reciprocal-v2` 后，新中心才会启用交叉配对。首轮将两端已观测的有效端口分别排序。第一次按顺序配对，第二次在这批端口间换一种组合。两端使用相反的置换方向、相同的发起端序号。两种组合交替发送，每种最多两次。缺少样本时只取两端都能配对的部分。没有回应且样本完整时，每端首轮和第二轮分别发出 84 和 138 个探测包。这里不计主通道、向中心登记和后续握手的流量。
+
+对照使用同一对 Linux x64 NativeAOT 客户端，分别接入只支持原配对的实验中心和新中心，关闭额外重试。两边的网关都丢弃主端口流量，并持续丢弃每个临时端口最先尝试的临时端口组合。每次重建设备和网络，测量到 TCP 和 UDP 回显都校验成功。表中为每组 5 次的中位数。
+
+| 模拟条件 | 原配对直连 | 交叉配对直连 | 原配对耗时（中继） | 新配对耗时（直连） |
+| --- | ---: | ---: | ---: | ---: |
+| 端口登记完整 | 0/5 | 5/5 | 3.727 秒 | 1.028 秒 |
+| 两端各丢 1 个和 2 个登记包 | 0/5 | 5/5 | 3.728 秒 | 1.348 秒 |
+
+这是一个特意让第一组配对失败的故障用例。它验证了在已有候选中更换组合的作用，无法预测实际宽带或移动网络的成功率。
+
+中心仍为每台设备保留 4 秒的协调间隔。刚完成一次协调就重新启动发起端时，另一端仍受限。新中心向两端各发一次 `checkWait`，不发票据。实测要求等待 3363 毫秒，客户端再次申请首轮，4.11 秒后两种应用回显都成功，重试计数仍是 0。旧版任一端不支持该协商时保持原流程。
+
+### 两层都随机映射
+
+原来的 `stacked-random` 在家庭网关上使用普通地址转换，运营商网关按目的地从不相交的端口池随机映射。添加 `--random-home` 后双方的家庭网关也这样处理。严格过滤下，临时端口两轮都收不到匹配包，会转中继。只给接收端家庭网关或只给运营商网关保留一个入口同样需要中继。
+
+接收端的两层网关都为同一个 QUIC UDP 端口保留入口时，5 次都通过 IPv4 QUIC 直连。每次校验了 UDP 数据和 6 个并发 TCP 连接。发送端保持双层随机映射。该用例直接在隔离网关里模拟已获准的映射，只允许另一台实验设备使用。真实网络能否取得上游租约取决于运营商。另测可达的原生 IPv6 和双方开启的保留端口 TCP，分别通过 IPv6 QUIC 和 TCP 直连。上游对 TCP 也随机改端口且没有 IPv6 时使用中继。
+
 ## 复现
 
 另保留一条活跃的 UDP 应用映射，同时建立 6 条 TCP 连接。在新增直连的三组中，每组均为 6 条直连、0 条中继、6 次目标连接。停用其中的 TCP 服务会关闭对应流并拒绝新流，保留的 UDP 服务仍可回显。TCP 保留端口的双层网络在两端分别增加 9 和 32 毫秒发送延迟、再交换两侧时也通过了这项检查。刚启用双向 TCP 时，已开始且尚未完成的地址测量最多会推迟首次候选发送 350 毫秒。控制消息接收和撤销不等待这一步。
@@ -55,6 +96,26 @@
 在隔离的 Linux 测试机上，按 [构建说明](../build.md) 构建中心和两种客户端。使用普通账号，内核要允许非特权用户命名空间。`scripts/verify.sh traversal` 在私有网络命名空间里运行。也可在无外部网卡的 QEMU 来宾里设置 `AWA_SERVER_EXE`、`AWA_AGENT` 和 `AWA_RUST_AGENT` 指向三个程序的绝对路径，单独运行一个场景。
 
 ```sh
+# 交叉配对。去掉 --partial 可对照完整样本。接入上一个支持端口池的中心时，额外加 --expect-v1。
+unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
+  sh -ec 'ip link set lo up; exec scripts/lab traversal cross --app --partial --retries 0'
+
+# 保留一端的协调间隔。可追加 --cancel 验证取消等待。
+unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
+  sh -ec 'ip link set lo up; exec scripts/lab traversal cooldown --app --retries 0'
+
+# 只在隔离环境模拟两层随机映射。移除 --lease both，或将 both 换成 home 或 carrier。
+unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
+  sh -ec 'ip link set lo up; exec scripts/lab topology stacked-random --random-home --lease both --count 1 --parallel'
+
+# 同时启动 TCP 和 UDP，前两组临时端口全部丢包
+unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
+  sh -ec 'ip link set lo up; exec scripts/lab traversal second --app --misses 2'
+
+# 按需将重试上限换成 0 到 4，或在 --app 后加 --cancel 测试等待时停用入口
+unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
+  sh -ec 'ip link set lo up; exec scripts/lab traversal restricted --app --retries 2'
+
 unshare --user --map-root-user --net --pid --fork --kill-child --mount-proc \
   sh -ec 'ip link set lo up; exec scripts/lab topology stacked-tcp --count 1 --cold 5'
 

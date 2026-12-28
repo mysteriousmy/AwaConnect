@@ -1,6 +1,7 @@
 //! A port-preserving NAT may expose exactly one usable TCP four-tuple.
 //! Share that authenticated socket, never a grant. Each H2 stream must
-//! still carry the ordinary 41-byte, broker-authorized AWA1 preface.
+//! carry the correct 41-byte preface and get its own authorization.
+//! An independent pair cannot submit central grants, or vice versa.
 use super::{Engine, Link, Session, State, flow, http, identity};
 use anyhow::{Context, Result, ensure};
 use bytes::Bytes;
@@ -32,6 +33,7 @@ pub struct Path {
     send: h2::client::SendRequest<Bytes>,
     active: Weak<()>,
     generation: u64,
+    offline: bool,
     network: usize,
     remote: std::net::SocketAddr,
 }
@@ -45,15 +47,66 @@ pub fn server(id: &identity::Identity, allow: bool) -> Arc<rustls::ServerConfig>
     Arc::new(cfg)
 }
 
+fn independent(st: &State, peer: &str) -> bool {
+    let p = &st.profile.personal;
+    p.tcp
+        && p.punch
+        && (p.helper.is_some() || p.auto_ipv4 == crate::stun::refresh::Provider::Custom)
+        && p.paired(peer).is_some()
+        && st.offline_peer(peer)
+}
+
+// A completed assisted handshake is between the two devices. The
+// rendezvous can disappear. Reuse this transport for a fresh grant
+// without redialing any endpoint taken from a withdrawn observation.
+pub(crate) async fn resume(node: &Engine, s: &Session) -> Result<Option<Link>> {
+    let slot = {
+        let st = node.state();
+        if !independent(&st, &s.peer)
+            || !s.usable_path(&st)
+            || super::independent_endpoint(&st, &s.peer).is_some()
+        {
+            return Ok(None);
+        }
+        st.tcp_paths.get(&s.peer).cloned()
+    };
+    let Some(slot) = slot else {
+        return Ok(None);
+    };
+    let mut current = slot.lock().await;
+    let Some(path) = current
+        .as_ref()
+        .filter(|path| path.offline && path.current(s, &[path.remote]))
+    else {
+        return Ok(None);
+    };
+    match timeout(Duration::from_millis(650), path.open()).await {
+        Ok(Ok(link)) => {
+            let st = node.state();
+            ensure!(independent(&st, &s.peer) && s.usable_path(&st), "forbidden");
+            Ok(Some(link))
+        }
+        Ok(Err(err)) if super::reason(&err) != "direct_unreachable" => Err(err),
+        _ => {
+            *current = None;
+            Ok(None)
+        }
+    }
+}
+
 pub fn possible(st: &State, s: &Session) -> bool {
-    !s.is_offline()
-        && super::consenting(st)
-        && s.generation == st.generation
-        && st.approved(&s.peer)
+    s.generation == st.generation
+        && if s.is_offline() {
+            !s.is_notice()
+                && super::independent_endpoint(st, &s.peer).is_some()
+                && s.usable_path(st)
+        } else {
+            super::consenting(st) && st.approved(&s.peer)
+        }
 }
 
 pub fn slot(st: &mut State, s: &Session) -> Option<Slot> {
-    if !possible(st, s) || st.tcp_observer.is_none() {
+    if !possible(st, s) || (!s.is_offline() && st.tcp_observer.is_none()) {
         return None;
     }
     Some(st.tcp_paths.entry(s.peer.clone()).or_default().clone())
@@ -77,6 +130,7 @@ async fn idle(active: &Arc<()>) {
 impl Path {
     pub fn current(&self, s: &Session, hosts: &[std::net::SocketAddr]) -> bool {
         self.generation == s.generation
+            && self.offline == s.is_offline()
             && self.network == crate::connectivity::generation()
             && self.active.strong_count() > 0
             && hosts.contains(&self.remote)
@@ -107,6 +161,7 @@ impl Path {
             send,
             active: Arc::downgrade(&active),
             generation: s.generation,
+            offline: s.is_offline(),
             network: crate::connectivity::generation(),
             remote,
         };
@@ -144,16 +199,34 @@ async fn receive(
     node: &Arc<Engine>,
     peer: &str,
     generation: u64,
+    offline: bool,
     mut io: http::Tunnel,
 ) -> Result<()> {
     let mut header = [0u8; flow::HEADER_LEN];
     io.read_exact(&mut header).await?;
+    if offline {
+        ensure!(&header[..4] == b"AWAO", "forbidden");
+        {
+            let st = node.state();
+            ensure!(
+                generation == st.generation && independent(&st, peer),
+                "forbidden"
+            );
+        }
+        return flow::accept_direct(
+            node,
+            peer,
+            header,
+            Link::tcp(io, identity::PeerProtocol::Multiplex),
+        );
+    }
     ensure!(&header[..4] == b"AWA1", "forbidden");
     let sid = hex::encode(&header[4..20]);
     let st = node.state();
     let session = st.sessions.get(&sid).context("forbidden")?;
     ensure!(
         generation == st.generation
+            && !session.is_offline()
             && possible(&st, session)
             && session.peer == peer
             && !session.outgoing
@@ -166,10 +239,14 @@ async fn receive(
 }
 
 pub fn serve(node: Arc<Engine>, peer: String, io: http::Tunnel) -> Result<()> {
-    let generation = {
+    let (generation, offline) = {
         let st = node.state();
-        ensure!(super::consenting(&st) && st.approved(&peer), "forbidden");
-        st.generation
+        let offline = super::independent_endpoint(&st, &peer).is_some();
+        ensure!(
+            offline || super::consenting(&st) && st.approved(&peer),
+            "forbidden"
+        );
+        (st.generation, offline)
     };
     let permit = node
         .tcp_channels
@@ -206,7 +283,7 @@ pub fn serve(node: Arc<Engine>, peer: String, io: http::Tunnel) -> Result<()> {
                     }
                     let Ok(tx)=response.send_response(Response::new(()),false) else {continue};
                     let io=crate::carriers::direct_stream(request.into_body(),tx,active.clone());
-                    pending.push(timeout(Duration::from_secs(3), receive(&node,&peer,generation,io)));
+                    pending.push(timeout(Duration::from_secs(3), receive(&node,&peer,generation,offline,io)));
                 }
             }
         }

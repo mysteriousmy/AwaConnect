@@ -527,15 +527,42 @@ fn set_phase(node: &Engine, ticket: &str, phase: &'static str) -> bool {
     }
 }
 
-async fn connect(node: &Engine, offer: &Packet, cfg: &quinn::ClientConfig) -> Result<Connection> {
+async fn open(
+    ep: Endpoint,
+    addr: SocketAddr,
+    offer: &Packet,
+    cfg: &quinn::ClientConfig,
+    delay: Duration,
+) -> Result<Connection> {
+    sleep(delay).await;
+    let opening = ep
+        .connect_with(cfg.clone(), addr, PEER_NAME)
+        .context("direct_unreachable")?;
+    let c = match timeout(OPEN, opening).await {
+        Ok(Ok(c)) => c,
+        Err(_) | Ok(Err(quinn::ConnectionError::TimedOut | quinn::ConnectionError::Reset)) => {
+            bail!("direct_unreachable")
+        }
+        Ok(Err(_)) => bail!("peer_tls"),
+    };
+    ensure!(
+        direct::peer_id(&c).context("peer_tls")? == offer.sender,
+        "identity_mismatch"
+    );
+    Ok(c)
+}
+
+async fn connect(
+    node: &Engine,
+    offer: &Packet,
+    cfg: &quinn::ClientConfig,
+    mut alternate: bool,
+) -> Result<Connection> {
     let sockets = direct::invitation_clients(node);
     let local = local_ips(node);
     let mut attempts = FuturesUnordered::new();
-    let destinations = if offer.callback.is_empty() {
-        &offer.hints.udp
-    } else {
-        &offer.callback
-    };
+    let mut fallback = None;
+    let destinations = offer.return_addresses();
     for (i, &addr) in destinations.iter().take(8).enumerate() {
         if !direct::allowed(addr, local.iter().flatten().any(|ip| ip.is_loopback())) {
             continue;
@@ -551,29 +578,35 @@ async fn connect(node: &Engine, offer: &Packet, cfg: &quinn::ClientConfig) -> Re
         {
             continue;
         }
-        let client = cfg.clone();
-        attempts.push(async move {
-            sleep(Duration::from_millis(i as u64 * 45)).await;
-            let opening = ep
-                .connect_with(client, addr, PEER_NAME)
-                .context("direct_unreachable")?;
-            let c = match timeout(OPEN, opening).await {
-                Ok(Ok(c)) => c,
-                Err(_)
-                | Ok(Err(quinn::ConnectionError::TimedOut | quinn::ConnectionError::Reset)) => {
-                    bail!("direct_unreachable")
-                }
-                Ok(Err(_)) => bail!("peer_tls"),
-            };
-            ensure!(
-                direct::peer_id(&c).context("peer_tls")? == offer.sender,
-                "identity_mismatch"
-            );
-            Ok::<_, anyhow::Error>(c)
-        });
+        attempts.push(open(
+            ep.clone(),
+            addr,
+            offer,
+            cfg,
+            Duration::from_millis(i as u64 * 45),
+        ));
+        if alternate && crate::stun::refresh::public(addr) {
+            alternate = false;
+            // Only after the user asks to send a request. Try the exact
+            // signed invitation address once more from a clean source.
+            // Ordinary LAN and IPv6 successes allocate no extra socket.
+            fallback = Some(addr);
+        }
     }
+    let mut fallback_timer = Box::pin(sleep(Duration::from_millis(650)));
     let mut invalid = None;
-    while let Some(result) = attempts.next().await {
+    while !attempts.is_empty() || fallback.is_some() {
+        let result = tokio::select! {
+            biased;
+            Some(result)=attempts.next(), if !attempts.is_empty()=>result,
+            _=&mut fallback_timer,if fallback.is_some()=>{
+                if let Some(addr)=fallback.take()
+                    && let Some(ep)=direct::alternate_invitation_client(node) {
+                    attempts.push(open(ep,addr,offer,cfg,Duration::ZERO));
+                }
+                continue;
+            }
+        };
         match result {
             Ok(c) => return Ok(c),
             Err(e) if crate::engine::reason(&e) == "direct_unreachable" => {}
@@ -607,7 +640,7 @@ async fn reach(node: &Engine, ticket: &str, offer: &Packet) -> Result<Connection
             };
             d.round = round;
         }
-        match connect(node, offer, &cfg).await {
+        match connect(node, offer, &cfg, round == 1).await {
             Err(e) if crate::engine::reason(&e) == "direct_unreachable" => {
                 sleep(Duration::from_millis((round as u64 * 300).min(1500))).await;
             }
