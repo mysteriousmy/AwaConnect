@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html" aria-current="page"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 09</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 09</div>
 <h1>OpenWrt 路由器上的 LuCI 和独立 Web 控制台</h1><p>以家中的 NAS 为例。电脑或手机在外面时，只需访问 NAS 的一个应用。路由器一直开着，装好后台并与随身设备配对后，NAS 无需安装 AwaConnect。下文使用路由器 <code>10.42.0.15</code>、NAS <code>10.42.0.20:8080</code> 和访问端 <code>Laptop</code>，请替换为自己的实际地址和名称。<strong>先在家中验证，再换到外网。</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -72,7 +72,7 @@ free
 </table></div>
 <p>如果固件只有 <code>opkg</code> 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 <code>.apk</code> 只能在对应路由器上安装。LuCI 需要系统已有 <code>luci-base</code> 和 <code>rpcd</code>，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。</p>
 <ol>
-<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.0-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.0-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
+<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.1-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.1-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
 <li>在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 <code>scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/</code>。</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -90,7 +90,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。<code>--force-non-repository</code> 仅允许安装本地文件，验签仍然启用。</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.2.0-r1.apk ./luci-app-awaconnect-0.2.0-r1.apk ./awaconnect-web-0.2.0-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -184,7 +184,7 @@ awactl web-code
 </tr>
 </tbody>
 </table></div>
-<p>只用 SSH 时，<code>/etc/init.d/awaconnect enable</code> 设置开机自启，<code>start</code> 启动，<code>stop</code> 停止，<code>disable</code> 取消自启。把<a href="command-line-zh-CN.html">命令行教程</a>里的 <code>awaconnect</code> 换成 <code>awactl</code>，例如 <code>awactl pair</code>。</p>
+<p>只用 SSH 时，<code>/etc/init.d/awaconnect enable</code> 设置开机自启，<code>start</code> 启动，<code>stop</code> 停止，<code>disable</code> 取消自启。把<a href="command-line-zh-CN.html">命令行教程</a>里的 <code>awaconnect</code> 换成 <code>awactl</code>，例如 <code>awactl pair</code>、<code>awactl watch</code> 和 <code>awactl network ls</code>。路由器上的网卡仍用管理员终端执行 <code>awa-network show</code> 核对完整计划，按<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">启动与固定批准</a>操作。</p>
 </article><div class="pager"><div><small>上一篇</small><a href="command-line-zh-CN.html"><span>08</span>命令行</a></div>
 <div><small>下一篇 →</small><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>

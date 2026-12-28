@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="纯命令行与图形界面混用 · 连接你的设备，共享应用。">
+<meta name="description" content="在终端配对、串流和组网 · 连接你的设备，共享应用。">
 <meta name="color-scheme" content="light dark">
-<title>纯命令行与图形界面混用 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<title>在终端配对、串流和组网 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
 <script src="manual.js" defer></script></head>
 <body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
 <a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
@@ -12,43 +12,90 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 08</div>
-<h1>纯命令行与图形界面混用</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">命令行完整参考</a>按任务列出快捷命令、高级命令和脚本接口。本页用最短路径连接一台无桌面电脑和一部手机。</p>
-<h2 id="电脑只跑-cli手机用界面">电脑只跑 CLI，手机用界面</h2>
-<p>解压对应平台的 CLI 包，将它加入 PATH。桌面包里的 <code>agent/awaconnect</code> 可以直接用，Windows 需要 <code>.exe</code> 后缀。下面的 <code>Desk</code> 是电脑首次起的名字。</p>
-<pre><code class="language-bash">awaconnect start --name Desk
-awaconnect pair
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 08</div>
+<h1>在终端配对、串流和组网</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 <code>Alpha</code> 表示家中电脑，<code>Bravo</code> 表示访问端。截图来自 v0.2.1 的两台临时测试设备，请替换设备名、配对码和指纹。</p>
+<h2 id="-打开菜单或直接敲命令">① 打开菜单或直接敲命令</h2>
+<p><a href="downloads-zh-CN.html">下载</a>对应系统的 <strong>CLI 独立包</strong>，解压到固定目录。Linux、macOS 在该目录运行 <code>./awaconnect</code>，Windows PowerShell 运行 <code>.\awaconnect.exe</code>。桌面包可用 <code>agent</code> 目录中的同名程序，macOS 在 <code>AwaConnect.app/Contents/Helpers/</code>。下面假定已加入 PATH。<a href="openwrt-zh-CN.html">OpenWrt</a> 用 <code>awactl</code>，服务交给 procd 管理。</p>
+<pre><code class="language-bash">awaconnect start --name Alpha
+awaconnect
 </code></pre>
-<p>手机按<a href="first-connection-zh-CN.html">独立配对图解</a>扫码。只有 IPv4 时优先回传应答文件，按<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/personal.md#%E6%89%8B%E5%8A%A8%E4%BA%A4%E6%8D%A2%E6%96%87%E4%BB%B6">手动交换文件</a>导入即可。同一可信 Wi-Fi 内也可点「尝试直接发送」并发送请求。终端太窄时，上一条改用 <code>awaconnect pair --png invite.png</code>。回到电脑执行 <code>awaconnect ls</code> 核对两端的八位配对码。确认后执行 <code>awaconnect accept 实际配对码</code>。不认识的设备执行 <code>awaconnect cancel-pair</code>。</p>
-<pre><code class="language-bash">awaconnect share moonlight --to Phone --for 2h
+<div><figure><div class="screen wide terminal"><img src="images/cli-menu.png" loading="lazy" alt="① 在交互菜单里用方向键选中「配对与账号」，按回车进入" /><i class="pin" aria-hidden="true" style="left:4.5%;top:39.7%;width:42.5%;height:5.5%"><b>1</b></i></div></figure>
+</div>
+<p>首次启动可以直接打开菜单，按提示启动后台。<code>--name</code> 只在首次初始化时命名。按上下键选择，回车确认，Esc 或 <code>q</code> 返回。退出主菜单或关闭桌面窗口后，后台继续运行。<code>awaconnect stop</code> 会中断连接。要混用界面和 CLI，请使用同一个系统账号和数据目录。</p>
+<ul>
+<li><strong>已有中心账号</strong>可直接跳到下方「用管理手机批准电脑」。</li>
+<li><strong>独立配对</strong>按菜单的「配对与账号 → 生成邀请二维码」操作，或退出菜单执行 <code>awaconnect pair</code>。② 和 ③ 是两种可选路径，完成任意一种即可。</li>
+</ul>
+<h2 id="-扫码后直接发送请求">② 扫码后直接发送请求</h2>
+<p>邀请 10 分钟内有效，配对成功后默认保留 7 天。需要更改期限可用 <code>pair --days 1</code> 或 <code>pair --days 30</code>。窗口放不下整张码时，输入未占用的 PNG 文件路径，或放大窗口后回车。Windows 7 或字体显示不完整的终端建议保存 PNG，用看图软件打开后再扫码。下面两条命令会导出二维码和文件，并继续等待请求。</p>
+<pre><code class="language-bash">awaconnect pair --png invite.png --out invite.awapair
+awaconnect pair-wait
+</code></pre>
+<p>手机打开<a href="first-connection-zh-CN.html">独立配对扫码页</a>，对准终端或从相册选择邀请。双方有可达的公网 IPv6 时点「发送配对请求」。同一可信 Wi-Fi 下也可以点「尝试直接发送」。另一端也用 CLI 时，先用 <code>awaconnect scan invite.png</code> 预览，再运行 <code>awaconnect scan invite.png --send</code>，按提示输入从邀请端独立核对的完整指纹。</p>
+<div><figure><div class="screen wide terminal"><img src="images/cli-pair.png" loading="lazy" alt="② 收到 Bravo 请求后，对照双方各四位一组的配对码" /><i class="pin" aria-hidden="true" style="left:2.4%;top:55.1%;width:38.3%;height:9.7%"><b>2</b></i></div></figure>
+</div>
+<p><code>pair</code> 在交互终端会自动等待。电脑上确认是自己的设备，核对两端的 <strong>8 位十六进制配对码</strong>，完全一致才输入手机显示的码并回车。<code>n</code> 拒绝，直接回车稍后处理。按 Ctrl+C 离开等待后，可在邀请有效期内执行 <code>awaconnect pair-wait</code> 继续。脚本可用 <code>pair --no-wait</code>、<code>ls</code> 和 <code>accept</code> 分步处理。</p>
+<h2 id="-只有-ipv4-时回传应答">③ 只有 IPv4 时回传应答</h2>
+<p>跨网且缺少共同的公网 IPv6 时，优先回传。手机按<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/personal.md#%E6%89%8B%E5%8A%A8%E4%BA%A4%E6%8D%A2%E6%96%87%E4%BB%B6">文件配对步骤</a>生成应答，私下交给 Alpha。若 Bravo 也是电脑，在 Bravo 上先检查邀请，核对来自 Alpha 的完整邀请指纹，再生成应答。</p>
+<pre><code class="language-bash">awaconnect scan invite.png
+awaconnect reply invite.png --png reply.png
+</code></pre>
+<div><figure><div class="screen wide terminal"><img src="images/cli-reply.png" loading="lazy" alt="③ Bravo 根据 IPv4 提示生成应答。图中的 $fp 代表已独立核对的完整邀请指纹" /><i class="pin" aria-hidden="true" style="left:2.2%;top:73.1%;width:74.8%;height:5.7%"><b>3</b></i></div></figure>
+</div>
+<p>交互终端按提示输入完整指纹。脚本必须像图中那样传入 <code>--fingerprint &quot;$fp&quot;</code>。要同时保存原始文件可加 <code>--out reply.awapair</code>。如果直接发送已经超时且请求仍保留，运行 <code>awaconnect reply --png reply.png</code>，先确认接受的确实是刚才的邀请。</p>
+<p><strong>回到 Alpha</strong>，按 Ctrl+C 退出等待，将收到的应答存为 <code>reply.png</code>，预览后通过另一条可信渠道与 Bravo 核对<strong>应答指纹</strong>。例如在 Bash 里分步执行，输入对方显示的完整 64 位应答指纹。</p>
+<pre><code class="language-bash">awaconnect scan reply.png
+read -r reply_fp
+awaconnect pair-import --file reply.png --fingerprint &quot;$reply_fp&quot;
 awaconnect ls
 </code></pre>
-<p>将 <code>Phone</code> 换成手机在列表里的名字。手机弹出共享窗口后点「一键连接」，按<a href="remote-access-zh-CN.html">串流教程</a>添加主机。提前撤回执行 <code>awaconnect unshare Moonlight</code>。保留后台时可以关掉桌面窗口，执行 <code>awaconnect stop</code> 会中断连接。</p>
-<h2 id="访问端也用终端">访问端也用终端</h2>
-<p>另一台电脑拿到邀请文件后，先执行 <code>awaconnect scan invite.png</code>。通过独立渠道核对邀请指纹，再传给 <code>--fingerprint</code>。邀请端仍然需要核对并同意。</p>
-<pre><code class="language-bash">awaconnect start --name Laptop
-awaconnect scan invite.png --send --fingerprint &quot;$checked_fingerprint&quot;
-# 对方确认并共享完成后
-awaconnect ls Desk
-awaconnect use Desk Moonlight
+<p>也能换用 <code>reply.awapair</code>，或者在菜单中选「配对与账号 → 导入二维码或文件」。邀请和应答有不同的指纹。完成后删除交换文件。配对只建立信任，仍需要网络可达和应用授权。重新生成邀请会作废旧应答。</p>
+<h2 id="-只给-bravo-开放-moonlight">④ 只给 Bravo 开放 Moonlight</h2>
+<p>在 Alpha 上确认 Sunshine 已运行。查看设备名，再给 Bravo 开放两小时。</p>
+<pre><code class="language-bash">awaconnect ls
+awaconnect share moonlight --to Bravo --for 2h
 </code></pre>
-<h2 id="有中心账号">有中心账号</h2>
-<p>使用 <code>awaconnect auth login.png</code>，核对中心指纹，输入 <code>yes</code> 和隐藏的设备密码。首台设备在管理后台确认。后续设备可由管理设备执行 <code>awaconnect approve Phone</code>，输入申请方提供的八位数字。</p>
-<p><strong>电脑用 CLI、手机用图形界面</strong>。电脑登录后在等待确认期间执行 <code>awaconnect qr approval --png request.png</code>，把生成的 PNG 显示在屏幕上。<a href="personal-mode-zh-CN.html">管理手机扫码</a>或从相册识别，核对后点「确认加入」。用完删除图片。</p>
-<h2 id="高级选项">高级选项</h2>
-<p><code>awaconnect -h</code> 只列常用操作，<code>awaconnect --help</code> 展开全部命令。单独看某项用 <code>awaconnect share --help</code>。自动化调用可使用 <code>--json</code> 和标准输入。</p>
-<pre><code class="language-bash">awaconnect ls --json
-printf '%s\n' '{&quot;op&quot;:&quot;diagnose&quot;}' | awaconnect request
+<p>手机点共享弹窗的「一键连接」，在 <strong>手机上的</strong> Moonlight 手动添加 <code>127.0.0.1</code>，随后按<a href="remote-access-zh-CN.html">串流教程</a>完成 Sunshine 配对。若访问端是电脑，在 Bravo 上运行以下命令。</p>
+<pre><code class="language-bash">awaconnect ls Alpha
+awaconnect use Alpha Moonlight
 </code></pre>
-<p>使用中心或支持协调的独立辅助节点时，在发起端执行 <code>awaconnect paths --traversal-retries 2</code> 设置换端口重试次数。可选 0 到 4 次，默认 2 次，首次另计。连接后用 <code>awaconnect nat --json</code> 查看<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E6%9F%A5%E7%9C%8B%E4%B8%AD%E5%BF%83%E6%A8%A1%E5%BC%8F%E7%9A%84-ipv4-%E6%89%93%E6%B4%9E%E8%BF%87%E7%A8%8B">每轮探测结果</a>。</p>
-<p>更多用法见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E9%AB%98%E7%BA%A7%E5%91%BD%E4%BB%A4%E7%B4%A2%E5%BC%95">高级命令索引</a>。同一台电脑更换 CLI 和图形界面时，保持操作系统账号和数据目录一致。</p>
-<h2 id="在终端生成邀请">在终端生成邀请</h2>
-<p>出现 <code>no_candidates</code> 表示当前没有可放进邀请的地址。先用 <code>awaconnect diagnose</code> 核对网络并尝试可信局域网。出现 <code>active_invite</code> 表示邀请还有效，可以继续用原二维码，也可以执行 <code>awaconnect cancel-pair</code> 取消。终端二维码显示不完整时，可用以下命令换成图片。请使用尚不存在的文件名，这会作废旧邀请和应答。</p>
-<pre><code class="language-bash">awaconnect pair --replace --png invite.png
+<div><figure><div class="screen wide terminal"><img src="images/cli-moonlight.png" loading="lazy" alt="④ 先看 7 个本机监听地址，再看底部的 HTTP 200 检查结果。隔离演示使用测试响应" /><i class="pin" aria-hidden="true" style="left:2.4%;top:83.4%;width:62%;height:6.3%"><b>4</b></i></div></figure>
+</div>
+<ul>
+<li><strong>Ready / Reused</strong> 表示入口已就绪或已复用。<strong>Sunshine HTTP 200</strong> 表示通过本机 47989 访问对端 <code>/serverinfo</code> 获得成功响应。实际画面、音频和输入仍需在 Moonlight 中确认。检测失败时入口会保留。</li>
+<li><strong>重复连接</strong>可再次执行 <code>use</code>。对方停用再恢复同一授权后，原来启用的应用入口可以自动恢复。自己手动暂停过的入口需要确认，或显式执行 <code>awaconnect use Alpha Moonlight --resume</code>。重新创建或变更的授权要重新检查。</li>
+<li><strong>结束共享</strong>在 Alpha 上执行 <code>awaconnect unshare Moonlight</code>。若只想移除本机入口，在 Bravo 上执行 <code>awaconnect close Moonlight</code>。</li>
+</ul>
+<h2 id="-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</h2>
+<pre><code class="language-bash">awaconnect watch
+awaconnect watch Alpha
+awaconnect watch Alpha --interval 2 --count 6 --json
 </code></pre>
-<p><a href="system-service-zh-CN.html">开机服务、登录自启和防火墙提示</a></p>
+<div><figure><div class="screen wide terminal"><img src="images/cli-watch.png" loading="lazy" alt="⑤ 上方是设备服务总流量，中间是共享变更提示，下方是 Alpha 的路径、往返时间和上下行速率" /><i class="pin" aria-hidden="true" style="left:4.2%;top:67.2%;width:91.7%;height:13.6%"><b>5</b></i></div></figure>
+</div>
+<p>每次选一行。交互监测按回车返回。单设备筛选只影响设备列表，上方仍是本机总量。首次采样建立基线，下一次才有速率。黄色提示出现时可按提示执行 <code>awaconnect ls Alpha</code>。串流队列丢弃计数反映本地排队，不能单独用来推断公网丢包率。图中的延迟和流量来自本地隔离演示。</p>
+<p>第三行每两秒输出一条 JSON，共六条，含首帧。速率字段 <code>data.totals.downBps</code> 和 <code>data.devices[].traffic.upBps</code> 的单位是字节每秒，变更见 <code>data.events</code>。</p>
+<h2 id="-启动已添加的虚拟网络">⑥ 启动已添加的虚拟网络</h2>
+<p><strong>只用应用映射可跳过</strong>。先按<a href="advanced-mode-zh-CN.html">高级组网</a>共享网络并在访问端添加。也可在访问端执行 <code>awaconnect use Alpha Home</code>。两端分别查看自己的配置，核对每条连接、网段和 MTU，再同意系统提权。</p>
+<pre><code class="language-bash">awaconnect network ls
+awaconnect network plan Home
+awaconnect network up Home
+awaconnect network ls
+</code></pre>
+<div><figure><div class="screen wide terminal"><img src="images/cli-network.png" loading="lazy" alt="⑥ 检查网卡和对端后输入 y，看到 Adapter ready，再用 network ls 确认运行状态" /><i class="pin" aria-hidden="true" style="left:2.3%;top:46.4%;width:71.5%;height:8.1%"><b>6</b></i></div></figure>
+</div>
+<p>运行后用对端的虚拟 IP 测试。停用时执行 <code>awaconnect network down Home</code>，保留配置。重名用唯一 ID 前缀。OpenWrt 启动网卡沿用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">路由器的管理员核准流程</a>。</p>
+<h2 id="用管理手机批准电脑">用管理手机批准电脑</h2>
+<p>在新电脑运行 <code>awaconnect auth login.png</code>，核对中心身份，输入 <code>yes</code> 和设备账号密码。首台设备由管理员在中心批准并设为管理设备。后续电脑提交登录申请后执行 <code>awaconnect qr approval --png request.png</code>，由<a href="personal-mode-zh-CN.html">管理手机扫码</a>核对后批准。也可在管理电脑运行 <code>awaconnect approve Bravo</code>，输入申请端的 8 位十进制确认码。审批后仍需单独共享应用。</p>
+<h2 id="更新与排错">更新与排错</h2>
+<ul>
+<li><code>awaconnect update --check</code> 查看正式版变化，<code>awaconnect update</code> 有新版时可确认下载。替换前按<a href="updates-zh-CN.html">更新指南</a>独立验签。</li>
+<li><code>active_invite</code> 表示已有邀请。用 <code>pair-wait</code> 继续，或用 <code>cancel-pair</code> 主动取消。<code>no_candidates</code> 时先执行 <code>awaconnect diagnose</code> 检查地址，试用同一可信局域网。</li>
+<li>使用中心或支持协调的辅助节点时，<code>awaconnect paths --traversal-retries 2</code> 设置额外协调次数，可选 0 到 4 次。<code>awaconnect nat --json</code> 可查看<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E6%9F%A5%E7%9C%8B%E4%B8%AD%E5%BF%83%E6%A8%A1%E5%BC%8F%E7%9A%84-ipv4-%E6%89%93%E6%B4%9E%E8%BF%87%E7%A8%8B">探测结果</a>。</li>
+<li><code>awaconnect -h</code> 看快捷操作，<code>awaconnect --help</code> 看全部命令。更多示例见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">脚本和高级命令</a>与<a href="system-service-zh-CN.html">开机服务、登录自启和防火墙</a>。</li>
+</ul>
 </article><div class="pager"><div><small>上一篇</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div>
 <div><small>下一篇 →</small><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#电脑只跑-cli手机用界面">电脑只跑 CLI，手机用界面</a><a href="#访问端也用终端">访问端也用终端</a><a href="#有中心账号">有中心账号</a><a href="#高级选项">高级选项</a><a href="#在终端生成邀请">在终端生成邀请</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
+<aside><h4>本页目录</h4><a href="#-打开菜单或直接敲命令">① 打开菜单或直接敲命令</a><a href="#-扫码后直接发送请求">② 扫码后直接发送请求</a><a href="#-只有-ipv4-时回传应答">③ 只有 IPv4 时回传应答</a><a href="#-只给-bravo-开放-moonlight">④ 只给 Bravo 开放 Moonlight</a><a href="#-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</a><a href="#-启动已添加的虚拟网络">⑥ 启动已添加的虚拟网络</a><a href="#用管理手机批准电脑">用管理手机批准电脑</a><a href="#更新与排错">更新与排错</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

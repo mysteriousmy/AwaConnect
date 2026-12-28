@@ -12,20 +12,21 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html" aria-current="page"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 11</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 11</div>
 <h1>主题、更新、签名校验和恢复</h1><h2 id="更换主题">更换主题</h2>
 <figure><img src="images/appearance.png" loading="lazy" alt="深色模式、强调色和减少动效" /></figure>
 <p>打开「设置」或「偏好设置」，找到「外观」。<strong>① 深色模式</strong> 切深浅，<strong>②</strong> 选主题颜色，<strong>③ 减少动效</strong> 可跳过网络切换动画等效果。偏好保存在本机，不影响连接和授权。</p>
 <figure><img src="images/daylight.png" loading="lazy" alt="同一客户端的浅色主题" /></figure>
 <h2 id="检查新版">检查新版</h2>
 <p>「应用更新 → 检查更新」会查询 GitHub 的最新正式版。开启自动检查后，界面打开期间每天检查一次。有新版时可选下载或进入发布页挑选安装包。不会自动替换正在传输的后台。不希望连接 GitHub 时可以关闭自动检查。</p>
-<p>命令行使用 <code>awaconnect updates</code>。例如执行 <code>awaconnect download --target linux-x64-cli.tar.gz --out update.tar.gz</code>，会把 Linux x64 命令行包保存为新文件，检查大小和 GitHub 提供的 SHA-256。运行前还建议独立验签。</p>
+<p>终端执行 <code>awaconnect update --check</code> 查看当前版本、最新正式版和更新说明。执行 <code>awaconnect update</code> 有新版时可选择下载。Linux 用 <code>awaconnect update --out update.tar.gz</code>，Windows 和 macOS 用 <code>awaconnect update --out update.zip</code> 保存本平台的 CLI 包。桌面版可指定完整附件类型，例如 <code>--target win-x64.zip</code>。命令检查长度和 GitHub 提供的 SHA-256，安装前请单独验证发布者签名。</p>
+<p><a href="command-line-zh-CN.html">终端菜单和持续监测</a>沿用后台的自动检查开关和每日限制。使用 <code>awaconnect preferences --auto-update false</code> 关闭自动检查，仍可主动运行 <code>update</code>、<code>updates</code> 和 <code>download</code>。命令行不会自动安装或重启服务。</p>
 <p>在 Arch 上可以使用 <code>--target linux-x64.pkg.tar.zst</code> 或 <code>--target linux-arm64.pkg.tar.zst</code>。从使用旧文件名的版本升级时，如果界面没有匹配的下载链接，请使用<a href="downloads-zh-CN.html">下载页</a>。</p>
 <h2 id="验证发布者">验证发布者</h2>
-<p>通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.0 的发行公钥文件 SHA-256 为 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>。准备原文件名的归档、同名加 <code>.minisig</code> 的签名文件和已核实的 <code>awaconnect.pub</code>。</p>
+<p>通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.1 的发行公钥文件 SHA-256 为 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>。准备原文件名的归档、同名加 <code>.minisig</code> 的签名文件和已核实的 <code>awaconnect.pub</code>。</p>
 <p>请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 <code>-x</code> 明确指定下载的签名文件。</p>
 <pre><code class="language-bash">sha256sum awaconnect.pub
-file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.1-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quot;
 </code></pre>
 <p>核对签名注释中的文件名和期望版本。需要抵御降级时用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/release.md">带状态的发行校验器</a>。正式渠道清单序号为 102，自签发起有效期 90 天。过期时检查有没有更新的已验证版本。</p>

@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html" aria-current="page"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 03</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 03</div>
 <h1>用 Docker 部署服务中心</h1><p>一台 Linux x64 或 ARM64 主机就能管理家里的电脑和手机。想直接开始，选第一种。已有中心请跳到本页的升级步骤，保留原数据和项目名。</p>
 <div class="matrix"><table>
 <thead>
@@ -241,14 +241,14 @@ docker compose logs --tail 50 center
 <p>启用时也要在主机和云防火墙允许所选 UDP 端口，外网端口与监听端口应相同。若同时使用其他覆盖文件，保留原有的 <code>-f</code> 参数。停用时移除 <code>-f stun-alt.yaml</code>，重建容器并撤销相应的防火墙规则。</p>
 <h2 id="7-只用-docker-engine">7. 只用 Docker Engine</h2>
 <p>从已验证的 Linux 包顶层执行。第一条容器命令使用临时环境变量初始化，按提示填入密码并在命令结束后清除。示例使用 Bash。无需设备账号时可在登录后台后再创建。</p>
-<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.2.0 .
+<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.2.1 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.2.0 bootstrap
+  awaconnect-server:0.2.1 bootstrap
 unset AWA_ADMIN_PASSWORD
 </code></pre>
 <p>看到初始化成功后再执行以下命令。单独运行镜像时管理后台默认关闭，示例显式开启本机管理端口。</p>
@@ -259,7 +259,7 @@ unset AWA_ADMIN_PASSWORD
   -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.2.0
+  awaconnect-server:0.2.1
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 </code></pre>
 <h2 id="8-升级停机和排错">8. 升级、停机和排错</h2>

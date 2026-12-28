@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html" aria-current="page"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.0 <span>/</span> 05</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 05</div>
 <h1>Moonlight, Remote Desktop, SSH and a NAS</h1><p><a href="android.html">Android walkthrough →</a></p><p>Here <strong>Desk</strong> is the computer running the target app. <strong>Phone</strong> or <strong>Laptop</strong> is where you want to use it. Complete <a href="first-connection.html">pairing</a> or <a href="personal-mode.html">account enrollment</a> first. AwaConnect forwards traffic. Your own applications still perform authentication.</p>
 <h2 id="stream-from-a-home-computer-to-android">Stream from a home computer to Android</h2>
 <ol>
@@ -29,6 +29,7 @@
 <li>Switch to Moonlight <strong>on Phone</strong>. Add <code>127.0.0.1:47989</code> manually. Complete the separate Moonlight PIN prompt on Sunshine. The loopback address belongs to the phone running the client. Entering it on a different machine reaches that machine instead.</li>
 <li>Try Wi-Fi first. Repeat on cellular data. Check the actual path and live traffic during streaming. If discovery works but video does not, check all four UDP listeners, background policy, host firewall and target service.</li>
 </ol>
+<p><strong>Accessing from a second computer?</strong> On that computer, run <code>awaconnect use Desk Moonlight</code>. Check the local listeners and Sunshine HTTP response separately. Use <code>awaconnect watch Desk</code> to inspect the active route and rates. <a href="command-line.html">See the annotated terminal output</a>.</p>
 <h3 id="if-it-works-only-with-a-floating-window">If it works only with a floating window</h3>
 <p>Open <strong>设置 → 后台运行 → 允许后台运行</strong> on Android. Review the system prompt. If the manufacturer still suspends the service, use <strong>应用详情</strong> to allow background activity for AwaConnect alone. A visible notification is insufficient evidence that the listeners survived. Switching back to Moonlight is the practical test. Background access may use more battery.</p>
 <h2 id="other-examples">Other examples</h2>
