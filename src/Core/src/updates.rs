@@ -123,7 +123,7 @@ pub fn newer(available: &str, installed: &str) -> bool {
 }
 
 #[derive(Deserialize)]
-struct Release {
+pub(crate) struct Release {
     tag_name: String,
     body: Option<String>,
     draft: bool,
@@ -135,6 +135,18 @@ struct Asset {
     name: String,
     size: u64,
     digest: Option<String>,
+}
+
+pub(crate) fn cli_target() -> String {
+    let target = target();
+    if target.starts_with("openwrt-") || target.ends_with(".apk") || target.contains("-cli.") {
+        return target;
+    }
+    if let Some((base, ext)) = target.split_once('.') {
+        format!("{base}-cli.{ext}")
+    } else {
+        target
+    }
 }
 
 fn target() -> String {
@@ -217,6 +229,14 @@ fn highlights(body: &str) -> Option<String> {
 }
 
 impl Release {
+    pub(crate) fn describe(&self, kind: &str) -> Value {
+        let installed = env!("CARGO_PKG_VERSION");
+        let version = &self.tag_name[1..];
+        let asset = self.select(kind);
+        json!({"current":installed,"latest":version,"newer":newer(version,installed),
+            "releaseNotes":self.body.as_deref().and_then(highlights),"target":kind,
+            "asset":asset.map(|a|&a.name),"size":asset.map(|a|a.size)})
+    }
     fn parse(data: &[u8]) -> Result<Self> {
         let mut r: Self = serde_json::from_slice(data).context("invalid_release")?;
         ensure!(
@@ -321,7 +341,7 @@ async fn get(url: &Url, api: bool) -> Result<Response<Incoming>> {
     }
     Ok(res)
 }
-async fn latest() -> Result<Release> {
+pub(crate) async fn latest() -> Result<Release> {
     timeout(Duration::from_secs(10), async {
         let url = Url::parse(&format!(
             "https://api.github.com/repos/{REPO}/releases/latest"
@@ -371,13 +391,16 @@ pub async fn check(node: &Arc<Engine>, automatic: bool) -> Result<Value> {
 // CLI only. Validate GitHub's HTTPS metadata, the exact byte count and the
 // SHA-256 digest before publishing the local file. Do not execute a package.
 pub async fn download(out: &Path, package: Option<String>) -> Result<Value> {
+    ensure!(!out.try_exists()?, "file_exists");
+    download_selected(&latest().await?, out, &package.unwrap_or_else(target)).await
+}
+
+// Keep the selected release pinned between displaying the prompt and saving the bytes.
+pub(crate) async fn download_selected(release: &Release, out: &Path, kind: &str) -> Result<Value> {
     use aws_lc_rs::digest::{Context as Hash, SHA256};
     use tokio::io::AsyncWriteExt;
     ensure!(!out.try_exists()?, "file_exists");
-    let release = latest().await?;
-    let asset = release
-        .select(&package.unwrap_or_else(target))
-        .context("asset_unavailable")?;
+    let asset = release.select(kind).context("asset_unavailable")?;
     let digest = asset
         .digest
         .as_deref()

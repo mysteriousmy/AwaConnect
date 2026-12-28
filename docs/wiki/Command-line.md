@@ -1,108 +1,126 @@
-# Use AwaConnect from a terminal
+# Pair, stream and manage networks from a terminal
 
 [简体中文](Command-line-zh-CN.md) · [Handbook](Home.md) · [Download](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-The standalone `cli-*` archive contains the command-line client and background service. In a desktop package the same executable lives in `agent/`, or in `AwaConnect.app/Contents/Helpers/` on macOS. Add its directory to PATH. On OpenWrt use `awactl` for client commands and procd to manage the service.
+You can use a headless computer with an Android phone, or run the CLI on both computers. This guide calls the home computer `Alpha` and the device accessing it `Bravo`. The screenshots use temporary v0.2.1 test profiles. Use your own device names, pairing codes and fingerprints.
 
-## PC terminal to phone UI
+## ① Open the menu
 
-Run these commands as the same OS user. `start` reuses an existing service. It sets a name only on first initialization. A desktop with the same data directory can join the running agent later.
+[Download the CLI archive](https://mysteriousmy.github.io/AwaConnect/downloads.html) for the OS and CPU. Extract to a permanent directory. Run `./awaconnect` on Linux and macOS, or `.\awaconnect.exe` in Windows PowerShell. Desktop archives include the executable in `agent/` or `AwaConnect.app/Contents/Helpers/` on macOS. The examples assume its directory is on PATH. On [OpenWrt](OpenWrt.md), use `awactl` and let procd manage the service.
 
 ```bash
-awaconnect start --name Desk
-awaconnect pair
+awaconnect start --name Alpha
+awaconnect
 ```
 
-If the terminal is too narrow use `awaconnect pair --png invite.png --out desk.awapair` **instead**. Keep invitations private. The invitation lasts ten minutes. `pair --days 7` sets the resulting pairing lifetime, with 1, 7 and 30 as choices.
+![① Select Pair & sign in with the arrow keys, then press Enter](images/cli-menu.png)
 
-On the phone follow [the illustrated scanner steps](First-connection.md). On IPv4, return the response file privately. Use `awaconnect pair-inspect --file reply.awapair`, compare the full response fingerprint with the phone, then use `awaconnect pair-import --file reply.awapair --fingerprint "$checked_fingerprint"`. This completes manual pairing.
+You can also open the menu first and accept the prompt to start the service. `--name` applies on first initialization. Use ↑ and ↓ to move, Enter to select, and Esc or `q` to go back. Leaving the menu or closing the desktop window keeps the service running. `awaconnect stop` interrupts connections. Use the same OS account and data directory to mix CLI and desktop.
 
-For direct delivery on the same trusted Wi-Fi choose **尝试直接发送**. Send a request. Back on the computer read the current pairing code.
+- **Have a center account?** Skip to “Approve a computer from a phone” below.
+- **Pairing independently?** Choose **配对与账号 → 生成邀请二维码** or leave the menu and run `awaconnect pair`. Follow either ② or ③ to finish pairing.
+
+## ② Send a request directly
+
+An invitation lasts ten minutes. The pairing lasts seven days by default. Use `pair --days 1` or `pair --days 30` to change the lifetime. If the full QR will not fit, enter a new PNG path, or enlarge the window and press Enter. To export files up front, use these commands.
 
 ```bash
-awaconnect ls
+awaconnect pair --png invite.png --out invite.awapair
+awaconnect pair-wait
 ```
 
-Compare all eight hexadecimal characters with the other screen. Run `awaconnect accept <matching-code>` with the actual code. Use `cancel-pair` for an unexpected device. Then share a running application, replacing Phone with the device's real name.
+On your phone, [scan the terminal or open the saved image](First-connection.md). If both ends have reachable public IPv6, choose **发送配对请求**. On the same trusted Wi-Fi you can also choose **尝试直接发送**. If Bravo is another computer, run `awaconnect scan invite.png` to preview, then `awaconnect scan invite.png --send`. Enter the full fingerprint after comparing it independently with Alpha.
+
+![② The matching code is shown in two groups of four characters for Bravo's request](images/cli-pair.png)
+
+An interactive `pair` waits automatically. Check the device and compare the **eight hexadecimal characters** on both screens. Only if they match, enter the code shown on Bravo and press Enter. Type `n` to reject or press Enter alone to defer. Ctrl+C leaves the waiting screen. Resume with `awaconnect pair-wait` while the invitation is valid. Scripts can use `pair --no-wait`, `ls` and `accept` separately.
+
+## ③ Return a reply QR on IPv4
+
+Across networks without shared public IPv6 reachability, start with the return path. On Android, [create a reply](First-connection.md) and pass it privately to Alpha. On a second computer, preview Alpha's invitation, check its full fingerprint with Alpha and create a reply on Bravo.
 
 ```bash
-awaconnect share moonlight --to Phone --for 2h
-awaconnect ls
-```
-
-The phone's catalog will open. Choose the application, connect, then [add the host in Moonlight](Remote-access.md). Revoke the entire group with `awaconnect unshare Moonlight`. Closing the desktop window is safe. `awaconnect stop` closes the active connections.
-
-## Both sides in a terminal
-
-On the second machine receive the PNG privately. Run `scan` first, then independently compare the **full invitation fingerprint** with the inviting host. Use the checked value in the command below. The inviting user still has to accept the resulting shared pairing code.
-
-```bash
-awaconnect start --name Laptop
 awaconnect scan invite.png
-awaconnect scan invite.png --send --fingerprint "$checked_fingerprint"
+awaconnect reply invite.png --png reply.png
 ```
 
-For an unreachable inviter, use `pair-inspect` on its `.awapair`, verify its fingerprint and `pair-import --file desk.awapair --fingerprint "$checked" --out reply.awapair`. Return the reply. The original inviter inspects and imports that reply with its **own** verified fingerprint. No listener is created by pairing.
+![③ Bravo creates a reply after the IPv4 hint. The $fp variable holds the independently checked invitation fingerprint](images/cli-reply.png)
+
+When prompted, enter Alpha's full fingerprint. In scripts supply `--fingerprint "$fp"` as illustrated. Add `--out reply.awapair` for a copy of the signed document. If a direct request has already timed out and is still pending, run `awaconnect reply --png reply.png`. Check the pending device before accepting locally.
+
+**Back on Alpha**, leave the waiting screen with Ctrl+C. Save the received image as `reply.png`, preview it and compare the **reply fingerprint** with Bravo through another trusted channel. In Bash, run these steps individually. At `read`, enter the full 64-character fingerprint from Bravo.
 
 ```bash
-# Desk
-awaconnect share ssh --to Laptop --for 30m
-awaconnect share tcp://127.0.0.1:8080 --name Notes --to Laptop
-
-# Laptop
-awaconnect ls Desk
-awaconnect use Desk SSH
-ssh -p 24022 alice@127.0.0.1
-awaconnect use Desk Notes --port 18080
-curl http://127.0.0.1:18080/
-awaconnect close Notes
+awaconnect scan reply.png
+read -r reply_fp
+awaconnect pair-import --file reply.png --fingerprint "$reply_fp"
+awaconnect ls
 ```
 
-Without an app name `use Desk` requires a single unambiguous offer. A name must be unique. Use a device ID prefix of at least eight characters if needed. `close` removes the local entry, `unshare` removes the published grant. Groups are handled together.
+The same process works with `reply.awapair`. You can also choose **Pair & sign in → Import** in the menu. The invitation and reply have different fingerprints. Remove exchange files afterwards. Pairing establishes trust. You still need a reachable path and an app grant. Generating a replacement invitation invalidates the previous reply.
 
-## Personal account
+## ④ Grant Moonlight access only to Bravo
 
-Initialize the [center](Self-hosting.md) and create a separate device account. Choose one login method. Verify the fingerprint, type `yes` and enter the hidden password. For scripts use `--password-stdin` and pin a verified `--fingerprint` or provide a verified login card.
+Start Sunshine on Alpha. Check Bravo's device name, then grant access for two hours.
 
 ```bash
-awaconnect auth login.png
-# Alternatively
-awaconnect auth https://panel.example.org home
+awaconnect ls
+awaconnect share moonlight --to Bravo --for 2h
 ```
 
-Approve the first device in the center. A manager may compare that application with `ls` and run `awaconnect approve Phone`, entering the decimal code from the requesting device. Use `deny Phone` for an unfamiliar request. A manager may also preview the PNG with `scan` before deliberately using `--apply`.
-
-**CLI computer and Android manager.** On the new computer run `awaconnect qr approval --png request.png` while login is pending. Display the PNG, then [scan it with your management phone](Personal-mode.md) or read it from Photos. Confirm only after checking the device. Remove the image when finished.
-
-## Advanced controls
-
-| Task | Command |
-| --- | --- |
-| Limit sharing time | `share ssh --to Laptop --for 2h` or `--expires` with Unix seconds |
-| Opt in to offline access | `share ssh --to Laptop --offline-days 1` in center mode. Both peers need to sync. |
-| App list | `ssh`, `rdp`, `moonlight`, `http`, `https`, `vnc`, `smb`, `minecraft`, `tcp://IP:port` or `udp://IP:port` |
-| Generate a QR | `qr me`, `qr share Moonlight`, `qr login`, `qr approval`, `qr invite FILE`, `qr pair FILE` or `qr helper`. Add `--png FILE`. |
-| Automatic IPv4 retries | `awaconnect paths --traversal-retries 2` on the initiating device, for a center or a compatible independent helper. Choose 0–4 retries after the first attempt. Inspect the result with `awaconnect nat --json`. |
-| Direct protocol | `paths --transport tcp --punch true` or `paths --transport quic`. Use `paths --transport auto --tcp true` to restore fallback. |
-| Relay only | `paths --transport relay --carrier h2`, subject to relay permissions |
-| Network | `publish-network`, `publish-mesh`, `network-plan`, `adapter` and `network-down`. Check the complete adapter plan before elevation. |
-| Script interface | `ls --json`, `status` or `printf '%s\n' '{"op":"diagnose"}' \| awaconnect request` |
-| Updates | `updates` then `download --target linux-x64-cli.tar.gz --out update.tar.gz` |
-| Local console | `web-enable --port 0`, `web-code`, `web-disable`. Requires the web assets. |
-| Discover every command | `awaconnect -h`, `awaconnect --help`, `awaconnect COMMAND --help` |
-
-Run the pipe example in a shell. The local `request` interface accepts one JSON operation up to 64 KiB, under the normal IPC permissions. Use `--data /absolute/private/path` consistently for a separate profile. Never send your full status, pairing files or login images to a public issue. Use `diagnose` and inspect the result first.
-
-## QR invitations in a terminal
-
-With `no_candidates`, the agent has no address to offer. Check the network using `awaconnect diagnose` and try a trusted LAN. With `active_invite`, use the current invitation or run `awaconnect cancel-pair`. If the QR is clipped, replace it with a PNG using an unused filename. This invalidates the old invitation and response.
+On Android tap **一键连接** in the shared services window. Add `127.0.0.1` manually in Moonlight **on the phone** and [pair Moonlight with Sunshine](Remote-access.md). If Bravo is a computer, run these commands on Bravo.
 
 ```bash
-awaconnect pair --replace --png invite.png
+awaconnect ls Alpha
+awaconnect use Alpha Moonlight
 ```
 
-[Boot service, login items and firewall prompts](System-service.md)
+![④ Check the seven listeners, then the HTTP 200 result at the bottom. The isolated demo uses a test responder](images/cli-moonlight.png)
+
+- **Ready** or **Reused** confirms local listeners. **Sunshine HTTP 200** means the request to `/serverinfo` via local port 47989 got a successful response. Test video, sound and input inside Moonlight. A failed HTTP check leaves the listeners in place.
+- **Reconnect** with `use`. If the host disables and re-enables the same grant, previously enabled ports can recover automatically. A listener you paused requires confirmation or `awaconnect use Alpha Moonlight --resume`. Review any replacement grant separately.
+- **Withdraw access** on Alpha with `awaconnect unshare Moonlight`. To remove just the local entry, use `awaconnect close Moonlight` on Bravo.
+
+## ⑤ See which device is using the link
+
+```bash
+awaconnect watch
+awaconnect watch Alpha
+awaconnect watch Alpha --interval 2 --count 6 --json
+```
+
+![⑤ Agent totals at the top, a new share in yellow, and Alpha's active path, round-trip time and rates below](images/cli-watch.png)
+
+Pick one command. Press Enter to leave an interactive monitor. Filtering narrows the device list while totals still cover the whole agent. The first sample sets a baseline. Rates appear on the next sample. After a new share notification, run `awaconnect ls Alpha`. Video queue drops describe local queuing. They cannot establish a network loss rate by themselves. Rates and latency in the screenshot are from an isolated local demo.
+
+The last command emits one JSON object every two seconds, six records including the baseline. Rates such as `data.totals.downBps` and `data.devices[].traffic.upBps` are bytes per second. Changes appear in `data.events`.
+
+## ⑥ Start an existing virtual network
+
+**Skip this step for app forwarding.** First [share and add a network](Advanced-mode.md). You can add a shared network on Bravo with `awaconnect use Alpha Home`. On each end review the local addresses, every peer, routes and MTU before allowing elevation.
+
+```bash
+awaconnect network ls
+awaconnect network plan Home
+awaconnect network up Home
+awaconnect network ls
+```
+
+![⑥ Type y after reviewing the plan. Look for Adapter ready, then confirm up in network ls](images/cli-network.png)
+
+Test with the peer's virtual IP. Use `awaconnect network down Home` to disconnect while keeping the configuration. For ambiguous names use a unique ID prefix. On OpenWrt use [the router's separate administrator review](../network.md#openwrt-上一次启动和开机恢复).
+
+## Approve a computer from a phone
+
+Run `awaconnect auth login.png` on the new computer. Verify the center, type `yes` and enter the device account password. An administrator approves the first device and can make it a manager. For subsequent computers, run `awaconnect qr approval --png request.png` after sign-in and [scan the approval QR on the managing phone](Personal-mode.md). Alternatively, run `awaconnect approve Bravo` on a managing computer and enter the eight decimal digits shown on the new device. App permissions are separate.
+
+## Updates and troubleshooting
+
+- `awaconnect update --check` shows the latest stable changes. With a newer version, `awaconnect update` offers a download. [Verify the signature](Updates.md) before replacing files.
+- `active_invite` means an invitation is still valid. Use `pair-wait` or revoke it with `cancel-pair`. For `no_candidates`, run `awaconnect diagnose` and try a shared trusted LAN.
+- With a center or coordination-capable helper, `awaconnect paths --traversal-retries 2` sets the extra attempts from 0 to 4. Inspect the latest traversal with `awaconnect nat --json`.
+- `awaconnect -h` lists shortcuts, `awaconnect --help` shows everything. See [advanced commands and scripting](../cli.md) and [startup, services and firewall](System-service.md).
 
 ---
 
-[Handbook](Home.md) · [Next](OpenWrt.md)
+[Home](Home.md) · [Next](OpenWrt.md)

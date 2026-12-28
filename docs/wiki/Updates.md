@@ -14,19 +14,21 @@ Open **设置** or **偏好设置**. In **外观** use **① 深色模式** for 
 
 In **应用更新** select **检查更新**. When enabled, the UI checks GitHub for stable versions daily while open. Choose the download link or select a different package from the release page. It won't silently replace the running agent. Turn off automatic checks if you prefer no update requests.
 
-On a terminal with the agent running, `awaconnect updates` shows the latest stable release. To fetch a Linux x64 CLI archive to a new file use `awaconnect download --target linux-x64-cli.tar.gz --out update.tar.gz`. It checks the size and GitHub asset SHA-256. The following independent verification is recommended before running downloads.
+From a terminal, `awaconnect update --check` displays the installed version, latest stable release and changes. `awaconnect update` offers a download if there is a newer release. Save the current platform's CLI package to a new file with `awaconnect update --out update.tar.gz` on Linux or `awaconnect update --out update.zip` on Windows and macOS. Desktop users can select the full package, for example `--target win-x64.zip`. It checks length and GitHub's SHA-256 digest. Verify the publisher separately before installation.
+
+The [terminal menu and live monitor](Command-line.md) respect the same automatic check preference and daily limit. `awaconnect preferences --auto-update false` disables automatic checks. Explicit `update`, `updates` and `download` commands still work. The CLI does not install files or restart the service.
 
 On Arch, set `--target linux-x64.pkg.tar.zst` or `--target linux-arm64.pkg.tar.zst`. When upgrading from a version that uses the old filenames, use the [download page](https://mysteriousmy.github.io/AwaConnect/downloads.html) if the app has no matching link.
 
 ## Verify a package
 
-Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.0 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
+Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.1 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
 
 Use Minisign 2 with SLH-DSA support (tested with 2.0.1). Pass the downloaded signature explicitly with `-x`.
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.1-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 

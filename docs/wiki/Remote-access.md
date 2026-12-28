@@ -19,6 +19,8 @@ Here **Desk** is the computer running the target app. **Phone** or **Laptop** is
 5. Switch to Moonlight **on Phone**. Add `127.0.0.1:47989` manually. Complete the separate Moonlight PIN prompt on Sunshine. The loopback address belongs to the phone running the client. Entering it on a different machine reaches that machine instead.
 6. Try Wi-Fi first. Repeat on cellular data. Check the actual path and live traffic during streaming. If discovery works but video does not, check all four UDP listeners, background policy, host firewall and target service.
 
+**Accessing from a second computer?** On that computer, run `awaconnect use Desk Moonlight`. Check the local listeners and Sunshine HTTP response separately. Use `awaconnect watch Desk` to inspect the active route and rates. [See the annotated terminal output](Command-line.md).
+
 ### If it works only with a floating window
 
 Open **设置 → 后台运行 → 允许后台运行** on Android. Review the system prompt. If the manufacturer still suspends the service, use **应用详情** to allow background activity for AwaConnect alone. A visible notification is insufficient evidence that the listeners survived. Switching back to Moonlight is the practical test. Background access may use more battery.

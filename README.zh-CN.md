@@ -28,7 +28,7 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 | 没有服务器，先试试电脑和手机 | [扫码邀请、确认与应答](docs/wiki/First-connection-zh-CN.md) |
 | 在公司连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
 | 自建服务，统一管理设备 | [Docker Compose 一键部署](docs/wiki/Docker-zh-CN.md) · [Windows 和 Linux 安装向导](docs/wiki/Self-hosting-zh-CN.md) |
-| 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/cli.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
+| 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/wiki/Command-line-zh-CN.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
 | 让多台设备互通，或只访问一台 NAS | [高级模式、虚拟网卡和点对网](docs/wiki/Advanced-mode-zh-CN.md) |
 | 担心临时连不上中心 | [提前设置离线授权](docs/personal.md#中心停机时保持连接) |
 
@@ -58,6 +58,7 @@ Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Window
 
 ## v0.2 新变化
 
+- **[v0.2.1](docs/releases/v0.2.1.md) 命令行更新**。输入 `awaconnect` 打开交互菜单，也可以用单条命令和手机配对、检测 Sunshine、查看单台设备流量、按名称启动虚拟网卡。[六步图文教程](docs/wiki/Command-line-zh-CN.md)
 - **双端 IPv4 随机映射下的直连**。在[双端各两层网关的隔离实验](docs/verification/ipv4-resilient.md)中，每侧 16,384 个端口的映射池，中心协调 640 次，597 次完成 QUIC 直连和 TCP、UDP 应用回显，43 次使用中继。公网表现取决于实际网络。
 - **串流与流量**。中心提供 QUIC 和 HTTP/2 中继。首页能分别看总流量、每台设备的实时上下行，以及 Moonlight 本机入口。
 - **一台电脑连接多部手机**。独立配对可继续添加设备。虚拟组网默认隔离成员，按需开启[允许成员互访](docs/wiki/Advanced-mode-zh-CN.md)，转发和直连使用相同的虚拟 IP。
@@ -77,16 +78,22 @@ Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Window
 
 ## 一端命令行，一端用手机
 
+直接运行 `awaconnect` 进入交互菜单。也可以在家里电脑上逐条执行以下命令。
+
 ```bash
 awaconnect start --name Desk
 awaconnect pair
-# 手机扫码并发出请求
+# 手机扫码。若直接发送了请求，核对两端屏幕，在电脑上输入匹配的配对码
 awaconnect ls
-# 比对两端的配对码，一致后执行 awaconnect accept 实际配对码
 awaconnect share moonlight --to Phone --for 2h
+awaconnect watch Phone
 ```
 
-把 `Phone` 替换为实际设备名。终端放不下二维码时，改用 `awaconnect pair --png invite.png`。进一步查看[命令行手册](docs/cli.md)，里面有无界面登录、按时撤回共享、固定协议和脚本调用示例。
+把 `Phone` 换成 `ls` 里的设备名。终端放不下整张码时，按提示输入新 PNG 路径。纯 IPv4 跨网优先[回传应答二维码或文件](docs/wiki/Command-line-zh-CN.md)并核对指纹。手机打开共享后，在 Moonlight 添加 `127.0.0.1`。
+
+如果访问端也是电脑，`awaconnect use Desk Moonlight` 可以打开或复用入口，并通过入口检测 Sunshine。脚本用 `awaconnect watch --json` 持续读取快照。已有虚拟网络可以用 `awaconnect network up Home` 核对并启动网卡，`awaconnect update --check` 查看正式版更新说明。详见[命令行参考](docs/cli.md)。
+
+![隔离网络里的命令行监测，显示总速率、共享变更提示与单台设备的延迟和速率](docs/wiki/images/cli-watch.png)
 
 ## 开机运行
 

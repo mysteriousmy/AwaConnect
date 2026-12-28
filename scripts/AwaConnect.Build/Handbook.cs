@@ -114,7 +114,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         });
         html = Regex.Replace(html, @"<p>(<img [^>]+>)</p>", "<figure>$1</figure>")
             .Replace("<table>", "<div class=\"matrix\"><table>").Replace("</table>", "</table></div>");
-        if (slug is "Android" or "System-service") html = Annotate(html, slug == "Android");
+        if (slug is "Android" or "System-service" or "Command-line") html = Annotate(html, slug);
         if (slug is "First-connection" or "Remote-access" or "Command-line" or "Troubleshooting" or "Home")
             html = $"<p><a href=\"{Page("Android")}\">{Say("Android walkthrough", "安卓手机实操")} →</a></p>" + html;
         if (slug == "Home")
@@ -130,9 +130,11 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         return new(parts[0][2..].Trim(), html, Repository + "/blob/main/docs/wiki/" + file);
     }
 
-    // Percent offsets are relative to the actual 1080 x 2400 phone captures.
-    static string Annotate(string html, bool mobile)
+    // Each pin is a percentage of the original capture. Keep the same
+    // coordinates on mobile, in the offline archive and in the zoom view.
+    static string Annotate(string html, string slug)
     {
+        bool mobile = slug == "Android";
         Dictionary<string, (int Number, double X, double Y, double W, double H)[]> pins = new()
         {
             ["nearby"] = [(1, 11, 56.4, 78, 5.8)],
@@ -145,7 +147,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             ["ports"] = [(9, 6, 45, 88, 36.9)],
             ["revoked"] = [(10, 4, 73.6, 92, 14.5)]
         };
-        if (!mobile)
+        if (slug == "System-service")
             pins = new()
             {
                 ["settings"] = [(1, 89, 22.8, 6, 6.3), (2, 89, 32.5, 6, 6.3), (3, 89, 42.2, 6, 6.3)],
@@ -154,8 +156,19 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
                 ["review"] = [(8, 32.8, 41.2, 34.4, 6.9), (9, 59, 56.7, 8.6, 4.6), (10, 59.3, 67.2, 8, 6.3)],
                 ["management"] = [(11, 32.8, 70.5, 34.4, 6.3)]
             };
-        string pattern = """<figure>(<img src="images/DEVICE-([a-z]+)\.png"[^>]+>)</figure>""".Replace("DEVICE", mobile ? "android" : "startup");
-        string ratio = mobile ? "screen" : "screen wide";
+        if (slug == "Command-line")
+            pins = new()
+            {
+                ["menu"] = [(1, 4.5, 39.7, 42.5, 5.5)],
+                ["pair"] = [(2, 2.4, 55.1, 38.3, 9.7)],
+                ["reply"] = [(3, 2.2, 73.1, 74.8, 5.7)],
+                ["moonlight"] = [(4, 2.4, 83.4, 62, 6.3)],
+                ["watch"] = [(5, 4.2, 67.2, 91.7, 13.6)],
+                ["network"] = [(6, 2.3, 46.4, 71.5, 8.1)]
+            };
+        string prefix = slug == "Command-line" ? "cli" : mobile ? "android" : "startup";
+        string pattern = """<figure>(<img src="images/DEVICE-([a-z]+)\.png"[^>]+>)</figure>""".Replace("DEVICE", prefix);
+        string ratio = slug == "Command-line" ? "screen wide terminal" : mobile ? "screen" : "screen wide";
         string result = Regex.Replace(html, "(?:" + pattern + @"\s*)+", group =>
             (mobile ? "<div class=\"phone-list\">" : "<div>") + Regex.Replace(group.Value, pattern, image =>
             {

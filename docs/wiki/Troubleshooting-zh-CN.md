@@ -103,7 +103,7 @@
 
 ## 在终端生成邀请
 
-出现 `no_candidates` 表示当前没有可放进邀请的地址。先用 `awaconnect diagnose` 核对网络并尝试可信局域网。出现 `active_invite` 表示邀请还有效，可以继续用原二维码，也可以执行 `awaconnect cancel-pair` 取消。终端二维码显示不完整时，可用以下命令换成图片。请使用尚不存在的文件名，这会作废旧邀请和应答。
+出现 `no_candidates` 表示当前没有可放进邀请的地址。先用 `awaconnect diagnose` 核对网络并尝试可信局域网。出现 `active_invite` 表示邀请还有效，可以继续用原二维码，也可以执行 `awaconnect cancel-pair` 取消。交互终端空间不足时，`pair` 会提示另存当前二维码为 PNG，`pair-wait` 可继续等待。直发和手动回传见[终端图解](Command-line-zh-CN.md)。确定要更换邀请时才用下方命令，文件名必须尚不存在，它会作废旧邀请和应答。
 
 ```bash
 awaconnect pair --replace --png invite.png

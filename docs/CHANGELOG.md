@@ -1,5 +1,17 @@
 # Changelog · 变更记录
 
+## 0.2.1 · 2026-12-29
+
+[Download and upgrade](releases/v0.2.1.md) · [CLI walkthrough](wiki/Command-line.md) · [终端实拍图解](wiki/Command-line-zh-CN.md) · [验证记录](verification/0.2.1.md)
+
+- Run `awaconnect` for a keyboard menu. Monitor per-device rates, RTT, share changes and video queue drops with `watch`. Stream snapshots with `--json`.
+- Wait for a verified pairing request, resume with `pair-wait` and exchange signed replies with `reply`. Scan JPEG and PNG images.
+- Reuse application entries, test Sunshine over the actual listener, start reviewed networks by name and download stable CLI updates on request.
+- 终端可直接打开交互菜单，`watch` 分设备查看流量、通道、延迟、共享变化和串流队列丢弃。可按采样输出 JSON。
+- 独立邀请支持等待、继续核对和应答二维码回传。修复最后一组共享临时撤回后无法自动恢复的问题，保留本机主动停用的选择。
+- `use` 支持复用入口并检查 Sunshine。`network` 按名称预览、启动或关闭网卡。`update` 展示更新说明并可下载和校验附件。
+- Android versionCode 201 · stable manifest 106
+
 ## 0.2.0 · 2026-12-28
 
 [Download and upgrade](releases/v0.2.0.md) · [Phone approval](wiki/Personal-mode.md) · [手机扫码审批](wiki/Personal-mode-zh-CN.md) · [验证记录](verification/0.2.0.md)
@@ -10,7 +22,7 @@
 - 管理手机扫码确认新设备。独立配对可逐台添加，纯 IPv4 跨网时优先交换应答。Windows 和 Linux 便携包从顶层启动。
 - 改善双端随机映射的直连、串流队列和中继起播。新装中心默认启用 QUIC 中继，支持 Docker 端口配置。首页显示每台设备的上下行速率。
 - 家庭网络可选成员互访与优先直连。高级模式增加双栈、受限发现、隔离网桥和公网 IPv4 出口。使用前备份并更新双方的设备服务和界面。
-- AwAUI 0.3.28 · AwAUI.Arc.Primitives 0.3.11 · Android versionCode 200 · stable manifest 104
+- AwAUI 0.3.28 · AwAUI.Arc.Primitives 0.3.11 · Android versionCode 200 · stable manifest 104 (initial), 105 (Windows refresh)
 
 ## 0.1.2 · 2026-12-27
 

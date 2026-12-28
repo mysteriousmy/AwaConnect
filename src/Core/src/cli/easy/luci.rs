@@ -102,6 +102,7 @@ pub(in crate::cli) async fn invoke(root: &Path, method: &str) -> Result<Value> {
                 replace: false,
                 peer: None,
                 fixed: vec![],
+                no_wait: true,
             }
         }
         "accept" => Shortcut::Accept {

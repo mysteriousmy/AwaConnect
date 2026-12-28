@@ -23,8 +23,8 @@
 rid=linux-x64
 dest="artifacts/$rid"
 test ! -e "$dest" && mkdir -p "$dest" || exit 1
-tar -xzf "$PACKAGES/AwaConnect-0.2.0-$rid-server.tar.gz" --strip-components=1 -C "$dest" --wildcards '*/server/*'
-tar -xzf "$PACKAGES/AwaConnect-0.2.0-$rid.tar.gz" -C "$dest"
+tar -xzf "$PACKAGES/AwaConnect-0.2.1-$rid-server.tar.gz" --strip-components=1 -C "$dest" --wildcards '*/server/*'
+tar -xzf "$PACKAGES/AwaConnect-0.2.1-$rid.tar.gz" -C "$dest"
 ```
 
 ## 在两台真实设备上使用

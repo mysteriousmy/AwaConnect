@@ -100,8 +100,22 @@ internal static partial class Lab
             desk.Run("qr", "share", "Moonlight", "--png", serviceQr, "--json");
             var preview = phone.Run("scan", serviceQr, "--json");
             Check(preview.S("preset") == "moonlight" && phone.Status().A("accesses").Length == 0);
-            phone.Run("use", "Desk", "moonlight", "--json");
-            Check(phone.Status().A("accesses").Length == 7);
+            var initial = phone.Run("use", "Desk", "moonlight", "--mode", "direct", "--json");
+            Check(phone.Status().A("accesses").Length == 7 && initial["check"].B("ok") == false);
+            var same = phone.Run("use", "Desk", "moonlight", "--no-check", "--json");
+            Check(same.B("reused") && same.Id() == initial.Id() && same.S("mode") == "direct");
+            string service = desk.Status().A("services")[0].Id();
+            desk.Run("disable", "--id", service);
+            Until(() => phone.Status().A("accesses").All(a => a.B("withdrawn")));
+            desk.Run("enable", "--id", service);
+            Until(() => phone.Status().A("accesses").All(a => a.B("enabled") && !a.B("withdrawn") && !string.IsNullOrEmpty(a.Opt("bound"))));
+            var current = phone.Run("use", "Desk", "moonlight", "--no-check", "--json");
+            Check(current.B("reused") && current.S("mode") == "direct" && current.Id() == initial.Id());
+            phone.Run("disable", "--id", current.Id());
+            Check(phone.Fails("use", "Desk", "moonlight", "--json") == "mapping_paused");
+            Check(phone.Run("use", "Desk", "moonlight", "--resume", "--no-check", "--json").B("resumed"));
+            var snapshot = phone.Run("watch", "Desk", "--count", "1", "--json");
+            Check(snapshot.A("devices").Single().S("name") == "Desk" && snapshot["account"] is null && snapshot["pairExchange"] is null);
             desk.Run("unshare", "Moonlight", "--json");
             Until(() => phone.Status().A("accesses").All(a => a.B("withdrawn") && string.IsNullOrEmpty(a.Opt("bound"))));
             phone.Run("close", "Moonlight", "--json");
@@ -112,6 +126,25 @@ internal static partial class Lab
             var local = phone.Run("use", "Desk", "--json");
             using var stream = Tcp(local.A("addresses")[0].GetValue<string>(), "cli echo");
             Console.WriteLine("Passed CLI startup, stdin, QR invite, cancel, review, seven Moonlight ports, withdrawal and echo");
+        }
+        using (var scope = new Scope())
+        {
+            var (root, desk, phone) = Independent(scope);
+            string offer = Combine(root, "offer.png"), answer = Combine(root, "reply.png");
+            var invitation = desk.Run("pair", "--png", offer, "--json");
+            Check(phone.Fails("reply", offer, "--png", answer, "--json") == "fingerprint_required");
+            Check(phone.Fails("reply", offer, "--fingerprint", new string('0', 64), "--png", answer, "--json") == "pair_mismatch");
+            Check(!File.Exists(answer));
+            var reply = phone.Run("reply", offer, "--fingerprint", invitation.S("fingerprint"), "--png", answer, "--json");
+            desk.Run("pair-import", "--file", answer, "--fingerprint", reply.S("fingerprint"));
+            Check(desk.Status().A("devices").Single().B("trusted"));
+            desk.Run("publish-mesh", "--name", "Home", "--allow", phone.Id);
+            var plan = desk.Run("network", "plan", "Home", "--json");
+            Check(!plan.B("active") && plan.S("approval").Length == 64);
+            Check(desk.Fails("network", "up", "Home", "--json") == "confirmation_required");
+            Check(desk.Fails("network", "up", "Home", "--approve", "wrong", "--json") == "config_changed");
+            Check(desk.Run("network", "ls", "--json").A("networks").Length == 1);
+            Console.WriteLine("Passed manual QR reply and network plan approval checks");
         }
         Case("Pinned login, QR login, manager approval by name and QR", PersonalLogin);
     }

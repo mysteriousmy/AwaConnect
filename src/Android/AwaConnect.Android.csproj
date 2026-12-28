@@ -7,8 +7,8 @@
     <ApplicationTitle>AwaConnect</ApplicationTitle>
     <ApplicationId>org.awaconnect.mobile</ApplicationId>
     <ApplicationId Condition="'$(AwaAndroidRelease)'=='true'">org.awaconnect.client</ApplicationId>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>200</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
+    <ApplicationVersion>201</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)'==''">android-arm64</RuntimeIdentifier>
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>

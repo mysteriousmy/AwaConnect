@@ -11,6 +11,7 @@ AwaConnect 自有代码和资料使用 [MITNC 1.0](LICENSE)。第三方代码、
 | 中心、设备宿主、界面 | .NET 11.0.1、ASP.NET Core、Microsoft.Data.Sqlite 11.0.1、SQLitePCLRaw 3.0.5 | [中心项目](src/Server/AwaConnect.Server.csproj)与各项目的 `packages*.lock.json` |
 | 直连、加密和异步 I/O | Quinn 0.11.12、rustls 0.23.49、aws-lc-rs 1.20.0、Tokio 1.55.0 | [Cargo.lock](Cargo.lock)与 [Agent 清单](src/Core/Cargo.toml) |
 | UI 与平台宿主 | [AwAUI 0.3.28](https://github.com/AwAUI/AwAUI/tree/78be1fc0097afdde847508f731ac90a6a637555c)，包含同版本的本地化组件 | [共享 UI](src/UI/AwaConnect.UI.csproj)、[上游许可](licenses/AwAUI.txt) |
+| 终端菜单与图片识别 | console 0.16.8、jpeg-decoder 0.3.2、png、quircs、qrcodegen | [Cargo.lock](Cargo.lock) 与发行包中的 `THIRD-PARTY-NOTICES.txt` |
 | 独立配对二维码 | [ZXing.Net 0.16.11](https://www.nuget.org/packages/ZXing.Net/0.16.11)，仅客户端本地编码和识别 | Apache-2.0，见[共享 UI 依赖锁](src/UI/packages.lock.json)与随包清单 |
 | 组件与图标 | [AwAUI.Arc.Primitives、AwAUI.Arc.Core 0.3.11](https://github.com/AwAUI/AwA.Arc/tree/7ea57ed2a768c471603a44ec62519c1b2a040cc7) | [许可](licenses/AwA.Arc.txt)与下方说明 |
 | 字体 | Noto Sans CJK SC、Noto Sans Mono CJK SC 2.004，已修改并重命名的子集 | [SIL OFL 1.1](src/Browser/wwwroot/fonts/OFL.txt)、[原文件摘要和子集脚本](scripts/AwaConnect.Build/FontSubset.cs) |

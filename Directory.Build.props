@@ -8,7 +8,7 @@
     <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=/_/src/</PathMap>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <AnalysisLevel>latest</AnalysisLevel>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Authors>AwaConnect contributors</Authors>
   </PropertyGroup>
   <!-- The two Android packages have different launcher resources. Keep their

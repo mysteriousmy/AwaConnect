@@ -14,19 +14,21 @@
 
 「应用更新 → 检查更新」会查询 GitHub 的最新正式版。开启自动检查后，界面打开期间每天检查一次。有新版时可选下载或进入发布页挑选安装包。不会自动替换正在传输的后台。不希望连接 GitHub 时可以关闭自动检查。
 
-命令行使用 `awaconnect updates`。例如执行 `awaconnect download --target linux-x64-cli.tar.gz --out update.tar.gz`，会把 Linux x64 命令行包保存为新文件，检查大小和 GitHub 提供的 SHA-256。运行前还建议独立验签。
+终端执行 `awaconnect update --check` 查看当前版本、最新正式版和更新说明。执行 `awaconnect update` 有新版时可选择下载。Linux 用 `awaconnect update --out update.tar.gz`，Windows 和 macOS 用 `awaconnect update --out update.zip` 保存本平台的 CLI 包。桌面版可指定完整附件类型，例如 `--target win-x64.zip`。命令检查长度和 GitHub 提供的 SHA-256，安装前请单独验证发布者签名。
+
+[终端菜单和持续监测](Command-line-zh-CN.md)沿用后台的自动检查开关和每日限制。使用 `awaconnect preferences --auto-update false` 关闭自动检查，仍可主动运行 `update`、`updates` 和 `download`。命令行不会自动安装或重启服务。
 
 在 Arch 上可以使用 `--target linux-x64.pkg.tar.zst` 或 `--target linux-arm64.pkg.tar.zst`。从使用旧文件名的版本升级时，如果界面没有匹配的下载链接，请使用[下载页](https://mysteriousmy.github.io/AwaConnect/downloads-zh-CN.html)。
 
 ## 验证发布者
 
-通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.0 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
+通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.1 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
 
 请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 `-x` 明确指定下载的签名文件。
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.2.0-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.1-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 

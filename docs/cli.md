@@ -4,13 +4,26 @@
 
 **只装 CLI 就能和手机配对、共享应用、收取对端的共享、管理授权和查看状态。** 两端可以分别使用图形界面、命令行或同一个设备上的两种操作方式。命令行直接调用后台，日常使用无须启动浏览器。
 
+## 交互终端速查
+
+[六张实拍图解](wiki/Command-line-zh-CN.md)演示配对、串流与网卡操作。v0.2.1 起，直接运行 `awaconnect` 或 `awaconnect menu` 打开菜单。用 ↑ ↓ 或 j / k 选择，按回车执行，Esc 或 q 返回。首次使用可按提示启动设备服务。只有输入和输出都连接交互终端才会自动进入菜单。重定向、管道、`TERM=dumb` 或 `--json` 保持原来的 `ls` 行为。脚本建议显式写命令。
+
+| 我要做什么 | 用什么 |
+| --- | --- |
+| 给手机出一张码、继续等待确认 | `pair`、`pair-wait` |
+| 扫码与回传应答 | `scan invite.jpg`、`reply invite.jpg --png reply.png` |
+| 打开或恢复应用入口 | `use Desk Moonlight`、`use Desk Moonlight --resume` |
+| 观察流量、当前通道与通知 | `watch` 或 `watch Desk` |
+| 启动已添加的虚拟网络 | `network ls`、`network up Home`、`network down Home` |
+| 看正式版更新说明并选择下载 | `update` 或 `update --check` |
+
 ## 找到正确的程序
 
 | 安装方式 | 命令位置 |
 | --- | --- |
 | CLI 独立包 | 解压后的 `./awaconnect`，Windows 为 `.\awaconnect.exe` |
 | Linux deb、pacman 安装 | `awaconnect`，图形界面用 `awaconnect-ui` |
-| AppImage | `./AwaConnect-0.2.0-linux-x64.AppImage cli`，ARM64 选择对应文件 |
+| AppImage | `./AwaConnect-0.2.1-linux-x64.AppImage cli`，ARM64 选择对应文件 |
 | Linux 桌面归档 | `./agent/awaconnect` |
 | Windows 桌面归档 | `.\agent\awaconnect.exe` |
 | macOS | `/Applications/AwaConnect.app/Contents/Helpers/awaconnect` |
@@ -31,9 +44,9 @@ awaconnect share --help
 
 ## 路线一 · 没有中心，电脑用命令行，手机扫码
 
-1. **电脑**运行 `awaconnect pair`。把终端拉宽，保持等宽字符、完整留白。如果终端太窄，改用下面的 PNG 方式，两种方式选一个。邀请有效 10 分钟。`--days` 决定配对成功后有效 1、7 或 30 天，默认 7 天。
+1. **电脑**运行 `awaconnect pair`。终端空间不足时，输入新文件路径保存 PNG，或调整窗口后回车显示原二维码。显式导出见下方示例。邀请有效 10 分钟。`--days` 决定配对成功后有效 1、7 或 30 天，默认 7 天。
 2. **手机**打开「我的设备 → 独立配对」扫码，或在识别二维码页面选择图片。确认邀请来自自己的电脑，有公网 IPv6 路径时点「发送配对请求」。仅 IPv4 时优先生成应答并发回电脑，按[手动交换文件](personal.md#手动交换文件)核验并跳过第 3 步。同一可信 Wi-Fi 下也可点「尝试直接发送」继续第 3 步。已有中心身份时先切换到独立配对。
-3. **电脑**执行 `awaconnect ls`。两端显示的 8 位十六进制配对码必须完全一样。按实际值运行 `awaconnect accept 你的配对码`。不一致用 `awaconnect cancel-pair`，绝不要照抄陌生人发来的数字。
+3. **电脑**的交互式 `pair` 自动等待。核对对方名称和 8 位十六进制配对码，一致才输入对端显示的码，`n` 拒绝，直接回车稍后处理。Ctrl+C 离开，`awaconnect pair-wait` 继续。使用 `--no-wait`、`--png`、`--out`、`--json` 或重定向时只生成邀请。此时可用 `pair-wait` 或 `ls` 核对，确认一致再运行 `awaconnect accept 你的配对码`。不一致用 `awaconnect cancel-pair`。
 4. 再次执行 `awaconnect ls`，记下设备名。配对本身没有开放任何服务。假设手机名叫 `Phone`，下一步只给它共享。
 
 ```bash
@@ -47,7 +60,12 @@ awaconnect ls
 
 手机收到「可用服务」后点「一键连接」。看到「本机入口」就绪，打开 Moonlight 手动添加 `127.0.0.1:47989`，按 Sunshine 的要求完成 PIN 配对。电脑必须已安装并运行 Sunshine。保持手机上的 AwaConnect 后台活动。手机返回桌面后断连可看[后台设置](personal.md#android-切到-moonlight-后连不上)。
 
-如果只有电脑终端没有摄像头，可在对端传来图片后执行 `awaconnect scan invite.png`。默认只预览。先从邀请方屏幕独立核对完整指纹，再决定如何应答。如果提示没有共同公网 IPv6，把下方第二条命令换成 `awaconnect pair-import --file invite.png --fingerprint "$checked_fingerprint" --out reply.awapair`，把生成的应答私下交给邀请方。不能自动到达时，按[两次文件交换](personal.md#手动交换文件)手动配对。两台设备仍需要可达路径。重新生成前用 `cancel-pair`，也可以有意使用 `pair --replace` 作废旧邀请。
+访问端可用 `awaconnect scan invite.png` 预览。核对邀请方显示的完整指纹，根据提示选择以下一种方式。
+
+- 双方有可达公网 IPv6，或处于同一可信局域网，可执行 `awaconnect scan invite.png --send`。交互时按提示输入完整指纹。要立即返回可附加 `--no-wait`。自动请求超时且仍处在未送达状态时，`awaconnect reply --png reply.png` 会确认是否在本机接受并导出应答。
+- 纯 IPv4 跨网，优先执行 `awaconnect reply invite.png --png reply.png --out reply.awapair`，把任一应答文件私下交回。邀请方离开等待，执行 `awaconnect scan reply.png`，与访问端核对完整的**应答指纹**，再执行 `awaconnect pair-import --file reply.png --fingerprint "$reply_fp"`。脚本对邀请和应答都必须传入各自已核实的完整指纹。详细过程见[手动交换文件](personal.md#手动交换文件)。
+
+配对后仍需可达路径。重新生成前用 `cancel-pair`，也可用 `pair --replace` 作废旧邀请。例子里的 `checked_fingerprint` 来自独立核对。脚本发送后，邀请方需要完成审批。
 
 ```bash
 # 在收到邀请的第二台电脑操作
@@ -107,11 +125,31 @@ awaconnect unshare Notes
 ```
 
 - `--to` 必填。设备重名时用唯一的设备 ID 前缀，至少 8 个字符。服务重名同理。只剩一个可用服务时可执行 `awaconnect use Desk`。`--port` 适用于单端口或 RDP，Moonlight 保留原有端口组合。
+- `use` 读取最新共享目录。相同授权且监听正常时复用本机入口，不指定 `--mode` 时沿用已保存的连接方式。对端恢复同一授权后，自动尝试恢复先前已启用的应用端口。手动停用仍需确认。脚本先检查 `mapping_paused`，只在确实需要恢复时传入 `--resume`。
+- `use Desk Moonlight` 默认通过本机入口验证 Sunshine，`--no-check` 跳过。JSON 顶层 `ok` 表示映射是否成功，`data.reused`、`data.resumed` 区分复用与恢复，`data.check.ok` 表示应用检测结果，失败原因见 `data.check.error`。响应成功后可读 `data.check.data.elapsedMs`。检测失败不会删除入口。
 - 在访问端用 `awaconnect status` 找到 `data.accesses` 中 Moonlight 本机入口的 `id`，执行 `awaconnect check-moonlight --id <入口ID>`。它使用同组的本机回环映射访问 47989 的 `/serverinfo`，成功时返回 `http` 和 `elapsedMs`。最近一次传输路径和协议可在 `data.attempts` 中查看。整个检查不保存主机信息，也不会发起配对或串流。
 - 预设有 `ssh`、`rdp`、`moonlight`、`http`、`https`、`vnc`、`smb` 和 `minecraft`。自定义转发使用 `tcp://IP:端口` 或 `udp://IP:端口`。目标是共享端能访问的地址。使用 HTTPS 时保留正确的服务名和证书校验。SSH 初次使用时仍要核对主机密钥。
 - `--for 30m`、`--for 2h` 或 `--for 7d` 让共享到期。也可以指定绝对时间 `--expires`，单位是 Unix 秒。省略表示无预设截止时间，仍受配对、证书及授权限制。
 - 在中心模式，可另用 `--offline-days 1`、`7` 或 `30` 为选中的设备授权离线直连。仅在信任的设备间使用。已配置的共享可用 `offline --id "$id" --peer "$peer" --days 0` 撤销离线授权。中心不可达时设备可能要到截止时间才收到撤销。需要立即停止时，在共享端停用。
 - `close` 关闭接收端入口，`unshare` 撤回发布端的整组共享。撤销经完整目录确认后另一端会释放监听。CLI 用户再次运行 `ls` 查看变化。收到共享提示不会静默开放监听。
+
+## 监测流量与共享变更
+
+```bash
+awaconnect watch
+awaconnect watch Desk
+awaconnect watch Desk --count 6 --interval 2 --json
+```
+
+默认每秒一次，`--interval` 支持 1 到 60 秒。`--count` 包含首次采样。交互监测按回车退出，也可 Ctrl+C。一次最多保留最近 60 次有效速率采样，按窗口宽度展示，图形各自按峰值缩放，比较大小请看速率数字。未得到两次连续读数时显示横线。设备筛选不改变总量。监测读取本机状态，不创建新的应用连接。
+
+JSON 每行一份快照，首次和计数回退时相应速率为空。所有速率均为字节每秒。`data.sampleMs` 为实际采样间隔，`data.totals` 和 `data.devices[].traffic` 中的 `received`、`sent` 是累计字节，`downBps` 和 `upBps` 是速率。`data.devices[]` 含路径、协议、地址族、`rttUs` 和业务连接数。没有可测的活动会话时部分字段为空。
+
+`data.events` 中 `share` 表示共享新增、撤回或变化，`videoDrops` 表示本次采样内已观察到的同设备视频会话新增至少 12 个队列丢弃。它们是采样间的状态变化，短时间多次变更可能合并。对端共享变更后用 `awaconnect ls Desk` 核对实际列表。
+
+## 按名称控制虚拟网卡
+
+在已有网络上使用 `network plan Home` 查看计划，`network up Home` 核对并启动，`network down Home` 断开且保留配置。重名用唯一 ID 前缀。同一发布端同名多成员网络会展示其关联链路。脚本取 `network plan Home --json` 中的 `data.approval`，审阅同一结果中的计划、所有成员及路由，再执行 `network up Home --approve "$reviewed_digest" --json`。配置或进程变化后需要重新审阅。该摘要不能替代系统权限。Linux 出口使用者计划和启动时都需传同一个 `--exit-uid`。OpenWrt 使用[路由器管理员流程](network.md#openwrt-上一次启动和开机恢复)。
 
 ## 二维码与脚本
 
@@ -125,7 +163,7 @@ awaconnect unshare Notes
 | 传统加入邀请 | `qr invite 家庭.awainvite` | 预览并核对后用 `join` |
 | 辅助节点 | `qr helper` | `scan 节点.png` 预览，按[独立寻址](personal.md#可选的独立辅助节点)配置 |
 
-所有 `qr` 命令均可加 `--png 新文件名`。`scan -` 支持从标准输入读取二维码内容，`--out` 将识别文本另存到私有文件。不要把真实二维码上传到在线解码器、工单或群聊。终端负责显示码和解码图片，实时摄像头扫描用手机。
+所有 `qr` 命令均可加 `--png 新文件名`。`scan` 支持 PNG、JPEG 和原始文本。`scan -` 支持从标准输入读取图片或二维码内容，例如 `wl-paste --type image/png | awaconnect scan -`。图片最大 8 MiB，单边不超过 8192 像素，总像素不超过 1280 万，建议只保留一个码。`--out` 将识别文本另存到私有文件。不要把真实二维码上传到在线解码器、工单或群聊。终端负责显示码和解码图片，实时摄像头扫描用手机。
 
 ## 连接策略与维护
 
@@ -136,6 +174,10 @@ awaconnect paths --transport tcp --punch true
 awaconnect paths --transport relay --carrier h2
 awaconnect preferences --theme ocean --dark false --reduced true
 awaconnect preferences --auto-update false
+awaconnect update --check
+awaconnect update
+awaconnect update --out ./client-update.tar.gz
+# 也可继续使用原有命令
 awaconnect updates
 awaconnect download --target linux-x64-cli.tar.gz --out ./client-update.tar.gz
 # 如果使用 Arch Linux，也可按架构获取 pacman 包
@@ -145,7 +187,7 @@ awaconnect diagnose
 
 每行可单独使用。固定协议影响新连接。仅 TCP 时，独立配对两端都需允许 TCP。已有加密通道可同步当前监听端口，双方允许时可尝试同时打开。没有可用地址时在可信局域网开启 `paths --lan true`、配置辅助节点，或用 `pair --peer` 更新地址。强制 TCP 不会把应用流量改走 QUIC。详见[排障](wiki/Troubleshooting-zh-CN.md)。
 
-更新命令从 GitHub 最新正式版获取文件。`download` 检查文件长度和 GitHub 提供的 SHA-256，拒绝覆盖文件，不执行安装。另用[独立签名验证](release.md)确认发布者。
+`update --check` 仅查看 GitHub 正式版。`update` 在发现新版时提示下载，`--out` 显式保存到新文件，默认选择本平台 CLI 包，`--target` 可指定其他附件。主菜单和持续交互监测沿用自动检查开关及后台的每日检查限制。脚本和普通状态查询不会触发自动检查。`download` 检查文件长度和 GitHub 提供的 SHA-256，拒绝覆盖文件，不执行安装。另用[独立签名验证](release.md)确认发布者。
 
 ## 查看中心模式的 IPv4 打洞过程
 
@@ -210,6 +252,17 @@ awaconnect paths --stun off
 
 支持协调的辅助节点会按需协商临时端口，默认最多额外尝试两组。设备和节点版本不同时，仍能使用双方都支持的寻址能力。纯文件交换没有在线协调端，已开启自动探测的设备会在确认后的短时间内使用同一份签名资料重试，额外预算最多两组。关闭自动探测后，自建 STUN 仍只按手动配置使用。
 
+## 给独立 CLI 包补充本机 Web 控制台
+
+如果只在终端使用，可以省略 Web 资源。需要浏览器管理时，用 `awaconnect update --target web.zip --out AwaConnect-0.2.1-web.zip` 获取独立资源包。先用 `update --check` 确认正式版仍是 0.2.1。后续版本请使用匹配的后台与资源，并替换文件名。按[发行说明](release.md)验签，解压，将其中包含 `index.html` 的 `wwwroot` 目录放在设备服务可执行文件旁，保持权限只允许受信用户修改。安排空闲时段重启后台后，执行以下命令。
+
+```bash
+awaconnect web-enable --port 18562
+awaconnect web-code
+```
+
+本机浏览器打开 `http://127.0.0.1:18562/`，使用 `data.code` 登录。不要分享一次性登录码。结束后运行 `awaconnect web-disable`。高级用法可为前台 `run` 提供 `--web-root` 绝对路径。OpenWrt 请用[对应的 Web 附加包](wiki/OpenWrt-zh-CN.md)。
+
 ## 开机启动和永久入站规则
 
 用 `awaconnect system` 同时查看三项状态。每个命令使用同一系统账号和数据目录。参阅[桌面与 CLI 图文教程](wiki/System-service-zh-CN.md)。
@@ -228,7 +281,7 @@ awaconnect paths --stun off
 | 注册与信任 | `center`、`login-card`、`login`、`review`、`transfer`、`inspect`、`join`、`trust`、`untrust` |
 | 发布与授权 | `publish`、`preset`、`permit`、`sharing`、`offline`、`enable`、`disable`、`remove` |
 | 导出、导入与更新映射 | `export`、`preview`、`attach`、`edit`、`discover`、`connect`、`routes-export`、`routes-import` |
-| 虚拟网卡与多节点 | `publish-network`、`publish-mesh`、`network-plan`、`adapter`、`network-down`，见[按平台操作](network.md) |
+| 虚拟网卡与多节点 | `publish-network`、`publish-mesh`、`network`、`network-plan`、`adapter`、`network-down`，见[按平台操作](network.md) |
 | 寻址与辅助节点 | `gateway`、`paths`、`helper-init`、`helper-card`、`helper-preview`、`helper` |
 | 本机 Web 控制台 | `web-enable`、`web-code`、`web-lock`、`web-disable`，需安装 Web 静态资源 |
 | 本机身份 | `switch-network`、`reset`，执行前[核对指纹和配置版本](personal.md#在本机切换网络) |

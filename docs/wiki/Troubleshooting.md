@@ -103,7 +103,7 @@ When asking for help include versions, OS, mode, recent network changes and the 
 
 ## QR invitations in a terminal
 
-With `no_candidates`, the agent has no address to offer. Check the network using `awaconnect diagnose` and try a trusted LAN. With `active_invite`, use the current invitation or run `awaconnect cancel-pair`. If the QR is clipped, replace it with a PNG using an unused filename. This invalidates the old invitation and response.
+With `no_candidates`, the agent has no address to offer. Check the network using `awaconnect diagnose` and try a trusted LAN. With `active_invite`, use the current invitation or run `awaconnect cancel-pair`. In an interactive terminal `pair` now offers to save the same code as a private PNG when space is tight. Use `pair-wait` to resume. If you need to replace an invitation deliberately, choose a new filename. The command below invalidates the previous invitation and response. See the [illustrated terminal guide](Command-line.md) for direct and manual replies.
 
 ```bash
 awaconnect pair --replace --png invite.png

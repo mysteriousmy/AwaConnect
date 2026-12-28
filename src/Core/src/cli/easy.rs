@@ -1,7 +1,14 @@
 //! Human shortcuts use exactly the same authenticated local IPC and
 //! optimistic config tags as the desktop. Legacy commands stay JSON-first.
+mod live;
 #[cfg(target_os = "linux")]
 pub(super) mod luci;
+mod menu;
+#[cfg(not(target_os = "android"))]
+mod network;
+mod open;
+mod pairing;
+mod upgrade;
 use super::{Action, Mode, PathBuf, SocketAddr, local, qr};
 use crate::{
     catalog::Preset,
@@ -21,6 +28,10 @@ use tokio::time::{sleep, timeout};
 
 pub(super) const GUIDE: &str = "AwaConnect   /   快速开始
 
+  awaconnect                               Menu              交互菜单
+  awaconnect watch                         Live dashboard    实时监测
+  awaconnect network up Home               Review adapter    核对并启动网卡
+  awaconnect update                        Check release     检查更新
   awaconnect start --name Desk             Start the agent   启动后台
   awaconnect ls                            Show my devices   设备与入口
   awaconnect pair                          Show pairing QR   显示配对二维码
@@ -48,6 +59,37 @@ pub(super) enum Shortcut {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Interactive terminal menu. Never reads redirected input.
+    Menu {},
+    /// Monitor rates, peers, session health, pairing and share changes. JSON prints one snapshot per line.
+    Watch {
+        /// Optional exact device name or unique ID prefix.
+        device: Option<String>,
+        /// Seconds between samples. Rates are based on actual elapsed time.
+        #[arg(long, default_value_t=1, value_parser=clap::value_parser!(u64).range(1..=60))]
+        interval: u64,
+        /// Stop after this many snapshots (including the baseline).
+        #[arg(long, value_parser=clap::value_parser!(u64).range(1..))]
+        count: Option<u64>,
+    },
+    /// Check the stable release and show changes. Downloads require confirmation or an explicit --out.
+    Update {
+        /// Only check the version. No download prompt.
+        #[arg(long, conflicts_with = "out")]
+        check: bool,
+        /// Save a verified download to a new file. Never installs it.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Package target. By default choose this platform's CLI, or the router build.
+        #[arg(long)]
+        target: Option<String>,
+    },
+    #[cfg(not(target_os = "android"))]
+    /// Manage virtual networks by name. Review the exact plan before raising privileges.
+    Network {
+        #[command(subcommand)]
+        command: network::Network,
+    },
     /// Show devices, local entries, pending approvals and connection state.
     #[command(visible_alias = "devices")]
     Ls {
@@ -74,13 +116,33 @@ pub(super) enum Shortcut {
         /// Optional fixed UDP endpoints, e.g. 203.0.113.5:51820.
         #[arg(long, value_delimiter = ',')]
         fixed: Vec<SocketAddr>,
+        /// Print and return immediately. Default when exporting, piping or using --json.
+        #[arg(long)]
+        no_wait: bool,
     },
-    /// Check a PNG or text file (or - for stdin). No mutation unless explicitly requested.
+    /// Resume an interactive pairing, including a pending incoming request.
+    PairWait {},
+    /// Accept a verified offer and return a reply. Without a file, finish a timed-out automatic request.
+    Reply {
+        file: Option<PathBuf>,
+        /// Full offer fingerprint, or the pending reply fingerprint after a timeout.
+        #[arg(long)]
+        fingerprint: Option<String>,
+        /// Save the signed reply before showing its QR.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        png: Option<PathBuf>,
+    },
+    /// Check a PNG, JPEG or text file (or - for stdin). No mutation unless explicitly requested.
     Scan {
         file: PathBuf,
         /// After verifying the invitation fingerprint, send an automatic pairing request.
         #[arg(long, group = "scan_operation")]
         send: bool,
+        /// Submit without waiting in the terminal.
+        #[arg(long, requires = "send")]
+        no_wait: bool,
         /// Full fingerprint from the other device, not a prefix.
         #[arg(long, requires = "send")]
         fingerprint: Option<String>,
@@ -137,8 +199,15 @@ pub(super) enum Shortcut {
         /// Optional loopback port for a single service or RDP. Multi-port presets retain their ports.
         #[arg(long)]
         port: Option<u16>,
-        #[arg(long,value_enum,default_value_t=Mode::Auto)]
-        mode: Mode,
+        /// Preserve the existing entry's rule by default. New entries use auto.
+        #[arg(long, value_enum)]
+        mode: Option<Mode>,
+        /// Explicitly enable a manually paused entry.
+        #[arg(long)]
+        resume: bool,
+        /// Create the Moonlight listener without contacting Sunshine.
+        #[arg(long)]
+        no_check: bool,
     },
     /// Display a terminal QR or write a PNG for a typed item.
     Qr {
@@ -204,6 +273,19 @@ fn duration_seconds(input: &str) -> std::result::Result<u64, String> {
         .ok_or_else(error)
 }
 
+pub(super) fn interactive() -> bool {
+    std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal()
+        && std::env::var_os("TERM").is_none_or(|term| term != "dumb")
+}
+fn confirm(message: &str) -> Result<()> {
+    ensure!(interactive(), "confirmation_required");
+    eprint!("{message} [y/N] ");
+    let mut s = String::new();
+    std::io::stdin().read_line(&mut s)?;
+    ensure!(matches!(s.trim(), "y" | "Y" | "yes" | "YES"), "cancelled");
+    Ok(())
+}
 fn field<'a>(data: &'a Value, name: &str) -> Result<&'a str> {
     data[name]
         .as_str()
@@ -565,33 +647,46 @@ fn present(
     display(&data)?;
     Ok(None)
 }
-fn emit(mut data: Value, raw: &str, png: Option<&Path>, json: bool) -> Result<Option<Value>> {
+fn emit(
+    mut data: Value,
+    raw: &str,
+    png: Option<&Path>,
+    json: bool,
+    prompt: bool,
+) -> Result<Option<Value>> {
     let text = qr::pack(raw)?;
-    if !json || png.is_some() {
-        qr::emit(&text, png)?;
-    }
+    let saved = if let Some(file) = png {
+        qr::emit(&text, Some(file))?;
+        true
+    } else if !json && prompt && interactive() {
+        qr::interactive(&text)?
+    } else {
+        if !json {
+            qr::emit(&text, None)?;
+        }
+        false
+    };
     if json && png.is_none() {
         data["qr"] = json!(text);
     }
-    data["png"] = json!(png.is_some());
+    data["png"] = json!(saved);
     present(data, json, |v| {
-        if png.is_some() {
+        if saved {
             println!("PNG saved / 二维码已保存");
         }
         if let Some(hash) = v["fingerprint"].as_str() {
-            println!("Fingerprint / 指纹   {hash}");
+            if interactive() && console::Term::stdout().size().1 < 86 {
+                println!("Fingerprint / 指纹\n{hash}");
+            } else {
+                println!("Fingerprint / 指纹   {hash}");
+            }
         }
-        if v["kind"] == "offer" && v["preferReply"] == true {
-            println!(
-                "No common public IPv6 / 未检测到双方都有公网 IPv6。核对指纹后请将应答文件或二维码发回邀请设备。"
-            );
-            println!(
-                "awaconnect pair-import --file <file> --fingerprint <fingerprint> --out reply.awapair"
-            );
-        } else if v["kind"] == "offer" {
-            println!(
-                "Scan, then compare the code / 扫码后运行 awaconnect ls 核对配对码，再用 awaconnect accept <code> 确认"
-            );
+        if v["kind"] == "offer" && v["ticket"].is_null() {
+            println!("Return a reply QR or file / 请对方回传应答二维码或文件");
+        } else if v["kind"] == "offer" && !prompt {
+            println!("After a direct request / 收到请求后执行   awaconnect pair-wait");
+        } else if v["kind"] == "reply" {
+            println!("Return this reply / 请将应答交给邀请设备导入");
         }
         Ok(())
     })
@@ -606,13 +701,29 @@ async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -
     let managed = retry && status["personal"]["traversalRetries"].is_u64();
     let action = Action::Discover { id, mode, retry };
     let mut round = 0;
+    let started = std::time::Instant::now();
+    let live = !json && interactive() && std::io::stderr().is_terminal();
     timeout(Duration::from_secs(30), async {
         loop {
             round += 1;
             if !json {
-                eprintln!("Connecting / 正在尝试连接  {round} · 30 s");
+                eprintln!("Connecting / 正在尝试连接  {round} · 剩余 {} s",30u64.saturating_sub(started.elapsed().as_secs()));
             }
-            match call(root, &action).await {
+            let fetching=call(root,&action);
+            tokio::pin!(fetching);
+            let response=loop {
+                tokio::select!{
+                    result=&mut fetching=>break result,
+                    _=sleep(Duration::from_secs(1)),if live=>{
+                        let pending=30u64.saturating_sub(started.elapsed().as_secs());
+                        let term=console::Term::stderr();
+                        let _=term.clear_last_lines(1);
+                        let label=if retry{"IPv4 coordination / 正在协调打洞"}else{"Connecting / 正在建立连接"};
+                        eprintln!("{label}  ·  {round}  ·  剩余 {pending} s");
+                    }
+                }
+            };
+            match response {
                 Err(e)
                     if !managed
                         && matches!(
@@ -679,13 +790,22 @@ fn show_offers(v: &Value) -> Result<()> {
 }
 
 fn connected(v: &Value) -> Result<()> {
-    if v["adapter"] == true {
+    if v["adapter"] == true && cfg!(feature = "router") {
         println!(
-            "Review network / 核对网卡配置   awaconnect network-plan --id {}",
+            "Router admin review / 管理员核对网卡   awa-network show {}",
+            field(v, "id")?
+        );
+    } else if v["adapter"] == true {
+        println!(
+            "Review & start / 核对并启动   awaconnect network up {}",
             field(v, "id")?
         );
     } else {
-        println!("Ready / 本机入口已就绪");
+        if v["reused"] == true {
+            println!("Reused / 已复用本机入口");
+        } else {
+            println!("Ready / 本机入口已就绪");
+        }
         for addr in rows(&v["addresses"]) {
             if let Some(addr) = addr.as_str() {
                 println!("  {}", safe(addr));
@@ -725,13 +845,33 @@ pub(super) fn invitation(text: &str) -> Result<model::Invitation> {
 async fn scan(
     root: &Path,
     file: PathBuf,
-    send: bool,
+    delivery: Option<bool>,
     fingerprint: Option<String>,
     apply: bool,
     out: Option<PathBuf>,
     json: bool,
 ) -> Result<Option<Value>> {
-    let raw = qr::read(&file)?;
+    scan_text(
+        root,
+        qr::read(&file)?,
+        delivery,
+        fingerprint,
+        apply,
+        out,
+        json,
+    )
+    .await
+}
+async fn scan_text(
+    root: &Path,
+    raw: String,
+    delivery: Option<bool>,
+    fingerprint: Option<String>,
+    apply: bool,
+    out: Option<PathBuf>,
+    json: bool,
+) -> Result<Option<Value>> {
+    let send = delivery.is_some();
     if let Some(path) = out {
         // Explicit conversion to a private file, not an IPC operation.
         let body = if let Some(code) = raw.strip_prefix("awainvite1.") {
@@ -749,13 +889,23 @@ async fn scan(
     }
     let data = if raw.starts_with("awapair1.") {
         ensure!(!apply, "invalid_request");
-        let view = crate::pairing::inspect(&raw)?;
+        let mut view = crate::pairing::inspect(&raw)?;
+        // Without a running agent, preview using the local routes. Otherwise
+        // honor the profile's explicit advertised interfaces just like the UI.
+        if view["kind"] == "offer"
+            && root.exists()
+            && let Ok(local) = call(
+                root,
+                &Action::PairInspect {
+                    document: raw.clone(),
+                },
+            )
+            .await
+        {
+            view = local;
+        }
         if send {
-            let hash = fingerprint.context("fingerprint_required")?;
-            ensure!(
-                view["kind"] == "offer" && view["fingerprint"] == hash,
-                "pair_mismatch"
-            );
+            let hash = pairing::verify_offer(&view, fingerprint, json || delivery == Some(false))?;
             let answer = call(
                 root,
                 &Action::PairSend {
@@ -765,7 +915,8 @@ async fn scan(
                 },
             )
             .await?;
-            return present(answer, json, |reply| {
+            let ticket = answer["ticket"].as_str().map(str::to_owned);
+            let result = present(answer, json, |reply| {
                 let hash = field(reply, "fingerprint")?;
                 ensure!(model::is_hex(hash, 64), "invalid_response");
                 println!(
@@ -774,7 +925,15 @@ async fn scan(
                     hash[4..8].to_uppercase()
                 );
                 Ok(())
-            });
+            })?;
+            if !json
+                && delivery == Some(true)
+                && interactive()
+                && let Some(ticket) = ticket
+            {
+                return pairing::wait(root, &ticket).await;
+            }
+            return Ok(result);
         }
         view
     } else if raw.starts_with("awa1.") || raw.starts_with("awa2.") {
@@ -879,8 +1038,21 @@ async fn scan(
             }
         }
         if v["kind"] == "offer" {
+            if v["preferReply"] == true {
+                println!(
+                    "No common public IPv6 / 未检测到双方都有公网 IPv6。核对指纹后请回传应答二维码或文件。"
+                );
+                println!("  awaconnect reply <file> --fingerprint <fingerprint> --png reply.png");
+                println!(
+                    "Same LAN or reachable endpoint only / 同一局域网或有可达入口时也可尝试直发"
+                );
+            }
             println!(
                 "Verify first / 核对后执行   awaconnect scan <file> --send --fingerprint <fingerprint>"
+            );
+        } else if matches!(v["kind"].as_str(), Some("reply" | "answer" | "addresses")) {
+            println!(
+                "Verify first / 核对后执行   awaconnect pair-import --file <file> --fingerprint <fingerprint>"
             );
         }
         Ok(())
@@ -957,6 +1129,36 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
     match cmd {
         #[cfg(not(target_os = "android"))]
         Shortcut::Start { name } => return present(start(root, name).await?, json, summary),
+        Shortcut::Watch {
+            device,
+            interval,
+            count,
+        } => return live::watch(root, device, interval, count, json).await,
+        Shortcut::Menu {} => {
+            ensure!(!json && interactive(), "confirmation_required");
+            menu::run(root).await?;
+            return Ok(None);
+        }
+        Shortcut::Update { check, out, target } => {
+            return upgrade::run(root, check, out, target, json).await;
+        }
+        #[cfg(not(target_os = "android"))]
+        Shortcut::Network { command } => return network::run(root, command, json).await,
+        Shortcut::PairWait {} => {
+            ensure!(!json && interactive(), "confirmation_required");
+            let st = status(root).await?;
+            return pairing::wait(
+                root,
+                st["pairExchange"]["ticket"].as_str().context("not_ready")?,
+            )
+            .await;
+        }
+        Shortcut::Reply {
+            file,
+            fingerprint,
+            out,
+            png,
+        } => return pairing::reply(root, file, fingerprint, out, png, json).await,
         Shortcut::Request {} => {
             let mut raw = zeroize::Zeroizing::new(Vec::new());
             std::io::stdin().take(65537).read_to_end(&mut raw)?;
@@ -985,10 +1187,22 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
         Shortcut::Scan {
             file,
             send,
+            no_wait,
             fingerprint,
             apply,
             out,
-        } => return scan(root, file, send, fingerprint, apply, out, json).await,
+        } => {
+            return scan(
+                root,
+                file,
+                send.then_some(!no_wait),
+                fingerprint,
+                apply,
+                out,
+                json,
+            )
+            .await;
+        }
         Shortcut::Qr { kind, item, png } => {
             let raw = match kind {
                 Kind::Pair => {
@@ -1037,7 +1251,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
                     field(&call(root, &action).await?, "card")?.to_owned()
                 }
             };
-            return emit(json!({}), &raw, png.as_deref(), json);
+            return emit(json!({}), &raw, png.as_deref(), json, true);
         }
         _ => {}
     }
@@ -1138,27 +1352,25 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             service,
             mode,
             port,
+            resume,
+            no_check,
         } => {
             let id = peer(&st, &device)?;
-            let catalog = list(root, &st, id, mode, json).await?;
+            let settings = open::Options {
+                mode,
+                port,
+                resume,
+                no_check,
+                json,
+            };
+            let discovery =
+                mode.unwrap_or_else(|| open::discovery_mode(&st, &id, service.as_deref()));
+            let catalog = list(root, &st, id.clone(), discovery, json).await?;
             let selected = choose(&catalog["items"], "mapping", service.as_deref());
             if selected.is_err() && !json {
                 show_offers(&catalog)?;
             }
-            let code = field(selected?, "code")?.to_owned();
-            let reply = call(
-                root,
-                &Action::Connect {
-                    code,
-                    mode,
-                    bind: None,
-                    source: None,
-                    port,
-                    if_match: tag(&st)?,
-                },
-            )
-            .await?;
-            return present(reply, json, connected);
+            return open::connect(root, &st, &id, selected?, settings).await;
         }
         Shortcut::Pair {
             days,
@@ -1167,6 +1379,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             replace,
             peer: query,
             fixed,
+            no_wait,
         } => {
             ensure!(png.is_none() || png != out, "invalid_request");
             for path in [&png, &out].into_iter().flatten() {
@@ -1188,29 +1401,21 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             )
             .await?;
             let raw = field(&data, "document")?.to_owned();
+            let wait = !no_wait && !json && png.is_none() && out.is_none() && interactive();
             if let Some(path) = out {
                 qr::write_once(&path, raw.as_bytes())?;
             }
             data.as_object_mut()
                 .context("invalid_response")?
                 .remove("document");
-            return emit(data, &raw, png.as_deref(), json);
-        }
-        Shortcut::Accept { code } => {
-            let exchange = &st["pairExchange"];
-            ensure!(exchange["phase"] == "incoming", "not_ready");
-            let hash = field(exchange, "fingerprint")?;
-            let code = code.replace(' ', "").to_ascii_lowercase();
-            ensure!(
-                matches!(code.len(), 8 | 64) && model::is_hex(hash, 64) && hash.starts_with(&code),
-                "pair_mismatch"
-            );
-            Action::PairFinish {
-                ticket: field(exchange, "ticket")?.to_owned(),
-                fingerprint: hash.to_owned(),
-                manual: false,
+            let ticket = data["ticket"].as_str().map(str::to_owned);
+            let result = emit(data, &raw, png.as_deref(), json, wait)?;
+            if wait && let Some(ticket) = ticket {
+                return pairing::wait(root, &ticket).await;
             }
+            return Ok(result);
         }
+        Shortcut::Accept { code } => pairing::accept(&st["pairExchange"], &code)?,
         Shortcut::CancelPair {} => {
             let exchange = &st["pairExchange"];
             Action::PairCancel {
@@ -1240,6 +1445,22 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
 
 pub(super) fn hint(code: &str) -> &'static str {
     match code {
+        "pair_cancelled" => "Pairing stopped / 配对已取消或已被另一请求替换",
+        "mapping_paused" => "Paused locally / 该入口已手动停用，确认后可加 --resume 恢复",
+        "config_changed" => "Profile changed / 设置已变化，请重新核对设备和共享",
+        "adapter_unavailable" => "Adapter unavailable / 请检查当前系统网卡支持和设备服务状态",
+        "adapter_denied" => "Adapter could not start / 请检查管理员权限和网卡驱动",
+        "adapter_busy" => "Review active links / 部分链路正在运行，请先用 network ls 核对",
+        "not_ready" => "Not ready / 请运行 awaconnect ls 核对当前操作和设备状态",
+        "exit_uid_required" => "Specify --exit-uid / 请选择与设备服务不同的非 root 用户 UID",
+        "asset_unavailable" => "No matching package / 请使用 --target 指定对应平台的发行包",
+        "update_offline" | "update_timeout" => {
+            "Update unavailable / 暂时无法访问 GitHub，请稍后重试"
+        }
+        "invalid_release" => "Release verification failed / 更新校验失败，未执行安装",
+        "file_exists" => "File exists / 请勿覆盖已有文件",
+        "pair_mismatch" => "Pairing mismatch / 请核对当前邀请及完整指纹",
+        "pair_expired" => "Invitation expired / 邀请已过期，请重新生成",
         "service_stopped" => {
             "Start the installed service / 请用 awaconnect service start 启动已安装的服务"
         }
@@ -1278,7 +1499,7 @@ pub(super) fn hint(code: &str) -> &'static str {
         "ambiguous_name" => "More than one match / 请指定唯一名称或至少 8 位 ID 前缀",
         "active_invite" => "An invitation is active / 旧邀请仍有效，使用 pair --replace 可替换",
         "invalid_qr" | "qr_too_large" => {
-            "Use one clear PNG or the original file / 请使用清晰的单二维码 PNG 或原文件"
+            "Use one clear PNG, JPEG or the original file / 请使用清晰的单二维码 PNG、JPEG 或原文件"
         }
         "invalid_target" | "invalid_preset" => "Try / 示例   awaconnect share moonlight --to Phone",
         "not_trusted" => "Verify the full device fingerprint first / 请先核对完整设备指纹并授信",
@@ -1286,8 +1507,6 @@ pub(super) fn hint(code: &str) -> &'static str {
         "fingerprint_required" => {
             "Compare the entire fingerprint / 请先核对完整指纹，再提供 --fingerprint"
         }
-        "pair_mismatch" => "Check the code on both devices / 请核对两端当前配对码",
-        "config_changed" => "State changed / 设置已更改，请重新核对后操作",
         "password_stdin_required" => "Use --password-stdin / 请通过标准输入提供密码",
         _ => "awaconnect --help",
     }

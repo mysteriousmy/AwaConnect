@@ -123,7 +123,10 @@ pub fn read(path: &Path) -> Result<String> {
     } else {
         crate::store::read_file(path, IMAGE_LIMIT)?
     };
-    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+    if data.starts_with(&[0xff, 0xd8, 0xff]) {
+        let raw = decode_jpeg(&data).context("invalid_qr")?;
+        unpack(&raw).context("invalid_qr")
+    } else if data.starts_with(b"\x89PNG\r\n\x1a\n") {
         let raw = decode_png(&data).context("invalid_qr")?;
         ensure!(raw.len() <= MAX_CODE, "invalid_qr");
         unpack(&raw).context("invalid_qr")
@@ -131,6 +134,27 @@ pub fn read(path: &Path) -> Result<String> {
         ensure!(data.len() <= MAX_TEXT + 2, "file_too_large");
         unpack(std::str::from_utf8(&data).context("invalid_qr")?.trim()).context("invalid_qr")
     }
+}
+
+fn dimensions(w: u32, h: u32) -> bool {
+    (21..=8192).contains(&w) && (21..=8192).contains(&h) && w * h <= 12_800_000
+}
+
+fn decode_jpeg(bytes: &[u8]) -> Result<String> {
+    use jpeg_decoder::{Decoder, PixelFormat};
+    let mut decoder = Decoder::new(Cursor::new(bytes));
+    decoder.set_max_decoding_buffer_size(40 * 1024 * 1024);
+    decoder.read_info()?;
+    let info = decoder.info().context("invalid_qr")?;
+    let (w, h) = (u32::from(info.width), u32::from(info.height));
+    ensure!(dimensions(w, h), "invalid_qr");
+    let stride = match info.pixel_format {
+        PixelFormat::L8 => 1,
+        PixelFormat::RGB24 => 3,
+        _ => anyhow::bail!("invalid_qr"),
+    };
+    let pixels = decoder.decode()?;
+    decode_pixels(pixels, w, h, stride)
 }
 
 fn decode_png(bytes: &[u8]) -> Result<String> {
@@ -144,10 +168,7 @@ fn decode_png(bytes: &[u8]) -> Result<String> {
     let mut reader = decoder.read_info()?;
     let (w, h) = reader.info().size();
     ensure!(
-        (21..=8192).contains(&w)
-            && (21..=8192).contains(&h)
-            && w * h <= 12_800_000
-            && reader.info().animation_control.is_none(),
+        dimensions(w, h) && reader.info().animation_control.is_none(),
         "invalid_qr"
     );
     let mut pixels = vec![0; reader.output_buffer_size().context("invalid_qr")?];
@@ -161,6 +182,11 @@ fn decode_png(bytes: &[u8]) -> Result<String> {
         (1..=4).contains(&stride) && info.buffer_size() == (w * h) as usize * stride,
         "invalid_qr"
     );
+    decode_pixels(pixels, w, h, stride)
+}
+
+fn decode_pixels(mut pixels: Vec<u8>, w: u32, h: u32, stride: usize) -> Result<String> {
+    ensure!(pixels.len() == (w * h) as usize * stride, "invalid_qr");
     for i in 0..(w * h) as usize {
         let p = &pixels[i * stride..][..stride];
         let gray = if stride <= 2 {
@@ -220,6 +246,39 @@ pub fn emit(text: &str, path: Option<&Path>) -> Result<()> {
     if let Some(path) = path {
         return write_once(path, &image(&q)?);
     }
+    render(&q)
+}
+
+/// A clipped terminal QR can't be scanned. Retain the exact signed payload
+/// while the user resizes or picks a *new* private PNG, even after a typo.
+pub fn interactive(text: &str) -> Result<bool> {
+    let q = matrix(text)?;
+    let term = console::Term::stdout();
+    let (height, width) = term.size();
+    let columns = q.size() + 8;
+    let lines = (columns + 1) / 2 + 6;
+    if i32::from(width) < columns || i32::from(height) < lines {
+        println!("QR needs / 二维码需要 {columns} × {lines}  ·  Current / 当前 {width} × {height}");
+        loop {
+            println!(
+                "New PNG path, or resize and press Enter / 输入新 PNG 路径，或放大窗口后回车显示"
+            );
+            let input = term.read_line()?;
+            let path = input.trim();
+            if path.is_empty() {
+                break;
+            }
+            match write_once(Path::new(path), &image(&q)?) {
+                Ok(()) => return Ok(true),
+                Err(_) => println!("Cannot save or file exists / 无法保存或文件已存在，请换个路径"),
+            }
+        }
+    }
+    render(&q)?;
+    Ok(false)
+}
+
+fn render(q: &QrCode) -> Result<()> {
     let out = std::io::stdout();
     let ansi = out.is_terminal() && std::env::var_os("NO_COLOR").is_none();
     #[cfg(windows)]

@@ -74,12 +74,32 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
     let st = node.state();
     let plan = Plan::read(&st.profile, id)?;
     let socket = st.adapter_socket.as_ref().context("adapter_unavailable")?;
+    let plans = Plan::group(&st.profile, &plan)?;
+    let args = worker_args(socket, std::process::id(), &plans);
+    let running: Vec<_> = plans
+        .iter()
+        .filter(|p| {
+            st.adapters
+                .get(&p.id)
+                .is_some_and(|adapter| adapter.ready())
+        })
+        .map(|p| &p.id)
+        .collect();
+    Ok(
+        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.get(id).is_some_and(|adapter| adapter.ready())}),
+    )
+}
+
+// Reconstruct the worker command from typed, validated plans at both ends.
+// Never execute a command string received through IPC.
+pub(crate) fn worker_args(socket: &str, pid: u32, plans: &[Plan]) -> Vec<String> {
+    let plan = &plans[0];
     let mut args = vec![
         "adapter".to_string(),
         "--socket".into(),
-        socket.clone(),
+        socket.to_owned(),
         "--pid".into(),
-        std::process::id().to_string(),
+        pid.to_string(),
         "--id".into(),
         plan.id.clone(),
         "--device".into(),
@@ -106,7 +126,6 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
             plan.network.mtu.to_string(),
         ]);
     }
-    let plans = Plan::group(&st.profile, &plan)?;
     if plan.network.mesh {
         args.extend(["--client".into(), plan.network.client.to_string()]);
         if let Some(m) = &plan.network.members {
@@ -116,18 +135,7 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
             args.extend(["--link".into(), describe_link(edge)]);
         }
     }
-    let running: Vec<_> = plans
-        .iter()
-        .filter(|p| {
-            st.adapters
-                .get(&p.id)
-                .is_some_and(|adapter| adapter.ready())
-        })
-        .map(|p| &p.id)
-        .collect();
-    Ok(
-        json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.get(id).is_some_and(|adapter| adapter.ready())}),
-    )
+    args
 }
 
 /// A fresh listener scoped to the process and the private profile. There is

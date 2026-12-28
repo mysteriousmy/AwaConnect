@@ -31,7 +31,7 @@ free
 
 Stop if the firmware only has `opkg` or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires `luci-base` and `rpcd`. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.
 
-1. [Verify](Updates.md) `AwaConnect-0.2.0-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.0-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
+1. [Verify](Updates.md) `AwaConnect-0.2.1-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.1-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
 2. Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or `scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/` in another terminal.
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.
 
 ```sh
-set -- ./awaconnect-0.2.0-r1.apk ./luci-app-awaconnect-0.2.0-r1.apk ./awaconnect-web-0.2.0-r1.apk
+set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -167,7 +167,7 @@ For a browser version of section 5, select **端口映射**. Skip this if you al
 | Only works at home | Check the actual network, NAT and firewalls. The QR code cannot guarantee a usable route across networks. See [Remote access](Remote-access.md). |
 | Upgrade or remove | [Back up](../recovery.md) first. Upgrade core and installed add-ons together. Preserve the identity directory. Before removal, remove unwanted rules, stop the service, disable autostart, uninstall add-ons and then core. See [platform notes](../platforms.md#openwrt). |
 
-For an SSH-only setup run `/etc/init.d/awaconnect enable` to enable autostart. Substitute `start`, `stop` or `disable` to start now, stop now or disable autostart. In the [CLI recipes](Command-line.md) replace `awaconnect` with `awactl`, for example `awactl pair`.
+For an SSH-only setup run `/etc/init.d/awaconnect enable` to enable autostart. Substitute `start`, `stop` or `disable` to start now, stop now or disable autostart. In the [CLI recipes](Command-line.md) replace `awaconnect` with `awactl`, for example `awactl pair`, `awactl watch` and `awactl network ls`. For a router adapter use the administrator's `awa-network show` review and [OpenWrt approval steps](../network.md#openwrt-上一次启动和开机恢复).
 
 ---
 

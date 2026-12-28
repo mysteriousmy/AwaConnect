@@ -410,12 +410,13 @@ impl State {
             let c = self.contacts.entry(peer.to_owned()).or_default();
             if c.received != Some(notice) {
                 c.received = Some(notice);
-                if self
-                    .profile
-                    .accesses
-                    .iter()
-                    .any(|a| a.enabled && a.share.peer == peer)
-                {
+                if self.profile.accesses.iter().any(|a| {
+                    a.share.peer == peer
+                        && (a.enabled || self.profile.personal.withdrawn.contains(&a.id))
+                }) {
+                    // Re-read an authenticated inventory even if the last
+                    // local listener was withdrawn. Only reconcile() may
+                    // restore an unchanged, previously authorized mapping.
                     c.queue_check(Mode::Auto);
                 }
             }
@@ -1063,6 +1064,9 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "qr_too_large",
         "no_match",
         "ambiguous_name",
+        "mapping_paused",
+        "pair_cancelled",
+        "cancelled",
         "start_failed",
         "active_invite",
         "fingerprint_required",

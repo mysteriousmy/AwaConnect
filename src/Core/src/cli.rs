@@ -353,11 +353,21 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
                         | easy::Shortcut::Scan { send: true, .. }
                         | easy::Shortcut::Scan { apply: true, .. }
                         | easy::Shortcut::Pair { .. }
+                        | easy::Shortcut::PairWait {}
+                        | easy::Shortcut::Reply { .. }
                         | easy::Shortcut::Accept { .. }
                         | easy::Shortcut::Share { .. }
                         | easy::Shortcut::Use { .. }
                 );
-            let result = easy::run(&root, cmd, cli.json).await?;
+            let running = easy::run(&root, cmd, cli.json);
+            let result = if let Some(stop) = shutdown {
+                tokio::select! {
+                    value=running=>value?,
+                    _=stop.cancelled()=>return Ok(None)
+                }
+            } else {
+                running.await?
+            };
             #[cfg(not(any(target_os = "android", feature = "router")))]
             if review {
                 host::after_change(&root, false).await;
@@ -691,8 +701,30 @@ pub fn run(args: impl IntoIterator<Item = String>, context: Option<&crate::RunCo
         println!("{}", host::GUIDE);
         return 0;
     }
-    if args.len() == 1 {
-        args.push("ls".into());
+    // Keep scripts and redirected invocations noninteractive. A profile
+    // selected with only --data should still get the same terminal menu.
+    let mut i = 1;
+    let mut machine = false;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--data" if i + 1 < args.len() => i += 2,
+            "--json" => {
+                machine = true;
+                i += 1;
+            }
+            flag if flag.starts_with("--data=") => i += 1,
+            _ => break,
+        }
+    }
+    if i == args.len() {
+        args.push(
+            if !machine && easy::interactive() {
+                "menu"
+            } else {
+                "ls"
+            }
+            .into(),
+        );
     }
     let cli = match Cli::try_parse_from(args) {
         Ok(c) => c,

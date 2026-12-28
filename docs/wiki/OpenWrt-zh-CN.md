@@ -31,7 +31,7 @@ free
 
 如果固件只有 `opkg` 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 `.apk` 只能在对应路由器上安装。LuCI 需要系统已有 `luci-base` 和 `rpcd`，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。
 
-1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.0-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.0-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
+1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.1-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.1-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
 2. 在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 `scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/`。
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. 下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。`--force-non-repository` 仅允许安装本地文件，验签仍然启用。
 
 ```sh
-set -- ./awaconnect-0.2.0-r1.apk ./luci-app-awaconnect-0.2.0-r1.apk ./awaconnect-web-0.2.0-r1.apk
+set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -167,7 +167,7 @@ awactl web-code
 | 可以在家使用，外网失败 | 查看实际网络、上游 NAT 和本地防火墙。没有可达候选地址时，单靠二维码无法保证跨网互通。参考[异地访问](Remote-access-zh-CN.md)。 |
 | 想升级或卸载 | 先[备份](../recovery.md)。升级时一起替换主包及已装的附加包，保留身份目录。卸载前先移除不再需要的防火墙规则、停服务、取消自启，再按附加包 → 主包的顺序卸载。详见[平台说明](../platforms.md#openwrt)。 |
 
-只用 SSH 时，`/etc/init.d/awaconnect enable` 设置开机自启，`start` 启动，`stop` 停止，`disable` 取消自启。把[命令行教程](Command-line-zh-CN.md)里的 `awaconnect` 换成 `awactl`，例如 `awactl pair`。
+只用 SSH 时，`/etc/init.d/awaconnect enable` 设置开机自启，`start` 启动，`stop` 停止，`disable` 取消自启。把[命令行教程](Command-line-zh-CN.md)里的 `awaconnect` 换成 `awactl`，例如 `awactl pair`、`awactl watch` 和 `awactl network ls`。路由器上的网卡仍用管理员终端执行 `awa-network show` 核对完整计划，按[启动与固定批准](../network.md#openwrt-上一次启动和开机恢复)操作。
 
 ---
 

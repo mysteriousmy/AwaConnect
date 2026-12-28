@@ -58,6 +58,7 @@ Linux desktop and CLI target glibc 2.27, including Ubuntu 18.04. We tested the x
 
 ## Highlights in v0.2
 
+- **New in [v0.2.1](docs/releases/v0.2.1.md) · Work from a terminal.** Start `awaconnect` for a keyboard menu or use one-shot commands. Pair with a phone, check Sunshine, watch traffic by device and start a saved virtual network by name. [Six illustrated steps](docs/wiki/Command-line.md)
 - **Direct connections through changing IPv4 mappings.** In an [isolated test with two NAT layers on each side](docs/verification/ipv4-resilient.md), 597 of 640 center-coordinated trials connected directly with a 16,384-port pool per side. The other 43 used a relay. The test required TCP and UDP echo over authenticated QUIC. Public network results vary.
 - **Streaming and visibility.** The center can relay via QUIC or HTTP/2. The home page shows aggregate and per-device traffic. Check the path and the actual Moonlight listener before connecting.
 - **One PC and several phones.** Add independent peers without removing the previous phone. [Enable member access](docs/wiki/Advanced-mode.md) only for devices you want to reach each other. Forwarding and direct paths use the same virtual IPs.
@@ -77,16 +78,22 @@ If both devices move and all old addresses expire, [exchange address codes or us
 
 ## A terminal on one side, a phone on the other
 
+Run `awaconnect` for the interactive menu. You can also run each step directly on your home computer.
+
 ```bash
 awaconnect start --name Desk
 awaconnect pair
-# Scan the QR on the phone and send a request.
+# Scan with Android. On a direct request, compare both screens and enter the matching code.
 awaconnect ls
-# Compare the code on both screens, then run awaconnect accept <matching-code>.
 awaconnect share moonlight --to Phone --for 2h
+awaconnect watch Phone
 ```
 
-Use the actual device name shown by `ls`. For a terminal without enough room, use `awaconnect pair --png invite.png` instead. [More CLI examples](docs/wiki/Command-line.md) cover unattended login, direct TCP, scripts and non-default ports.
+Use the phone's actual name from `ls`. If the QR will not fit, enter a new PNG path when prompted. On IPv4 across networks [return the reply QR or file](docs/wiki/Command-line.md) and verify its fingerprint. On Android open the share and add `127.0.0.1` in Moonlight.
+
+On another computer use `awaconnect use Desk Moonlight` to open or reuse the listeners and check Sunshine. `awaconnect watch --json` produces a stream of snapshots for scripts. For a saved network, review the routes with `awaconnect network up Home`. Use `awaconnect update --check` to see release notes.
+
+![CLI live rates, new share notification and per-device latency on an isolated demo network](docs/wiki/images/cli-watch.png)
 
 ## Run at boot
 
