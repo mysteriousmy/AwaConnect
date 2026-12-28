@@ -292,7 +292,10 @@ jobs:
           RID: ${{ matrix.rid }}
         run: |
           archive=(artifacts/packages/AwaConnect-*-"$RID".tar.gz)
-          dest=$(mktemp -d "$RUNNER_TEMP/portable.XXXXXXXX")
+          # Bind only the unpacked tree. The container's unprivileged user has
+          # a different UID from the runner that owns the private temp dir.
+          dest="$(mktemp -d "$RUNNER_TEMP/portable.XXXXXXXX")/app"
+          install -d -m 0755 "$dest"
           tar -xf "${archive[0]}" -C "$dest"
           test -x "$dest/AwaConnect"
           scripts/test-bionic.sh "$dest" "$RID"
