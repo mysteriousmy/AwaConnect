@@ -257,8 +257,16 @@ pub fn interactive(text: &str) -> Result<bool> {
     let (height, width) = term.size();
     let columns = q.size() + 8;
     let lines = (columns + 1) / 2 + 6;
-    if i32::from(width) < columns || i32::from(height) < lines {
-        println!("QR needs / 二维码需要 {columns} × {lines}  ·  Current / 当前 {width} × {height}");
+    let legacy = cfg!(windows) && !term.features().colors_supported();
+    if legacy || i32::from(width) <= columns || i32::from(height) < lines {
+        if legacy {
+            println!("Use a PNG for this console / 当前控制台可能显示不全二维码，建议保存为 PNG");
+        } else {
+            println!(
+                "QR needs / 二维码需要 {} × {lines}  ·  Current / 当前 {width} × {height}",
+                columns + 1
+            );
+        }
         loop {
             println!(
                 "New PNG path, or resize and press Enter / 输入新 PNG 路径，或放大窗口后回车显示"

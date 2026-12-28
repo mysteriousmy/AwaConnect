@@ -1,7 +1,7 @@
 //! The terminal is a thin client. It never edits a profile or stores a
 //! password, and it uses the same shortcuts as one-shot command invocations.
 use super::*;
-use console::{Key, Term, truncate_str};
+use console::{Key, Term};
 
 fn input(prompt: &str) -> Result<String> {
     eprintln!("  {prompt}");
@@ -26,14 +26,8 @@ fn select<T: AsRef<str>>(title: &str, items: &[T]) -> Result<usize> {
             .min(items.len());
         let first = index / count * count;
         let mut lines = vec![];
-        let paint = |text: String, code: &str| {
-            let line = truncate_str(&text, columns, "…");
-            if color {
-                format!("\x1b[{code}m{line}\x1b[0m")
-            } else {
-                line.into_owned()
-            }
-        };
+        let layout = TerminalRows::new(columns, color);
+        let paint = |text, code: &str| layout.line(text, code);
         lines.push(paint(
             format!(
                 "  AwaConnect   /   {}    ·    {}",
@@ -42,15 +36,21 @@ fn select<T: AsRef<str>>(title: &str, items: &[T]) -> Result<usize> {
             ),
             "1;36",
         ));
-        lines.push(paint(format!("  {}", "─".repeat(columns - 4)), "2"));
+        lines.push(paint(layout.rule(columns - 4), "2"));
         for (i, entry) in items.iter().enumerate().skip(first).take(count) {
-            let prefix = if i == index { "›" } else { " " };
+            let prefix = if i != index {
+                " "
+            } else if layout.legacy {
+                ">"
+            } else {
+                "›"
+            };
             lines.push(paint(
                 format!("  {prefix}  {:>2}   {}", i + 1, safe(entry.as_ref())),
                 if i == index { "1;30;46" } else { "0" },
             ));
         }
-        lines.push(paint(format!("  {}", "─".repeat(columns - 4)), "2"));
+        lines.push(paint(layout.rule(columns - 4), "2"));
         lines.push(paint(
             format!(
                 "  ↑ ↓  选择     Enter 确认     Esc / q 返回       {} / {}",

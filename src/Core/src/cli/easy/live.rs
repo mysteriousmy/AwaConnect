@@ -58,8 +58,12 @@ impl Counter {
         }
         json!({"received":rx,"sent":tx,"downBps":down,"upBps":up})
     }
-    fn graph(&self, upload: bool, n: usize) -> String {
-        let levels = ['·', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    fn graph(&self, upload: bool, n: usize, legacy: bool) -> String {
+        let levels = if legacy {
+            ['.', ':', '-', '=', '+', '*', '#', '%', '@']
+        } else {
+            ['·', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
+        };
         let series = self
             .points
             .iter()
@@ -69,7 +73,11 @@ impl Counter {
         let text = series
             .map(|v| levels[((v as u128 * 8).div_ceil(peak as u128)) as usize])
             .collect::<String>();
-        format!("{text:·>n$}")
+        if legacy {
+            format!("{text:.>n$}")
+        } else {
+            format!("{text:·>n$}")
+        }
     }
 }
 
@@ -185,14 +193,8 @@ impl Samples {
     }
     fn render(&self, v: &Value, cols: usize, height: usize, color: bool) -> String {
         let mut lines = vec![];
-        let ink = |s: String, c: &str| {
-            let text = truncate_str(&s, cols.saturating_sub(1), "…");
-            if color {
-                format!("\x1b[{c}m{text}\x1b[0m")
-            } else {
-                text.into_owned()
-            }
-        };
+        let layout = TerminalRows::new(cols.saturating_sub(1), color);
+        let ink = |s, c: &str| layout.line(s, c);
         let text = |v: &Value| safe(v.as_str().unwrap_or("—"));
         let t = &v["totals"];
         let n = cols.saturating_sub(33).clamp(4, 60);
@@ -210,7 +212,7 @@ impl Samples {
             format!(
                 "  ↓ 下载  {:>13}    {}",
                 speed(&t["downBps"]),
-                self.all.graph(false, n)
+                self.all.graph(false, n, layout.legacy)
             ),
             "1;32",
         ));
@@ -218,7 +220,7 @@ impl Samples {
             format!(
                 "  ↑ 上传  {:>13}    {}",
                 speed(&t["upBps"]),
-                self.all.graph(true, n)
+                self.all.graph(true, n, layout.legacy)
             ),
             "1;34",
         ));
@@ -256,10 +258,7 @@ impl Samples {
         for (_, message) in &self.recent {
             lines.push(ink(format!("  !  {message}"), "1;33"));
         }
-        lines.push(ink(
-            format!("  {}", "─".repeat(cols.saturating_sub(6).min(100))),
-            "2",
-        ));
+        lines.push(ink(layout.rule(cols.saturating_sub(6).min(100)), "2"));
         for (i, d) in rows(&v["devices"]).iter().enumerate() {
             if lines.len() + 3 >= height {
                 lines.push(ink(
@@ -300,9 +299,9 @@ impl Samples {
                 format!(
                     "    ↓ {:>11}  {}    ↑ {:>11}  {}",
                     speed(&d["traffic"]["downBps"]),
-                    c.graph(false, k),
+                    c.graph(false, k, layout.legacy),
                     speed(&d["traffic"]["upBps"]),
-                    c.graph(true, k)
+                    c.graph(true, k, layout.legacy)
                 ),
                 "36",
             ));
@@ -415,6 +414,16 @@ pub(super) async fn watch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_graph_has_one_cell_per_sample_including_empty_space() {
+        let mut c = Counter::default();
+        assert_eq!(c.graph(false, 5, true), ".....");
+        c.points.push_back((0, 1));
+        c.points.push_back((10, 2));
+        assert_eq!(c.graph(false, 5, true), "....@");
+        assert_eq!(c.graph(false, 5, false), "····█");
+    }
+
     #[test]
     fn rate_can_never_spike_on_reset() {
         let mut c = Counter::default();

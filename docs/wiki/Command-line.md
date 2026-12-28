@@ -22,7 +22,7 @@ You can also open the menu first and accept the prompt to start the service. `--
 
 ## ② Send a request directly
 
-An invitation lasts ten minutes. The pairing lasts seven days by default. Use `pair --days 1` or `pair --days 30` to change the lifetime. If the full QR will not fit, enter a new PNG path, or enlarge the window and press Enter. To export files up front, use these commands.
+An invitation lasts ten minutes. The pairing lasts seven days by default. Use `pair --days 1` or `pair --days 30` to change the lifetime. If the full QR will not fit, enter a new PNG path, or enlarge the window and press Enter. On Windows 7 or a console with limited font support, save the PNG and scan it in an image viewer. The following commands export both files and resume waiting.
 
 ```bash
 awaconnect pair --png invite.png --out invite.awapair

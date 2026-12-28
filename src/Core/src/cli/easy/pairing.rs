@@ -140,6 +140,7 @@ pub(super) async fn export(
 pub(super) async fn wait(root: &Path, ticket: &str) -> Result<Option<Value>> {
     let mut last = String::new();
     let term = console::Term::stdout();
+    let color = term.features().colors_supported();
     loop {
         let st = status(root).await?;
         if st["pairedTicket"] == ticket {
@@ -234,7 +235,7 @@ pub(super) async fn wait(root: &Path, ticket: &str) -> Result<Option<Value>> {
                 term.clear_last_lines(1)?;
             }
             let cols = usize::from(term.size().1).saturating_sub(1);
-            term.write_line(&console::truncate_str(&message, cols, "…"))?;
+            term.write_line(&TerminalRows::new(cols, color).line(message.clone(), "0"))?;
             last = message;
         }
         sleep(Duration::from_millis(450)).await;

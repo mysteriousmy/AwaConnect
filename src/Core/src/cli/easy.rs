@@ -278,6 +278,50 @@ pub(super) fn interactive() -> bool {
         && std::io::stdout().is_terminal()
         && std::env::var_os("TERM").is_none_or(|term| term != "dumb")
 }
+
+// A redraw clears one physical row per line. Chinese Windows 7 conhost
+// can use two cells for a box-drawing character, unlike a VT terminal.
+#[derive(Clone, Copy)]
+struct TerminalRows {
+    columns: usize,
+    color: bool,
+    legacy: bool,
+}
+
+impl TerminalRows {
+    fn new(columns: usize, color: bool) -> Self {
+        Self {
+            columns,
+            color,
+            legacy: cfg!(windows) && !color,
+        }
+    }
+
+    fn rule(self, width: usize) -> String {
+        format!("  {}", if self.legacy { "-" } else { "─" }.repeat(width))
+    }
+
+    fn line(self, mut text: String, code: &str) -> String {
+        if self.legacy {
+            let mut used = 0;
+            for (i, ch) in text.char_indices() {
+                used += if ch.is_ascii() { 1 } else { 2 * ch.len_utf16() };
+                if used > self.columns {
+                    text.truncate(i);
+                    break;
+                }
+            }
+            return text;
+        }
+        let line = console::truncate_str(&text, self.columns, "…");
+        if self.color {
+            format!("\x1b[{code}m{line}\x1b[0m")
+        } else {
+            line.into_owned()
+        }
+    }
+}
+
 fn confirm(message: &str) -> Result<()> {
     ensure!(interactive(), "confirmation_required");
     eprint!("{message} [y/N] ");
@@ -1515,6 +1559,27 @@ pub(super) fn hint(code: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_console_redraw_keeps_each_item_on_a_single_row() {
+        let rows = TerminalRows {
+            columns: 12,
+            color: false,
+            legacy: true,
+        };
+        assert_eq!(rows.line(rows.rule(10), "2"), "  ----------");
+        assert_eq!(rows.line("设备 · 连接🙂".to_owned(), "1"), "设备 · 连接");
+        assert_eq!(rows.line("     3   配对".to_owned(), "1"), "     3   配");
+        assert_eq!(
+            TerminalRows {
+                legacy: false,
+                ..rows
+            }
+            .rule(3),
+            "  ───"
+        );
+    }
+
     #[test]
     fn cached_quic_does_not_invent_a_tcp_or_relay_session() {
         let peer =
