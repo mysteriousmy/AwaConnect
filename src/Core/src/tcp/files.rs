@@ -182,8 +182,8 @@ impl Rendezvous {
                 let identity=node.identity.get().context("not_ready")?;
                 let (wire,proto)=timeout(Duration::from_secs(3),
                     http::negotiated_peer_tls(&identity,&self.peer,false,socket,true)).await??;
-                ensure!(proto==PeerProtocol::Multiplex && self.live(&node.state()),"forbidden");
-                mux::serve(node.clone(),self.peer.clone(),wire)?;
+                ensure!(proto.multiplex() && self.live(&node.state()),"forbidden");
+                mux::serve(node.clone(),self.peer.clone(),wire,proto)?;
             }
             Some(claim)=outgoing=>{
                 if self.live(&node.state()) {
@@ -239,7 +239,7 @@ pub(super) async fn claim(
     let (wire, protocol) =
         http::negotiated_peer_tls(&identity, &s.peer, true, stream, true).await?;
     ensure!(
-        protocol == PeerProtocol::Multiplex && endpoint(&node.state(), &s.peer) == Some(remote),
+        protocol.multiplex() && endpoint(&node.state(), &s.peer) == Some(remote),
         "forbidden"
     );
     Ok(Some(Handshake {

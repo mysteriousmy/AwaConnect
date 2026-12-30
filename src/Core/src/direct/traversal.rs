@@ -413,6 +413,15 @@ pub(crate) fn supported(node: &Engine, st: &crate::engine::State) -> bool {
         && st.observed[0].is_some_and(crate::stun::refresh::public)
 }
 
+// A roster may arrive just before the first observation on resume. The
+// deadline belongs to the control generation, never to a packet or retry.
+pub(crate) fn pending(node: &Engine, st: &crate::engine::State) -> Option<Duration> {
+    if matches!(node.opts.udp_port, Some(1..)) || st.observed[1].is_some() {
+        return None;
+    }
+    st.observer.as_ref()?.pending()
+}
+
 pub(crate) struct Rounds {
     tx: mpsc::Sender<Signal>,
     rx: Mutex<Option<mpsc::Receiver<Signal>>>,
@@ -1513,6 +1522,11 @@ impl<'a> TraversalSession<'a> {
         index: u8,
     ) -> Option<(SocketAddr, Signal)> {
         let mut timeout = Duration::from_secs(1);
+        if !self.s.outgoing && index == 1 {
+            // The peer first checks its cached transport and then gives
+            // the primary socket a head start. Neither consumes a retry.
+            timeout += super::MAX_PREFLIGHT;
+        }
         loop {
             if !self.live() {
                 return None;
@@ -1621,16 +1635,22 @@ impl<'a> TraversalSession<'a> {
             return None;
         }
         let mut inbox = self.s.rounds.get()?.rx.lock().unwrap().take()?;
-        let _slot = self.direct.pools.try_acquire().ok()?;
         let main = self.direct.get(IpAddr::from([0u8; 4]))?;
         // The main connection has a head start and the control socket
         // never waits for DNS, a UDP reply or a peer.
+        let mut slot = None;
         if self.s.outgoing {
             sleep(HEAD_START).await;
+            slot = Some(self.direct.pools.try_acquire().ok()?);
         }
         let mut used = Direct::reserved(self.node);
         for index in 1..=2usize {
             let (server, grant) = self.grant(&mut inbox, index as u8).await?;
+            // An incoming request may reuse its existing connection and
+            // never ask for a pool. Reserve only for an actual grant.
+            if slot.is_none() {
+                slot = Some(self.direct.pools.try_acquire().ok()?);
+            }
             let peer = grant.candidates[0];
             if !self.live()
                 || !crate::stun::refresh::public(peer)

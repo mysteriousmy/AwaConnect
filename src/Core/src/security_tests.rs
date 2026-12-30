@@ -59,6 +59,23 @@ impl TestCa {
     }
 }
 
+#[test]
+fn preferred_ports_require_explicit_peer_protocol_support() {
+    use identity::PeerProtocol;
+    for (alpn, supports_ports) in [("awaconnect-data/6", false), ("awaconnect-data/7", true)] {
+        let protocol = PeerProtocol::negotiated(Some(alpn.as_bytes()), false).unwrap();
+        assert!(protocol.startup() && protocol.receipts() && protocol.groups());
+        assert!(!protocol.multiplex());
+        assert_eq!(protocol.port_hints(), supports_ports);
+    }
+    for (alpn, supports_ports) in [("awaconnect-tcp/2", false), ("awaconnect-tcp/3", true)] {
+        assert!(PeerProtocol::negotiated(Some(alpn.as_bytes()), false).is_err());
+        let protocol = PeerProtocol::negotiated(Some(alpn.as_bytes()), true).unwrap();
+        assert!(protocol.multiplex() && protocol.groups());
+        assert_eq!(protocol.port_hints(), supports_ports);
+    }
+}
+
 #[tokio::test]
 async fn substituted_authorized_device_cannot_impersonate_either_side() {
     let ca = TestCa::new();

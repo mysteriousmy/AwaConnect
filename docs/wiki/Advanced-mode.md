@@ -32,6 +32,12 @@ Open **③ 偏好设置** to change the interface, **① 添加映射** on the h
 
 Use **①** to choose the app and **②** to give it a recognizable name. Review the target IP and ports, turn on only the intended device, then create the share. For a single custom port select TCP or UDP and give the exact host-side IP and port. Keep the client listener on loopback unless you have separately reviewed the LAN exposure.
 
+![The same-port switch below the target address of a custom TCP share](images/same-port.png)
+
+Turn on **两端端口一致** to request the same port on the receiver. For example, if you share `127.0.0.1:8123`, a one-click connection or a blank local port tries `127.0.0.1:8123` first. If the port is busy or unavailable, the system assigns a free port. Check **本机入口** on the receiver for the actual address. An explicitly chosen local port always takes priority.
+
+This option is off by default and applies to custom single-port TCP and UDP shares. For an existing share, open **管理访问权限** to change it. Update both peers to use this preference. Older receivers can still connect from the device's shared services list with their usual port selection.
+
 ![Read the available services from the device details sheet](images/advanced-peer.png)
 
 On the receiving client choose **① 连接此设备** or **查看共享**.
@@ -66,9 +72,42 @@ Linux uses TUN, Windows uses Wintun with UAC, macOS uses utun and Android uses t
 
 On a Linux or OpenWrt gateway choose **共享此设备 → 家庭内网** in personal mode or **添加映射 → 点对网访问** in advanced mode. The gateway needs TUN, IPv4 forwarding, nftables and a working route to the destination.
 
-- **One NAS.** Enter `192.168.5.20/32` at **①**, allowing only the phone. Review and start both adapters. Connect to the original NAS address, `192.168.5.20`. Use application encryption on the final hop.
-- **Another subnet.** If the PC has address `192.168.10.20`, first verify a specific route via `192.168.10.1` to `192.168.5.0/24`. Then share that subnet. A default route alone is insufficient. Avoid overlapping networks on the phone. Destination firewalls still apply.
+- **One NAS.** Enter `192.168.5.20/32` at **①**, allowing only the phone. Review and start both adapters. Use the IP shown on the receiver. It remains `192.168.5.20` when free. Use application encryption on the final hop.
+- **Another subnet.** If the PC has address `192.168.10.20`, first verify a specific route via `192.168.10.1` to `192.168.5.0/24`. Then share that subnet. A default route alone is insufficient. Destination firewalls still apply.
 - **Scope.** The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.
+
+### When home and work both use 192.168.1.0/24
+
+Update the receiving client to v0.2.2 or later to use **查询虚拟 IP** (look up a virtual IP). A gateway that already shares a subnet can stay on its existing version. The NAS and other LAN hosts need no AwaConnect installation. Back up the receiver's configuration before upgrading. Older clients may reject a saved alias.
+
+1. On the home gateway share the **real** LAN, `192.168.1.0/24`. Authorize only your computer or phone and start the gateway adapter. Use `192.168.1.20/32` if the NAS is the only destination you need.
+2. On the receiving device, open the gateway's **查看共享** and add the network. On first import AwaConnect checks local routes and saved local access prefixes. It keeps the real addresses when they are free and selects an unused local prefix when they overlap.
+3. Open the entry under **本机入口** in personal mode or **服务映射** in advanced mode. Check **① 本机访问网段** for the local prefix. Choose **查询虚拟 IP**, enter the real LAN address at **② 对方内网 IP** and copy the result at **③**. For a single-host grant, copy **本机访问 IP** directly.
+4. Choose **检查并启动**, review the routes and start the adapter or Android VPN. Enter the copied IP in your browser, file manager or remote desktop client. Keep the original port. The Web console provides adapter arguments for local execution on the receiving device.
+
+![Find and copy the local IP for one remote host](images/subnet-lookup.png)
+
+If this device shows `10.230.1.0/24`, all three destinations below can be used at once. Check the actual prefix on each receiving device.
+
+| Destination | Real address | Enter at work |
+| --- | --- | --- |
+| Office device | `192.168.1.20:8080` | `192.168.1.20:8080` |
+| Home NAS | `192.168.1.20:8080` | `10.230.1.20:8080` |
+| Another home computer | `192.168.1.21:8080` | `10.230.1.21:8080` |
+
+**本机虚拟 IP** identifies the receiving device itself. Use the translated addresses for hosts behind the gateway. Lookup calculates an address locally without checking whether the host is online. Reserve your NAS address in DHCP so it keeps pointing to the same device.
+
+### Switching Wi-Fi or choosing a prefix
+
+Stop this connection and choose **检查并启动**. If the saved route now overlaps, select **自动换用虚拟网段**. To choose a prefix manually, open **改用虚拟网段** or **设置访问网段**.
+
+![Change or remove a local subnet alias before starting the adapter](images/subnet-alias.png)
+
+- **① 换一个虚拟网段** picks another free prefix. Keep distinct prefixes for two gateways sharing identical networks.
+- At **② 自选虚拟网段**, enter a free private network with the same prefix length, such as `10.240.1.0/24`. Choose **③ 使用此网段**, review and start. This preference is saved on this receiver.
+- **④ 恢复原内网地址** restores the original addresses once they are free. Update any saved bookmarks after changing the prefix.
+
+The mapping covers IPv4 TCP, UDP and ping. DNS, embedded links and certificate names are unchanged. If an application requires a hostname, resolve it to the translated IP on this device and keep certificate checks enabled.
 
 ## 5. Dual stack, discovery and exits
 

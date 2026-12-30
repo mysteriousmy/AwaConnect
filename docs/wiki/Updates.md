@@ -22,13 +22,13 @@ On Arch, set `--target linux-x64.pkg.tar.zst` or `--target linux-arm64.pkg.tar.z
 
 ## Verify a package
 
-Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.1 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
+Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.2 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
 
 Use Minisign 2 with SLH-DSA support (tested with 2.0.1). Pass the downloaded signature explicitly with `-x`.
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.2.1-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.2-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 
@@ -45,7 +45,7 @@ Check the trusted comment, exact filename and intended version. Use the [statefu
 
 - **Linux** desktop and CLI target glibc 2.27. Ubuntu 18.04 launch checks cover the UI and service, with emulation used for some ARM64 tests. Graphical applications need working display libraries, fonts and a compatible CPU. The Linux center uses a static musl build.
 - **Windows center** requires Windows 11 or Windows Server 2022 or later for TLS 1.3. See [server setup](Self-hosting.md).
-- **Windows client** x64 targets Windows 7 SP1 APIs with compatibility libraries. Testing in a Windows 7 SP1 VM and Wine cannot guarantee every driver, GPU, TLS endpoint or physical machine works. The ARM64 package targets modern Windows. Keep the matching Wintun DLL. UPX builds disable CFG. Windows packages lack a commercial Authenticode signature.
+- **Windows client** x64 targets Windows 7 SP1 APIs with compatibility libraries. To use the virtual adapter on Windows 7, [apply system updates](Troubleshooting.md#other-frequent-issues) and keep the matching Wintun DLL. Testing in Windows 7 SP1 and Windows 10 x64 VMs and Wine cannot guarantee every driver, GPU, TLS endpoint or physical machine works. The ARM64 package targets modern Windows. UPX builds disable CFG. Windows packages lack a commercial Authenticode signature.
 - **macOS** universal assets use an ad hoc signature. Apple Developer ID and notarization aren't included. Inspect the source and verify the release before deciding to run it.
 - **Android** uses `org.awaconnect.client`. Verify the certificate and install over the existing app. If Android reports a signature mismatch, stop and check the download. Uninstalling erases the device identity.
 - Use maintained OS and firmware versions where possible. A compatibility build cannot supply missing OS security fixes.

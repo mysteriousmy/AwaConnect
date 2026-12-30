@@ -20,6 +20,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
+pub(crate) mod alias;
 mod members;
 pub use members::Members;
 mod packet;
@@ -280,6 +281,9 @@ pub struct Plan {
     pub revision: u32,
     pub publish: bool,
     pub network: Network,
+    /// Local-only. Pinned in the reviewed adapter plan, absent from peer traffic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alias: Option<Prefix>,
 }
 impl Plan {
     pub fn local(&self) -> Ipv4Addr {
@@ -339,6 +343,7 @@ impl Plan {
                 peer: peer.clone(),
                 revision: s.revision,
                 publish: true,
+                alias: None,
                 network,
             });
         }
@@ -354,11 +359,12 @@ impl Plan {
             peer: a.share.peer.clone(),
             revision: a.share.revision,
             publish: false,
+            alias: a.alias,
             network,
         })
     }
     /// No subnet-only guest gets a route or packet permission to the gateway host.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(any(not(target_os = "android"), test))]
     pub fn host_route(&self) -> bool {
         self.publish
             || self.network.kind != Kind::Exit
@@ -391,6 +397,11 @@ impl Plan {
             "invalid_network"
         );
         for (i, a) in plans.iter().enumerate() {
+            ensure!(
+                a.alias
+                    .is_none_or(|alias| !a.publish && a.network.valid_alias(alias)),
+                "invalid_alias"
+            );
             ensure!(
                 is_hex(&a.id, 32)
                     && is_hex(&a.device, 64)
@@ -431,13 +442,13 @@ impl Plan {
                         ensure!(
                             ip != y.remote()
                                 && !y.member_routes().any(|(other, _)| ip == other)
-                                && y.network.subnet.is_none_or(|s| !s.contains(ip)),
+                                && y.local_subnet().is_none_or(|s| !s.contains(ip)),
                             "subnet_overlap"
                         );
                     }
-                    if let Some(s) = x.network.subnet {
+                    if let Some(s) = x.local_subnet() {
                         ensure!(!s.contains(y.remote()), "subnet_overlap");
-                        if let Some(t) = y.network.subnet {
+                        if let Some(t) = y.local_subnet() {
                             ensure!(
                                 x.publish && y.publish
                                     || (!s.contains(t.base) && !t.contains(s.base)),
@@ -472,14 +483,13 @@ impl Plan {
             .segment()
             .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
             || (lo..=hi).contains(&u32::from(self.local()))
-            || (lo..=hi).contains(&u32::from(self.remote()))
+            || self.host_route() && (lo..=hi).contains(&u32::from(self.remote()))
             || self
                 .member_routes()
                 .any(|(ip, _)| (lo..=hi).contains(&ip.to_bits()))
             || !self.publish
                 && self
-                    .network
-                    .subnet
+                    .local_subnet()
                     .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
     }
 }
@@ -797,6 +807,7 @@ mod tests {
         let network = Network::new(None, subnet, "123456").unwrap();
         let plan = Plan {
             id: id(16),
+            alias: None,
             peer: id(32),
             device: id(32),
             network,

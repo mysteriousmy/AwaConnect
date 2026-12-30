@@ -102,6 +102,31 @@ internal static partial class Lab
                 Console.WriteLine($"{a.Status().S("name")} {mode}: TCP, UDP and oversized packets passed");
             }
         Check(echo.Hits == 4);
+        foreach (var (a, b) in new[] { (windows, linux), (linux, windows) })
+        {
+            foreach (var protocol in new[] { "tcp", "udp" })
+            {
+                int port = Port();
+                using var app = new Echo(protocol, "127.0.0.2", port: port);
+                var route = b.Run("publish", "--name", "SamePort", "--target", app.Address,
+                    "--protocol", protocol, "--allow", a.Id, "--same-port");
+                var offer = a.Discover(b).Single(v => v.S("mapping") == route.Id());
+                Check(offer.I("preferredPort") == port);
+                foreach (bool occupied in new[] { false, true })
+                {
+                    using var busy = occupied ? new Echo(protocol, port: port) : null;
+                    var entry = a.Call("connect", new { code = offer.S("code") });
+                    string destination = entry.A("addresses").Single().ToString();
+                    Check((destination == Address(Host, port)) == !occupied);
+                    using (var socket = Connect(destination, udp: protocol == "udp"))
+                        socket.RoundTrip("same-port"u8);
+                    Check(busy == null || busy.Hits == 0);
+                    a.Call("remove", new { id = entry.Id() });
+                }
+                b.Call("remove", new { id = route.Id() });
+            }
+            Console.WriteLine($"{a.Status().S("name")} received TCP and UDP on matching and fallback ports");
+        }
         using var active = Tcp(echo.Link(linux, windows).Dest);
         double start = Now;
         c.Admin("revoke", "--id", windows.Id);

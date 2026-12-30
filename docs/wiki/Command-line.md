@@ -110,6 +110,19 @@ awaconnect network ls
 
 Test with the peer's virtual IP. Use `awaconnect network down Home` to disconnect while keeping the configuration. For ambiguous names use a unique ID prefix. On OpenWrt use [the router's separate administrator review](../network.md#openwrt-上一次启动和开机恢复).
 
+### Use a remote LAN that overlaps your own
+
+If `Gateway` already shares a subnet called `Servers`, run these commands on the receiver. The initial import avoids detected conflicts. Use v0.2.2 or later on the receiver.
+
+```sh
+awaconnect use Gateway Servers
+awaconnect network lookup Servers 192.168.1.20
+awaconnect network plan Servers
+awaconnect network up Servers
+```
+
+If `lookup` prints `10.230.1.20`, use it for the home device. The office device still uses `192.168.1.20`. Lookup is a local calculation and cannot confirm reachability. To pin a prefix, stop this link, run `awaconnect network alias Servers 10.240.1.0/24`, review and start again. Replace the prefix with `auto` to choose or keep a usable alias, `next` to pick another one or `off` to restore the original when free. See the [illustrated subnet guide](Advanced-mode.md).
+
 ## Approve a computer from a phone
 
 Run `awaconnect auth login.png` on the new computer. Verify the center, type `yes` and enter the device account password. An administrator approves the first device and can make it a manager. For subsequent computers, run `awaconnect qr approval --png request.png` after sign-in and [scan the approval QR on the managing phone](Personal-mode.md). Alternatively, run `awaconnect approve Bravo` on a managing computer and enter the eight decimal digits shown on the new device. App permissions are separate.

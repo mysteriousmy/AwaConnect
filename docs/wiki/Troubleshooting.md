@@ -19,6 +19,10 @@ Open the center dashboard and check the manager badge on your phone. If needed, 
 | 未连接 · 上次… | A previous session ended or an idle channel was released. Visiting a ready local entry triggers another connection attempt. |
 | 入口就绪 | The local listener has bound its port. Check the remote service separately. |
 
+**Why does Moonlight use a relay when the service list shows a direct connection?** The home page and **业务连接** (app sessions) both show the paths of active sessions. **本次读取共享列表** only describes the latest directory request. It can use a different path. To let a stream choose a new path, disconnect Moonlight, wait for the old sessions to end, then reconnect. Your pairing stays intact.
+
+In automatic mode, a saved app or virtual network checks the QUIC path again on reconnect. If the cached connection has expired, the initiator requests fresh coordination using its own retry limit. For a connection from Windows, set that limit on Windows.
+
 ![Device connection progress, current retry round and Cancel](images/punching.png)
 
 Use **① 取消连接** to cancel the current attempt. Changing networks can invalidate an address or NAT mapping. A second attempt may reuse a fresh address. There is no permanent hole guaranteed by one successful attempt.
@@ -88,6 +92,14 @@ If both devices allow TCP and simultaneous open, a compatible independent helper
 2. If UDP is blocked before either side learns the address, exchange a current address update using **独立配对** or `awaconnect pair --peer Phone`. A helper or a public endpoint can assist. Even correct addresses can be unreachable behind restrictive NATs.
 3. To prefer availability, choose **自动选择** on both ends, permit TCP and allow an approved relay where appropriate. A pinned protocol refuses alternative data paths. A relay-only setting needs a relay both ends can use.
 
+## A subnet connection opens an office device instead of the home NAS
+
+When both sites use `192.168.1.0/24`, the original address stays local. Open the receiving entry, check **本机访问网段** and choose **查询虚拟 IP** to translate the remote IP. For a single-host grant use **本机访问 IP**. If a site redirects back to the original address, check its redirects and DNS.
+
+- **Overlap after switching Wi-Fi**. Stop this link and select **自动换用虚拟网段** in the adapter review. Or run `awaconnect network alias Servers next`, review and start again. Restart the Android VPN if an old route remains.
+- **Missing lookup**. Check both the UI and background versions on the receiver. When the original network is free, choose **改用虚拟网段** before starting to opt in. Ordinary port mappings use local ports.
+- **Still timing out**. Check both adapters, the gateway's specific route and forwarding to the real host, and whether its firewall accepts the gateway. If the adapter's own virtual IP conflicts, adjust the virtual network itself. See [subnet examples](Advanced-mode.md).
+
 ## Other frequent issues
 
 | Symptom | Action |
@@ -95,6 +107,7 @@ If both devices allow TCP and simultaneous open, a compatible independent helper
 | Phone never receives pairing confirmation | Keep the invitation open, regenerate after switching networks and compare the code on the PC. Use [manual response](First-connection.md) when necessary. |
 | Share notification arrived but no entry | Accept the application explicitly. If it was withdrawn, the agent removes the listener once it verifies the complete catalog. Check that both background versions are current. |
 | Moonlight works only in split-screen | Allow background activity and check the [seven ports](Remote-access.md). Do not enable a VPN just to use this preset. |
+| Windows 7 asks for updates or reports `windows_update_required` | Apply the Windows updates for your system, reboot and select **检查并启动** again. Keep the supplied `wintun.dll`. For individual apps, use port forwarding without a virtual adapter. |
 | Can't start an Android network adapter | Accept the system VPN prompt, check for another always-on VPN, then retry. Single-app forwarding requires no virtual adapter. |
 | No center after an update | Verify the service working directory, instance fingerprint and data path. If a new wizard appears unexpectedly, stop before initializing. |
 | Lost the admin password | Run `./awaconnect-server admin-code --data ./data` as the owner of the same data directory. Use the code locally within 90 seconds. Change the password and store it safely. |

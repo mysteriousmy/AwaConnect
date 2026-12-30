@@ -110,6 +110,19 @@ awaconnect network ls
 
 运行后用对端的虚拟 IP 测试。停用时执行 `awaconnect network down Home`，保留配置。重名用唯一 ID 前缀。OpenWrt 启动网卡沿用[路由器的管理员核准流程](../network.md#openwrt-上一次启动和开机恢复)。
 
+### 本地和远端网段重叠
+
+网关 `Gateway` 已共享家庭内网 `Servers` 时，在接收设备运行下列命令。第一次添加会自动避开检测到的重叠网段。接收端需要 v0.2.2 或更高版本。
+
+```sh
+awaconnect use Gateway Servers
+awaconnect network lookup Servers 192.168.1.20
+awaconnect network plan Servers
+awaconnect network up Servers
+```
+
+例如 `lookup` 显示 `10.230.1.20` 时，用它访问家里的设备。`192.168.1.20` 仍可访问公司设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 `awaconnect network alias Servers 10.240.1.0/24`，然后重新检查并启动。末项也可以用 `auto` 自动选择、`next` 换一段、`off` 在无冲突时还原。详见[命令示例](../cli.md)和[地址换算图解](Advanced-mode-zh-CN.md)。
+
 ## 用管理手机批准电脑
 
 在新电脑运行 `awaconnect auth login.png`，核对中心身份，输入 `yes` 和设备账号密码。首台设备由管理员在中心批准并设为管理设备。后续电脑提交登录申请后执行 `awaconnect qr approval --png request.png`，由[管理手机扫码](Personal-mode-zh-CN.md)核对后批准。也可在管理电脑运行 `awaconnect approve Bravo`，输入申请端的 8 位十进制确认码。审批后仍需单独共享应用。

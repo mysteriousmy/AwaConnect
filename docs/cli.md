@@ -23,7 +23,7 @@
 | --- | --- |
 | CLI 独立包 | 解压后的 `./awaconnect`，Windows 为 `.\awaconnect.exe` |
 | Linux deb、pacman 安装 | `awaconnect`，图形界面用 `awaconnect-ui` |
-| AppImage | `./AwaConnect-0.2.1-linux-x64.AppImage cli`，ARM64 选择对应文件 |
+| AppImage | `./AwaConnect-0.2.2-linux-x64.AppImage cli`，ARM64 选择对应文件 |
 | Linux 桌面归档 | `./agent/awaconnect` |
 | Windows 桌面归档 | `.\agent\awaconnect.exe` |
 | macOS | `/Applications/AwaConnect.app/Contents/Helpers/awaconnect` |
@@ -125,6 +125,8 @@ awaconnect unshare Notes
 ```
 
 - `--to` 必填。设备重名时用唯一的设备 ID 前缀，至少 8 个字符。服务重名同理。只剩一个可用服务时可执行 `awaconnect use Desk`。`--port` 适用于单端口或 RDP，Moonlight 保留原有端口组合。
+- 自定义 TCP 或 UDP 共享默认由接收端自动分配端口。要让两端优先使用相同端口，在 Desk 执行 `awaconnect share tcp://127.0.0.1:8123 --to Laptop --name HomeLab --same-port`。在 Laptop 执行 `awaconnect use Desk HomeLab`，优先监听 `127.0.0.1:8123`。端口不可用时系统自动另选端口，请以输出的实际地址为准。接收端指定的 `--port` 或已保存的固定端口优先。该选项不会开启局域网监听，也不改变应用预设。
+- 高级命令 `publish` 也支持 `--same-port`。修改已有共享时，`permit` 可传 `--same-port true` 或 `--same-port false`，省略则保留原设置。请同时提供要保留的完整授权列表和有效期。旧版接收端可从共享列表连接，升级两端后才能使用同端口偏好。
 - `use` 读取最新共享目录。相同授权且监听正常时复用本机入口，不指定 `--mode` 时沿用已保存的连接方式。对端恢复同一授权后，自动尝试恢复先前已启用的应用端口。手动停用仍需确认。脚本先检查 `mapping_paused`，只在确实需要恢复时传入 `--resume`。
 - `use Desk Moonlight` 默认通过本机入口验证 Sunshine，`--no-check` 跳过。JSON 顶层 `ok` 表示映射是否成功，`data.reused`、`data.resumed` 区分复用与恢复，`data.check.ok` 表示应用检测结果，失败原因见 `data.check.error`。响应成功后可读 `data.check.data.elapsedMs`。检测失败不会删除入口。
 - 在访问端用 `awaconnect status` 找到 `data.accesses` 中 Moonlight 本机入口的 `id`，执行 `awaconnect check-moonlight --id <入口ID>`。它使用同组的本机回环映射访问 47989 的 `/serverinfo`，成功时返回 `http` 和 `elapsedMs`。最近一次传输路径和协议可在 `data.attempts` 中查看。整个检查不保存主机信息，也不会发起配对或串流。
@@ -150,6 +152,38 @@ JSON 每行一份快照，首次和计数回退时相应速率为空。所有速
 ## 按名称控制虚拟网卡
 
 在已有网络上使用 `network plan Home` 查看计划，`network up Home` 核对并启动，`network down Home` 断开且保留配置。重名用唯一 ID 前缀。同一发布端同名多成员网络会展示其关联链路。脚本取 `network plan Home --json` 中的 `data.approval`，审阅同一结果中的计划、所有成员及路由，再执行 `network up Home --approve "$reviewed_digest" --json`。配置或进程变化后需要重新审阅。该摘要不能替代系统权限。Linux 出口使用者计划和启动时都需传同一个 `--exit-uid`。OpenWrt 使用[路由器管理员流程](network.md#openwrt-上一次启动和开机恢复)。
+
+### 两端内网相同时怎样访问 NAS
+
+下面用 `Gateway` 表示已信任的 Linux 网关，`Servers` 表示网络名。网关要能访问目标，并已配置 [TUN、转发和防火墙](network.md#通过-linux-或-openwrt-访问家庭网段)。在网关上把 `laptop_id` 设为已核验的接收设备完整 ID。只访问 NAS 时，可把授权改成 `192.168.1.20/32`。
+
+```sh
+awaconnect publish-mesh --name Servers --allow "$laptop_id" --subnet 192.168.1.0/24
+awaconnect network up Servers
+```
+
+在接收端执行以下命令。首次接入会在检测到地址重叠时自动选择虚拟网段。请将接收端升级至 v0.2.2 或更高版本。
+
+```sh
+awaconnect use Gateway Servers
+awaconnect network ls
+awaconnect network lookup Servers 192.168.1.20
+awaconnect network plan Servers
+awaconnect network up Servers
+```
+
+`lookup` 只在本机计算，不发送探测包。假如显示 `10.230.1.20`，在浏览器打开 `http://10.230.1.20:8080/` 即可访问家里的服务。本地的 `192.168.1.20:8080` 仍指向本地。请将示例端口换成目标应用的实际端口。加 `--json` 后读 `data.local`。`data.active` 仅说明网卡状态。
+
+首次导入也可以直接指定 `awaconnect use Gateway Servers --alias 10.240.1.0/24`。以后如需修改，先 `awaconnect network down Servers`，从下表选一条，在本机重新核对计划，再执行 `awaconnect network up Servers`。已有的启动核准摘要需重新生成。
+
+| 接收端命令 | 效果 |
+| --- | --- |
+| `awaconnect network alias Servers auto` | 未设置时分配，已设置且仍可用时保留 |
+| `awaconnect network alias Servers next` | 跳过当前网段，自动选择另一个空闲网段 |
+| `awaconnect network alias Servers 10.240.1.0/24` | 指定空闲私有网段。与原网段等长，单台主机需带 `/32` |
+| `awaconnect network alias Servers off` | 原网段没有冲突时恢复原地址 |
+
+同名条目用 `network ls` 显示的唯一 ID 前缀区分。`network plan Servers --json` 的 `data.plan.network.subnet` 是网关授权的原网段，`data.plan.alias` 是接收端可选的访问网段，附加链路分别见 `data.links`。`data.conflicts` 非空时先处理所列条目。只改接收端，其他成员继续使用自己的地址。
 
 ## 二维码与脚本
 
@@ -205,8 +239,9 @@ awaconnect nat --json
 - 如果中心确认两端更换目标端口时公网 IP 不变且端口都发生变化，兼容的 64 位非路由器客户端可在一轮内登记主端口和至多 40 个临时端口。`listening` 表示只等回包的旧端口。支持共用观察端口的低资源设备也可获得第二次观测，仍按小批次尝试。
 - 本版在完整检查后仍无回应、下一轮候选齐全且资源充足时，可以增加只在本机使用的端口。`localSockets` 是本轮新增数，`localSent` 是其中已发的检查数，`localListening` 是上轮留下来等回包的数量。它们不扩大对端地址列表。将本机的 `--traversal-retries` 设为 0 可关闭这项扩展，两端设置各自生效。开销见[双端随机映射复测](verification/ipv4-resilient.md)。
 - `sent` 和 `received` 只计连通性探测，`changed` 记录来源端口和候选不同的匹配包，`paired` 记录临时端口之间收到的匹配包。收到匹配包后仍须验证 QUIC 对端身份。
-- 设备页的「连接」、简易命令 `awaconnect ls Desk` 和 `awaconnect discover --id <设备ID> --retry` 使用同一上限。自动模式下，双方已完成两轮临时端口探测、仍未连通且允许中继，才会申请下一次协调。每次重试约多等 4 秒。成功、取消、授权失效或身份校验错误会停止重试。
-- 直接访问已保存的本机回环入口也可触发协调。对同一设备同时发起的自动 TCP、UDP 入口可共用准备过程，各自申请实际访问授权。固定协议、局域网转发和虚拟网卡不会触发中心应用预连接。独立配对则在访问时直接使用自己的协商机制。后台刷新不主动追加重试。
+- 设备页的「连接」、简易命令 `awaconnect ls Desk` 和 `awaconnect discover --id <设备ID> --retry` 使用同一上限。自动模式下，首次连接和重连都优先尝试 QUIC 直连。完整探测后仍未连通才申请下一次协调，每次约多等 4 秒。成功、取消、授权失效或身份校验错误会停止重试。只有获准使用中继时才能回退。
+- 直接访问已保存的本机回环入口、重新连接虚拟网络也可触发协调。对同一设备同时发起的自动 TCP、UDP 和组网连接可共用准备过程，各自申请实际访问授权。固定协议和局域网转发保持原策略。独立配对使用自己的协商机制。后台刷新不主动追加重试。
+- `awaconnect status` 的 `data.sessions` 里，排除 `protocol=catalog` 后查看各业务的 `path` 与 `carrier`。例如 `relay` 和 `h2` 表示本端经 HTTP/2 中继。新读到的共享列表能走 QUIC 直连时，已在中继上的串流会保留原路径，结束串流并重连应用可重新选路。
 - `retryIndex` 从 0 开始，`retryLimit` 为本次允许的额外次数，`retry` 表示本组是否为重试，`preparingApp` 表示由应用入口触发。在临时端口轮次里，`peersMs` 为从开启该轮到收到候选列表的毫秒数，空值表示尚未收到。`pairSent` 和 `paired` 分别统计临时端口配对探测的主动发送数和匹配接收数。`durationMs` 仅统计当前这一组打洞。
 - 可以从 `strategy` 查看本轮调度。`rotation` 表示双方分批使用本轮登记的地址，短暂保留部分本机端口以便接收迟到的回复。`expanded-rotation` 表示中心实测两侧都更换了端口。`helper-rotation` 表示辅助节点确认两端都完成较小批次但没有收到匹配回包，随后协商了较大批次。`paced-anchors` 表示本机分批准备接收，`paced-fanout` 表示本机分批尝试对方已确认的地址。一个观察点时看到 `unknown` 和 `rotation` 同时出现是正常的。单观察点中心与辅助节点可参考端口保持情况，不能凭此确认 NAT 类型。
 - 使用交叉配对策略时，首轮会在相同的探测次数内交替试两组已观测的端口组合。至少要有两组有效样本。`crossSent` 和 `crossReceived` 是上面配对计数中属于交叉配对的部分。对端证书和访问权限仍会单独校验。
@@ -254,7 +289,7 @@ awaconnect paths --stun off
 
 ## 给独立 CLI 包补充本机 Web 控制台
 
-如果只在终端使用，可以省略 Web 资源。需要浏览器管理时，用 `awaconnect update --target web.zip --out AwaConnect-0.2.1-web.zip` 获取独立资源包。先用 `update --check` 确认正式版仍是 0.2.1。后续版本请使用匹配的后台与资源，并替换文件名。按[发行说明](release.md)验签，解压，将其中包含 `index.html` 的 `wwwroot` 目录放在设备服务可执行文件旁，保持权限只允许受信用户修改。安排空闲时段重启后台后，执行以下命令。
+如果只在终端使用，可以省略 Web 资源。需要浏览器管理时，用 `awaconnect update --target web.zip --out AwaConnect-0.2.2-web.zip` 获取独立资源包。先用 `update --check` 确认正式版仍是 0.2.2。后续版本请使用匹配的后台与资源，并替换文件名。按[发行说明](release.md)验签，解压，将其中包含 `index.html` 的 `wwwroot` 目录放在设备服务可执行文件旁，保持权限只允许受信用户修改。安排空闲时段重启后台后，执行以下命令。
 
 ```bash
 awaconnect web-enable --port 18562

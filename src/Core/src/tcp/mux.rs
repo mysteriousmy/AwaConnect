@@ -18,6 +18,7 @@ use tokio::{
 };
 
 pub const ALPN: &[u8] = b"awaconnect-tcp/2";
+pub const PORTS_ALPN: &[u8] = b"awaconnect-tcp/3";
 const REQUEST: &str = "https://peer.awaconnect.invalid/stream";
 const WINDOW: u32 = 512 * 1024;
 const CONNECTION_WINDOW: u32 = if cfg!(target_pointer_width = "32") {
@@ -30,6 +31,7 @@ const IDLE: Duration = Duration::from_secs(25);
 pub type Slot = Arc<Mutex<Option<Path>>>;
 
 pub struct Path {
+    protocol: identity::PeerProtocol,
     send: h2::client::SendRequest<Bytes>,
     active: Weak<()>,
     generation: u64,
@@ -38,12 +40,17 @@ pub struct Path {
     remote: std::net::SocketAddr,
 }
 
+pub fn advertise(protocols: &mut Vec<Vec<u8>>) {
+    protocols.insert(0, ALPN.to_vec());
+    protocols.insert(0, PORTS_ALPN.to_vec());
+}
+
 pub fn server(id: &identity::Identity, allow: bool) -> Arc<rustls::ServerConfig> {
     if !allow {
         return id.server.clone();
     }
     let mut cfg = (*id.server).clone();
-    cfg.alpn_protocols.insert(0, ALPN.to_vec());
+    advertise(&mut cfg.alpn_protocols);
     Arc::new(cfg)
 }
 
@@ -140,6 +147,7 @@ impl Path {
         node: &Engine,
         s: &Session,
         io: http::Tunnel,
+        protocol: identity::PeerProtocol,
         remote: std::net::SocketAddr,
     ) -> Result<Self> {
         let permit = node
@@ -158,6 +166,7 @@ impl Path {
             .context("direct_unreachable")?;
         let active = Arc::new(());
         let path = Self {
+            protocol,
             send,
             active: Arc::downgrade(&active),
             generation: s.generation,
@@ -190,7 +199,7 @@ impl Path {
         ensure!(response.status() == StatusCode::OK, "peer_protocol");
         Ok(Link::tcp(
             crate::carriers::direct_stream(response.into_body(), tx, active),
-            crate::identity::PeerProtocol::Multiplex,
+            self.protocol,
         ))
     }
 }
@@ -200,6 +209,7 @@ async fn receive(
     peer: &str,
     generation: u64,
     offline: bool,
+    protocol: identity::PeerProtocol,
     mut io: http::Tunnel,
 ) -> Result<()> {
     let mut header = [0u8; flow::HEADER_LEN];
@@ -213,12 +223,7 @@ async fn receive(
                 "forbidden"
             );
         }
-        return flow::accept_direct(
-            node,
-            peer,
-            header,
-            Link::tcp(io, identity::PeerProtocol::Multiplex),
-        );
+        return flow::accept_direct(node, peer, header, Link::tcp(io, protocol));
     }
     ensure!(&header[..4] == b"AWA1", "forbidden");
     let sid = hex::encode(&header[4..20]);
@@ -234,11 +239,17 @@ async fn receive(
             && session.awaiting_direct(),
         "forbidden"
     );
-    session.offer_direct(Link::tcp(io, crate::identity::PeerProtocol::Multiplex));
+    session.offer_direct(Link::tcp(io, protocol));
     Ok(())
 }
 
-pub fn serve(node: Arc<Engine>, peer: String, io: http::Tunnel) -> Result<()> {
+pub fn serve(
+    node: Arc<Engine>,
+    peer: String,
+    io: http::Tunnel,
+    protocol: identity::PeerProtocol,
+) -> Result<()> {
+    ensure!(protocol.multiplex(), "peer_protocol");
     let (generation, offline) = {
         let st = node.state();
         let offline = super::independent_endpoint(&st, &peer).is_some();
@@ -283,7 +294,7 @@ pub fn serve(node: Arc<Engine>, peer: String, io: http::Tunnel) -> Result<()> {
                     }
                     let Ok(tx)=response.send_response(Response::new(()),false) else {continue};
                     let io=crate::carriers::direct_stream(request.into_body(),tx,active.clone());
-                    pending.push(timeout(Duration::from_secs(3), receive(&node,&peer,generation,offline,io)));
+                    pending.push(timeout(Duration::from_secs(3), receive(&node,&peer,generation,offline,protocol,io)));
                 }
             }
         }

@@ -31,7 +31,7 @@ free
 
 如果固件只有 `opkg` 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 `.apk` 只能在对应路由器上安装。LuCI 需要系统已有 `luci-base` 和 `rpcd`，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。
 
-1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.1-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.1-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
+1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.2-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.2-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
 2. 在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 `scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/`。
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. 下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。`--force-non-repository` 仅允许安装本地文件，验签仍然启用。
 
 ```sh
-set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
+set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -144,6 +144,8 @@ awactl web-code
 ![共享设备页各入口](images/router-web-shares.png)
 
 ① **应用共享** 用于 Moonlight、远程桌面等预设。② **端口映射** 可只开放 NAS 的一个端口。③ **虚拟组网** 和 ④ **家庭内网** 用于虚拟 IP 或访问网段，需要额外检查内核模块、路由和[网关授权计划](../network.md)。⑤ 点对应服务右端箭头看详细权限。上方「允许远程访问」开关影响多项共享。
+
+两端 LAN 重叠时，在网关仍填真实地址，例如 `10.42.0.20/32`。接收端添加「家庭内网」后，按[点对网图解](Advanced-mode-zh-CN.md)复制访问 IP。路由器作为接收端时，LuCI 的「本机入口」会列出已分配的访问网段。需要修改时先断开对应连接，用 `awactl network alias Servers auto` 调整，替换 `Servers` 为实际条目名，再按 `awa-network show` 重新核准。修改会使旧的启动摘要失效。
 
 ![在 Web 控制台创建单端口映射](images/router-web-map.png)
 

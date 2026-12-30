@@ -185,14 +185,14 @@ docker compose -f compose.yaml -f stun-alt.yaml up -d --build --wait
 从已验证的 Linux 包顶层执行。第一条容器命令使用临时环境变量初始化，按提示填入密码并在命令结束后清除。示例使用 Bash。无需设备账号时可在登录后台后再创建。
 
 ```bash
-docker build --network=none -t awaconnect-server:0.2.1 .
+docker build --network=none -t awaconnect-server:0.2.2 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.2.1 bootstrap
+  awaconnect-server:0.2.2 bootstrap
 unset AWA_ADMIN_PASSWORD
 ```
 
@@ -206,7 +206,7 @@ docker run -d --name awa-center --restart unless-stopped \
   -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.2.1
+  awaconnect-server:0.2.2
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 ```
 

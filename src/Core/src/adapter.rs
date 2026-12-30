@@ -13,6 +13,7 @@ use tokio::{
     time::timeout,
 };
 use tokio_util::sync::CancellationToken;
+mod alias;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -53,6 +54,9 @@ pub struct Args {
     members: Option<String>,
     #[arg(long)]
     subnet: Option<Prefix>,
+    /// Receiver-only private subnet of the same prefix length.
+    #[arg(long)]
+    alias: Option<Prefix>,
     #[arg(long, value_enum, default_value = "classic")]
     kind: Kind,
     #[arg(long,default_value_t=mesh::default_mtu())]
@@ -70,7 +74,44 @@ pub struct Args {
     #[arg(skip)]
     pub(crate) vpn: Option<Vpn>,
 }
-pub fn preview(node: &Engine, id: &str) -> Result<Value> {
+// Read-only hints for choosing and reviewing a local alias. The elevated
+// worker rechecks the actual system routes immediately before installing.
+pub(crate) async fn local_routes() -> Vec<Prefix> {
+    #[cfg(target_os = "android")]
+    use crate::interfaces::ipv4_routes;
+    #[cfg(target_os = "linux")]
+    use linux::ipv4_routes;
+    #[cfg(target_os = "macos")]
+    use macos::ipv4_routes;
+    #[cfg(windows)]
+    use win::ipv4_routes;
+    tokio::task::spawn_blocking(ipv4_routes)
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default()
+}
+
+pub async fn preview(node: &Engine, id: &str) -> Result<Value> {
+    let (mut view, check) = review(node, id)?;
+    #[cfg(windows)]
+    if !win::supports_secure_loader() {
+        view["requiresWindowsUpdate"] = json!(true);
+    }
+    if !check.is_empty() {
+        let routes = local_routes().await;
+        view["conflicts"] = json!(
+            check
+                .iter()
+                .filter(|(_, net)| routes.iter().any(|r| net.overlaps(*r)))
+                .map(|(id, _)| id)
+                .collect::<Vec<_>>()
+        );
+    }
+    Ok(view)
+}
+
+fn review(node: &Engine, id: &str) -> Result<(Value, Vec<(String, Prefix)>)> {
     let st = node.state();
     let plan = Plan::read(&st.profile, id)?;
     let socket = st.adapter_socket.as_ref().context("adapter_unavailable")?;
@@ -85,9 +126,15 @@ pub fn preview(node: &Engine, id: &str) -> Result<Value> {
         })
         .map(|p| &p.id)
         .collect();
-    Ok(
+    let check = plans
+        .iter()
+        .filter(|p| !p.publish && !st.adapters.contains_key(&p.id))
+        .filter_map(|p| p.local_subnet().map(|net| (p.id.clone(), net)))
+        .collect();
+    Ok((
         json!({"plan":plan,"configTag":st.config_tag,"links":&plans[1..],"running":running,"args":args,"mtu":Plan::mtu(&plans),"local":plan.local(),"remote":plan.remote(),"local6":plans.iter().find_map(Plan::local6),"remote6":plan.remote6(),"requiresExitUid": cfg!(target_os="linux") && plan.network.kind==Kind::Exit && !plan.publish,"active":st.adapters.get(id).is_some_and(|adapter| adapter.ready())}),
-    )
+        check,
+    ))
 }
 
 // Reconstruct the worker command from typed, validated plans at both ends.
@@ -117,6 +164,9 @@ pub(crate) fn worker_args(socket: &str, pid: u32, plans: &[Plan]) -> Vec<String>
     if let Some(prefix) = plan.network.subnet {
         args.push("--subnet".into());
         args.push(prefix.to_string());
+    }
+    if let Some(prefix) = plan.alias {
+        args.extend(["--alias".into(), prefix.to_string()]);
     }
     if plan.network.extended() {
         args.extend([
@@ -220,6 +270,10 @@ fn describe_link(edge: &Plan) -> String {
             .map(|s| s.to_string())
             .unwrap_or_else(|| "-".into())
     );
+    if let Some(prefix) = edge.alias {
+        spec.push('@');
+        spec.push_str(&prefix.to_string());
+    }
     if edge.network.extended() {
         spec.push_str(&format!(
             ":{}:{}",
@@ -247,7 +301,12 @@ fn parse_link(input: &str, device: &str) -> Result<Plan> {
         ),
         _ => bail!("invalid_network"),
     };
+    let (subnet, alias) = match subnet.split_once('@') {
+        Some((scope, alias)) => (scope, Some(alias.parse().map_err(anyhow::Error::msg)?)),
+        None => (*subnet, None),
+    };
     let plan = Plan {
+        alias,
         id: id.to_string(),
         peer: peer.to_string(),
         device: device.into(),
@@ -263,7 +322,7 @@ fn parse_link(input: &str, device: &str) -> Result<Plan> {
             mtu,
             host: host.parse()?,
             client: client.parse()?,
-            subnet: if *subnet == "-" {
+            subnet: if subnet == "-" {
                 None
             } else {
                 Some(subnet.parse().map_err(anyhow::Error::msg)?)
@@ -334,7 +393,7 @@ pub fn routes(plans: &[Plan]) -> std::collections::BTreeSet<(Ipv4Addr, u8)> {
             out.insert((p.remote(), 32));
         }
         out.extend(p.member_routes().map(|(ip, _)| (ip, 32)));
-        if let Some(net) = p.network.subnet.filter(|_| !p.publish) {
+        if let Some(net) = p.local_subnet().filter(|_| !p.publish) {
             out.insert((net.base, net.bits));
         }
     }
@@ -366,6 +425,7 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
     };
     let mut plans = vec![Plan {
         network: network.clone(),
+        alias: args.alias,
         id: args.id,
         device: args.device.clone(),
         peer: args.peer,
@@ -458,6 +518,7 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
     #[cfg(target_os = "android")]
     let dev = deferred.context("adapter_denied")?;
     let filters: Vec<_> = plans.iter().map(Filter::new).collect();
+    let translations: Vec<_> = plans.iter().map(alias::Translation::new).collect();
     let mut incoming: Vec<_> = plans.iter().map(|_| Budget::new()).collect();
     let mut groups = Budget::new();
     let mut replies = exit_client.then(mesh::Replies::default);
@@ -472,6 +533,9 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                     let scope=filters[i].classify(p.publish,&frame[4..4+n]).context("invalid_network")?;
                     if !(p.publish && matches!(scope,Scope::Member(_))) && (scope!=Scope::Group || incoming[i].allow()) &&
                         replies.as_mut().is_none_or(|flows|flows.returning(&frame[4..4+n])) {
+                        if let Some(mapping)=&translations[i] {
+                            ensure!(mapping.translate(&mut frame[4..4+n],false),"invalid_network");
+                        }
                         dev.write(&mut frame[..4+n]).await?;
                     }
                     reads.push(read_frame(i,input,frame));
@@ -490,13 +554,17 @@ pub async fn run(args: Args, stop: CancellationToken) -> Result<()> {
                 let mut copied=false;
                 for (i,slot) in writes.iter_mut().enumerate(){
                     let Some(pipe)=slot else {continue};
-                    let Some(scope)=filters[i].classify(!plans[i].publish,data) else {continue};
+                    let local=translations[i].as_ref().map_or(&filters[i], |m| &m.local);
+                    let Some(scope)=local.classify(!plans[i].publish,data) else {continue};
                     if plans[i].publish && matches!(scope, Scope::Member(_)){continue;}
                     if !copied {
                         if replies.as_mut().is_some_and(|flows|!flows.forward(data)){break}
                         if scope==Scope::Group && !groups.allow(){ break }
                         framed[..2].copy_from_slice(&(data.len() as u16).to_be_bytes());
                         framed[2..2+data.len()].copy_from_slice(data);
+                        if let Some(mapping)=&translations[i] {
+                            ensure!(mapping.translate(&mut framed[2..2+data.len()],true),"invalid_network");
+                        }
                         copied=true;
                     }
                     // Never reuse a pipe after a partial length-prefixed write.

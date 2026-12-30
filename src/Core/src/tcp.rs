@@ -328,8 +328,8 @@ async fn incoming_stream(node: Arc<Engine>, stream: TcpStream) -> Result<()> {
             "forbidden"
         );
     }
-    if protocol == PeerProtocol::Multiplex {
-        return mux::serve(node, peer, Box::new(tls));
+    if protocol.multiplex() {
+        return mux::serve(node, peer, Box::new(tls), protocol);
     }
     let mut header = [0u8; HEADER_LEN];
     tls.read_exact(&mut header).await?;
@@ -552,10 +552,17 @@ async fn forward(node: &Arc<Engine>, s: &Session, hosts: &[SocketAddr]) -> Resul
         crate::helper::streams::request(node, s, hosts);
     }
     let negotiated = race(node, s, hosts, true).await?;
-    if negotiated.protocol != PeerProtocol::Multiplex {
+    if !negotiated.protocol.multiplex() {
         return Ok(Link::tcp(negotiated.wire, negotiated.protocol));
     }
-    let fresh = mux::Path::new(node, s, negotiated.wire, negotiated.remote).await?;
+    let fresh = mux::Path::new(
+        node,
+        s,
+        negotiated.wire,
+        negotiated.protocol,
+        negotiated.remote,
+    )
+    .await?;
     let link = fresh.open().await?;
     ensure!(mux::possible(&node.state(), s) && s.valid(), "forbidden");
     *path = Some(fresh);
@@ -597,13 +604,13 @@ pub(crate) fn assisted_reverse(node: Arc<Engine>, peer: String, dest: SocketAddr
             };
             let opened = contact(&node, &peer, dest, port, true, true, true).await?;
             ensure!(
-                opened.simultaneous && opened.protocol == PeerProtocol::Multiplex && {
+                opened.simultaneous && opened.protocol.multiplex() && {
                     let st = node.state();
                     st.helper.streams.endpoint(&st, &peer) == Some(dest)
                 },
                 "forbidden"
             );
-            mux::serve(node.clone(), peer, opened.wire)
+            mux::serve(node.clone(), peer, opened.wire, opened.protocol)
         };
         tokio::select! {
             _=node.shutdown.cancelled()=>{},
@@ -671,8 +678,8 @@ pub fn reverse(node: Arc<Engine>, s: Arc<Session>, hosts: Vec<SocketAddr>) {
                 ..
             } = race(&node, &s, &hosts, true).await?;
             ensure!(s.awaiting_direct() && s.valid(), "expired");
-            if protocol == PeerProtocol::Multiplex {
-                return mux::serve(node.clone(), s.peer.clone(), wire);
+            if protocol.multiplex() {
+                return mux::serve(node.clone(), s.peer.clone(), wire, protocol);
             }
             let mut link = Link::tcp(wire, protocol);
             let mut header = s.header();

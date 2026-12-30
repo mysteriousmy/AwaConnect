@@ -180,6 +180,9 @@ pub(super) enum Shortcut {
         /// IP on the sharing device or its LAN. Defaults to loopback for presets.
         #[arg(long)]
         host: Option<IpAddr>,
+        /// For a custom TCP/UDP target, try the same local port on the receiver, then an available port.
+        #[arg(long)]
+        same_port: bool,
         /// Absolute expiration (Unix seconds). Zero means no scheduled expiration.
         #[arg(long, default_value_t = 0)]
         expires: u64,
@@ -199,6 +202,9 @@ pub(super) enum Shortcut {
         /// Optional loopback port for a single service or RDP. Multi-port presets retain their ports.
         #[arg(long)]
         port: Option<u16>,
+        /// Routed LANs only. "auto" always picks an alias. Or specify a matching private CIDR.
+        #[arg(long)]
+        alias: Option<String>,
         /// Preserve the existing entry's rule by default. New entries use auto.
         #[arg(long, value_enum)]
         mode: Option<Mode>,
@@ -739,6 +745,9 @@ fn emit(
 async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -> Result<Value> {
     let retry = mode == Mode::Auto
         && (status["nat"]["profile"]["canRetry"] == true
+            || (status["phase"] == "online"
+                && status["mode"] == "auto"
+                && status["personal"]["traversalRetries"].is_u64())
             || (status["personal"]["helper"]["connected"] == true
                 && status["personal"]["helper"]["checks"] == true))
         && status["personal"]["transport"] == "auto";
@@ -797,12 +806,16 @@ async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -
 
 fn scope(offer: &Value) -> String {
     if !offer["network"].is_object() {
-        return safe(
+        let protocol = safe(
             offer["preset"]
                 .as_str()
                 .or_else(|| offer["protocol"].as_str())
                 .unwrap_or(""),
         );
+        return match offer["preferredPort"].as_u64() {
+            Some(port) => format!("{protocol} · preferred / 优先端口 {port}"),
+            None => protocol,
+        };
     }
     let n = &offer["network"];
     let kind = match n["kind"].as_str().unwrap_or("classic") {
@@ -814,7 +827,10 @@ fn scope(offer: &Value) -> String {
         "classic" => "IPv4",
         _ => "Unknown / 未知网络",
     };
-    let range = n["subnet"].as_str().map(safe).unwrap_or_default();
+    let mut range = n["subnet"].as_str().map(safe).unwrap_or_default();
+    if let Some(alias) = offer["alias"].as_str() {
+        range = format!("{range} → Local / 本机 {}", safe(alias));
+    }
     format!("{kind} {range} · MTU {}", n["mtu"].as_u64().unwrap_or(1420))
 }
 fn show_offers(v: &Value) -> Result<()> {
@@ -834,6 +850,21 @@ fn show_offers(v: &Value) -> Result<()> {
 }
 
 fn connected(v: &Value) -> Result<()> {
+    if let Some(lan) = v["subnet"].as_str() {
+        if let Some(prefix) = v["alias"].as_str() {
+            println!(
+                "LAN {}  →  Use locally / 本机访问网段 {}",
+                safe(lan),
+                safe(prefix)
+            );
+            println!(
+                "Look up an IP / 查询虚拟 IP   awaconnect network lookup {} <IP>",
+                short(field(v, "id")?)
+            );
+        } else {
+            println!("Use original LAN / 使用原内网地址   {}", safe(lan));
+        }
+    }
     if v["adapter"] == true && cfg!(feature = "router") {
         println!(
             "Router admin review / 管理员核对网卡   awa-network show {}",
@@ -989,6 +1020,7 @@ async fn scan_text(
                 root,
                 &Action::Connect {
                     code: raw,
+                    alias: None,
                     mode: Mode::Auto,
                     bind: None,
                     port: None,
@@ -1348,6 +1380,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             to,
             name,
             host,
+            same_port,
             expires,
             duration,
             days,
@@ -1371,6 +1404,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
                 Action::Publish {
                     protocol,
                     target,
+                    same_port,
                     name,
                     days,
                     expires,
@@ -1378,6 +1412,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
                     if_match,
                 }
             } else {
+                ensure!(!same_port, "invalid_preset");
                 let preset =
                     Preset::from_str(&app, true).map_err(|_| anyhow::anyhow!("invalid_preset"))?;
                 Action::Preset {
@@ -1396,6 +1431,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             service,
             mode,
             port,
+            alias,
             resume,
             no_check,
         } => {
@@ -1403,6 +1439,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             let settings = open::Options {
                 mode,
                 port,
+                alias,
                 resume,
                 no_check,
                 json,
@@ -1494,6 +1531,9 @@ pub(super) fn hint(code: &str) -> &'static str {
         "config_changed" => "Profile changed / 设置已变化，请重新核对设备和共享",
         "adapter_unavailable" => "Adapter unavailable / 请检查当前系统网卡支持和设备服务状态",
         "adapter_denied" => "Adapter could not start / 请检查管理员权限和网卡驱动",
+        "windows_update_required" => {
+            "Install Windows updates and restart before using Wintun / 系统缺少安全加载 Wintun 所需的更新，请更新 Windows 并重启。应用映射仍可用"
+        }
         "adapter_busy" => "Review active links / 部分链路正在运行，请先用 network ls 核对",
         "not_ready" => "Not ready / 请运行 awaconnect ls 核对当前操作和设备状态",
         "exit_uid_required" => "Specify --exit-uid / 请选择与设备服务不同的非 root 用户 UID",

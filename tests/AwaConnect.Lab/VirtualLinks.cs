@@ -18,6 +18,9 @@ internal static partial class Lab
         }
         RunCase(nameof(IndependentHousehold), IndependentHousehold);
         RunCase(nameof(RoutedLan),RoutedLan);
+        RunCase(nameof(SubnetAliases), SubnetAliases);
+        RunCase(nameof(IndependentAliases), IndependentAliases);
+        RunCase(nameof(TwoGateways), () => TwoGateways(legacy));
         RunCase("ForwardMembers", () => MemberPaths(false));
         RunCase("DirectMembers", () => MemberPaths(true));
         RunCase(nameof(DualRoutes), DualRoutes);

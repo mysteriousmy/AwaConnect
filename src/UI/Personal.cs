@@ -256,7 +256,7 @@ public sealed partial class Dashboard
                 if(!session.Interrupted)break;
             }
         var addr=share.Network is { Special:true } special?NetworkName(special.Kind):
-            share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
+            access.Alias??share.Network?.Subnet??share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
         var status=!access.Enabled?"已停用":broken||access.Error!=null?"入口异常":active!=null?Labels.Path(active):
             share.Network!=null&&!state.Adapters.Contains(access.Id)?client.SystemVpn?"待启动 VPN":"待启动网卡":access.Bound==null&&share.Network==null?"未监听":"入口就绪";
         return Click("access-"+access.Id,share.Name,"click row personal-device",()=>Open(Sheet.Access,access.Id),
@@ -519,7 +519,7 @@ public sealed partial class Dashboard
                 "relay"=>"只走中心中继。可在下方指定本机到中心的协议。",
                 _ when state.Mode=="relay"=>"启动参数限定为仅中继。可在下方选择中继协议。",
                 _ when state.Mode=="direct"=>"启动参数限定为仅直连，优先尝试 QUIC。",
-                _=>"优先尝试 QUIC 直连。允许 TCP 时可改走 TCP，直连失败后按授权尝试中继。"
+                _=>"首次连接和重连都优先尝试 QUIC 直连。允许 TCP 时也会尝试 TCP 直连，直连失败后按授权尝试中继。"
             }));
             if(conflict)form.Children.Add(Warning("所选方式与启动参数冲突，请重新选择。"));
             else if(helperMissing)form.Children.Add(Warning("请先在「独立寻址」中配置辅助节点并允许独立中继。"));

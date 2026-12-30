@@ -13,12 +13,13 @@ fn summary(st: &Value) -> Value {
             "state":state.split(' ').next(),"carrier":carrier})
         })
         .collect::<Vec<_>>();
-    let network = |id: &Value, offer: &Value| {
+    let network = |row: &Value, offer: &Value| {
         offer["network"].is_object().then(|| {
             json!({
                 "kind":offer["network"]["kind"].as_str().unwrap_or("classic"),
                 "mtu":offer["network"]["mtu"].as_u64().unwrap_or(1420),
-                "running":rows(&st["adapters"]).contains(id)
+                "subnet":offer["network"]["subnet"],"alias":row["alias"],
+                "running":rows(&st["adapters"]).contains(&row["id"])
             })
         })
     };
@@ -26,13 +27,13 @@ fn summary(st: &Value) -> Value {
         .filter(|s| s["bundle"]["slot"].as_u64().unwrap_or(0)==0)
         .map(|s| json!({"id":s["id"],"name":s["name"],"protocol":s["protocol"],
             "enabled":s["enabled"],"allow":s["allow"],"target":s["target"],"preset":s["bundle"]["app"],
-            "net":network(&s["id"],s),"expires":s["expires"]})).collect::<Vec<_>>();
+            "samePort":s["samePort"]==true,"net":network(s,s),"expires":s["expires"]})).collect::<Vec<_>>();
     let accesses = rows(&st["accesses"])
         .iter()
         .filter(|a| a["withdrawn"] != true)
         .map(|a| {
             json!({"name":a["share"]["name"],"peer":a["share"]["peer"],
-            "net":network(&a["id"],&a["share"]), "protocol":a["share"]["protocol"],"bound":a["bound"],"enabled":a["enabled"]})
+            "net":network(a,&a["share"]), "protocol":a["share"]["protocol"],"bound":a["bound"],"enabled":a["enabled"]})
         })
         .collect::<Vec<_>>();
     let exchange = &st["pairExchange"];
@@ -67,6 +68,11 @@ fn share(input: &Value) -> Result<Shortcut> {
     let target = SocketAddr::new(ip, port);
     ensure!(model::local_target(target), "invalid_target");
     let custom = matches!(app, "tcp" | "udp");
+    let same_port = match input.get("samePort") {
+        None => false,
+        Some(value) => value.as_bool().context("invalid_request")?,
+    };
+    ensure!(custom || !same_port, "invalid_preset");
     let name = field(input, "name")?;
     ensure!(model::name_ok(name), "invalid_name");
     Ok(Shortcut::Share {
@@ -76,6 +82,7 @@ fn share(input: &Value) -> Result<Shortcut> {
             app.to_owned()
         },
         host: (!custom).then_some(ip),
+        same_port,
         name: Some(name.to_owned()),
         to: vec![peer.to_owned()],
         days: None,
@@ -152,11 +159,12 @@ mod tests {
     #[test]
     fn router_grants_are_bounded_and_scoped_to_one_device() {
         let request = json!({"peer":"f".repeat(64),"app":"tcp","host":"192.168.2.10",
-            "port":8080,"name":"Test","minutes":120});
+            "port":8080,"name":"Test","minutes":120,"samePort":true});
         assert!(matches!(
             share(&request),
             Ok(Shortcut::Share {
                 duration: Some(7200),
+                same_port: true,
                 ..
             })
         ));
@@ -164,6 +172,8 @@ mod tests {
             ("host", json!("8.8.8.8")),
             ("port", json!(0)),
             ("port", json!(65537)),
+            ("samePort", json!(1)),
+            ("app", json!("ssh")),
             ("app", json!("run")),
             ("minutes", json!(0)),
             ("peer", json!("any")),

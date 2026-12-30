@@ -81,10 +81,12 @@ docs/releases/v0.1.1.md
 docs/releases/v0.1.2.md
 docs/releases/v0.2.0.md
 docs/releases/v0.2.1.md
+docs/releases/v0.2.2.md
 docs/verification/0.1.1.md
 docs/verification/0.1.2.md
 docs/verification/0.2.0.md
 docs/verification/0.2.1.md
+docs/verification/0.2.2.md
 docs/verification/README.md
 docs/verification/android.md
 docs/verification/connectivity-lab.md
@@ -230,6 +232,7 @@ docs/wiki/images/router-web-map.png
 docs/wiki/images/router-web-permissions.png
 docs/wiki/images/router-web-settings.png
 docs/wiki/images/router-web-shares.png
+docs/wiki/images/same-port.png
 docs/wiki/images/shared-device.png
 docs/wiki/images/start.png
 docs/wiki/images/startup-login.png
@@ -238,6 +241,8 @@ docs/wiki/images/startup-review.png
 docs/wiki/images/startup-service.png
 docs/wiki/images/startup-settings.png
 docs/wiki/images/stream.png
+docs/wiki/images/subnet-alias.png
+docs/wiki/images/subnet-lookup.png
 docs/wiki/images/traffic-peers.png
 global.json
 licenses/Ant-Design-Colors.txt
@@ -437,6 +442,7 @@ src/Browser/wwwroot/main.js
 src/Browser/wwwroot/mark.svg
 src/Core/Cargo.toml
 src/Core/src/adapter.rs
+src/Core/src/adapter/alias.rs
 src/Core/src/adapter/linux.rs
 src/Core/src/adapter/linux/advanced.rs
 src/Core/src/adapter/macos.rs
@@ -492,6 +498,7 @@ src/Core/src/lib.rs
 src/Core/src/local.rs
 src/Core/src/main.rs
 src/Core/src/mesh.rs
+src/Core/src/mesh/alias.rs
 src/Core/src/mesh/exit-exclusions.txt
 src/Core/src/mesh/members.rs
 src/Core/src/mesh/packet.rs
@@ -606,6 +613,8 @@ src/UI/ScanPayload.cs
 src/UI/Scanning.cs
 src/UI/Sheets.cs
 src/UI/Styles.cs
+src/UI/SubnetAddress.cs
+src/UI/SubnetViews.cs
 src/UI/packages.android-arm64.lock.json
 src/UI/packages.android-x64.lock.json
 src/UI/packages.linux-arm64.lock.json
@@ -685,6 +694,7 @@ tests/AwaConnect.Lab/SessionRecovery.cs
 tests/AwaConnect.Lab/Sockets.cs
 tests/AwaConnect.Lab/StreamQuality.cs
 tests/AwaConnect.Lab/StreamStart.cs
+tests/AwaConnect.Lab/SubnetAliases.cs
 tests/AwaConnect.Lab/Titlebar.cs
 tests/AwaConnect.Lab/Topology.cs
 tests/AwaConnect.Lab/TopologyChecks.cs
@@ -703,6 +713,7 @@ tests/AwaConnect.Tests/HostTests.cs
 tests/AwaConnect.Tests/PairQrTests.cs
 tests/AwaConnect.Tests/RegistryTests.cs
 tests/AwaConnect.Tests/RelayTests.cs
+tests/AwaConnect.Tests/SubnetAddressTests.cs
 tests/AwaConnect.Tests/packages.lock.json
 tests/android/build-lab.sh
 tests/android/verify-emulator.sh

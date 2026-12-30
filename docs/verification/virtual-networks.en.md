@@ -1,8 +1,8 @@
-# Virtual networking in v0.2.0
+# Virtual networking and routed LANs
 
 [简体中文](virtual-networks.md) · [Advanced mode](../wiki/Advanced-mode.md) · [NAT lab results](connectivity-lab.md)
 
-These features ship in v0.2.0. Update the device service and UI on both ends. Back up state before switching builds. Older services cannot load a profile containing extended network settings. Restore the matching backup when rolling back.
+Dual stack, discovery, bridges and exit routing have been available since v0.2.0 and require compatible peers. Subnet aliases are available starting in v0.2.2. Update the receiving service, adapter and UI together. An older gateway that already shares a LAN can remain in place. Back up first. Older builds may reject profiles containing aliases or extended network settings.
 
 ## Recover a paired device after both addresses change
 
@@ -31,7 +31,7 @@ awaconnect publish-mesh --name Family --allow "$phone1,$phone2" --interconnect -
 
 ### Reach another private subnet
 
-A Linux or OpenWrt publisher such as `192.168.10.20` can reach `192.168.5.0/24` via a dedicated private route through `192.168.10.1`. Verify forwarding, the route and access to the target before sharing. In **共享 → 家庭内网**, enter `192.168.5.0/24` and select the phone. Activate the adapter and accept the network on the phone. Use the target's real address, such as `192.168.5.20`.
+A Linux or OpenWrt publisher such as `192.168.10.20` can reach `192.168.5.0/24` via a dedicated private route through `192.168.10.1`. Verify forwarding, the route and access to the target before sharing. In **共享 → 家庭内网**, enter `192.168.5.0/24` and select the phone. Activate the adapter and accept the network on the phone. Use the address shown on the receiver. When the original address is free it stays `192.168.5.20`. New receivers can use [local aliases for overlapping networks](../wiki/Advanced-mode.md).
 
 Use a /32 for one NAS. The target's firewall still applies. The gateway's own services are excluded. A default route alone is insufficient. Ambiguous routes and mismatched next hops are rejected. This grant is separate from inter-member access.
 
@@ -104,6 +104,22 @@ The exit operator can see destination addresses and unencrypted content. Other s
 
 ## Verification scope
 
+### Overlapping LANs on Windows and Android
+
+On 2026-12-30 we ran local source builds on an isolated network. The Linux gateway and each receiver used the same LAN prefix, `10.0.2.0/24`. Services behind the gateway simulated three hosts and returned distinct labels, `HOME15`, `HOME16` and `HOME20`. A local service on the receiver returned `LOCAL`. All four listened on TCP and UDP port `18888`. We checked each reply against the expected host and request.
+
+| Receiver | Local and remote access | Additional checks |
+| --- | --- | --- |
+| Windows 10 x64, 19045.7058 | `10.0.2.15` returned `LOCAL` while `10.230.2.15` returned `HOME15` | Wintun worked over a direct connection and the HTTP/2 relay. Switching to `10.231.2.0/24` in the desktop app preserved access to all three hosts |
+| Updated Windows 7 SP1 x64, 7601 | The same addresses and port returned the expected labels | Wintun started, reconnected after a manual stop and removed the route on withdrawal |
+| Android 16, API 36, x86_64 emulator | `10.0.2.16` returned `LOCAL` while `10.230.2.16` returned `HOME16` | A separate app tested TCP and UDP after system VPN consent. Restarting the VPN retained the prefix. Withdrawal removed the route and blocked remote access while the local service kept working |
+
+All three receivers passed TCP, UDP and ping to `10.230.2.15`, `.16` and `.20`. Android used the system shell for ping. On both Windows guests, we checked route removal and local access after stopping the adapter and after withdrawing the grant. These tests cover virtualized receivers only. They do not measure public NAT traversal or physical ARM64 devices.
+
+**Unpatched Windows 7 SP1** previously crashed during Wintun startup. The client now checks [system DLL loader support](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw) before asking for elevation. If support is missing, the desktop shows an update prompt. `awaconnect network plan HomeLAN --json` still returns the plan with `data.requiresWindowsUpdate` set to `true`. `network up` returns `windows_update_required` without adding a route. The test guest passed after installing [KB4490628 and KB4474419](https://support.microsoft.com/en-us/servicing/os/windows/2020/09/2019-sha-2-code-signing-support-requirement-for-windows-and-wsus) and rebooting. Other images may have different patch and driver requirements.
+
+### Linux lab and physical device coverage
+
 A Linux x64 VM without external network interfaces ran the local NativeAOT agent using real TUN/TAP devices in isolated network namespaces. The multi-device and routed subnet cases also ran in isolated Linux x64 network namespaces. The web console was checked at desktop and phone widths. The new adapters have not been exercised on physical Android, Windows, macOS or OpenWrt devices. The [NAT experiments](connectivity-lab.md) measured app forwarding separately.
 
 | Case | Observed behavior |
@@ -111,6 +127,9 @@ A Linux x64 VM without external network interfaces ran the local NativeAOT agent
 | `IndependentHousehold` | Both phones reach the same PC. A separate grant between them can be revoked without disturbing the PC connections |
 | `ForwardMembers` and `DirectMembers` | Both address families work. The unrelated guest remains isolated. Blocking the direct path restores forwarding through the PC using the same virtual IPs |
 | `RoutedLan` | Verified two addresses and TCP echo on the remote subnet. A default route alone and an unexpected next hop were blocked |
+| `SubnetAliases` | Both LANs used `192.168.1.0/24`. Local and remote `.20:8080` remained distinct. TCP, UDP and ping passed to both remote hosts. Occupied prefixes were skipped, restart kept the choice, a modified adapter plan failed and withdrawal preserved local access |
+| `IndependentAliases` | Two independent pairs reached one NAS at once. The overlapping receiver used an alias, the other used the real IP and stayed connected after the first stopped |
+| `TwoGateways` | Two gateways both shared `192.168.77.20/32`. One receiving adapter routed to both using distinct IPs, including a v0.2.1 gateway over relay. Pausing kept the address reserved. After withdrawing one grant the other still worked. CLI rejected an out-of-range lookup |
 | `DualRoutes` | IPv4 and IPv6 echo, IPv6 TCP and UDP worked directly at MTU 1280 and via relay at 1500. Conflicts, out-of-range values and modified launch arguments were rejected |
 | `ScopedDiscovery` | Two authorized peers in a four-node group received announcements. The unicast-only peer received none. No forwarding between peers occurred. Revoking a peer left other links usable |
 | `DirectedBroadcast` | The two-device broadcast went to the virtual interface. A route conflict prevented startup. Stopping removed the route |

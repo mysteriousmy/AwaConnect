@@ -24,7 +24,7 @@
 
 - [Moonlight 串流、远程桌面、SSH 和 NAS](Remote-access-zh-CN.md)
 - [分清直连、中继、入口就绪和已连接](Troubleshooting-zh-CN.md)
-- [虚拟组网和访问网关后的一台主机](Advanced-mode-zh-CN.md)
+- [虚拟组网、访问网关后的主机和两端网段重叠](Advanced-mode-zh-CN.md)
 - [设置主题、升级、验签和恢复访问](Updates-zh-CN.md)
 
 截图中的黄色编号对应图下的操作说明。截图使用隔离的演示环境，设备名称、指纹、配对码、端口和日期都仅供示意。窄屏设备的导航在底部。

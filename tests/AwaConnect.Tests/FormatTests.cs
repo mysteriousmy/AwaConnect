@@ -178,6 +178,26 @@ public sealed class FormatTests
     }
 
     [Fact]
+    public void CatalogReadsDoNotReplaceTheTransportCarryingApplicationTraffic()
+    {
+        var contact = new Client.PeerContact(150,"direct","quic",true);
+        var peer = new Client.Device("desktop","Windows",true,true,true,150,Contact:contact);
+        var read = new Client.Session("list","desktop","directory","direct",true,"catalog",0,0,0,0,null,0,null,false,Carrier:"quic");
+        var video = read with { Id="video",Protocol="udp",Path="relay",Carrier="h2" };
+        Client.PeerStatus Status(params Client.Session[] flows) =>
+            new Client.Snapshot { Phase="online",Now=152,Sessions=flows }.LinkTo(peer);
+        var live=Status(read,video,video with { Id="audio" },video with { Id="control" });
+        Assert.Equal(3,live.Streams);
+        Assert.Equal("HTTP/2 中继",live.BusinessPath);
+        Assert.Equal("已连接 · HTTP/2 中继",live.Text);
+        var direct=read with { Id="stream",Protocol="udp" };
+        Assert.Equal("直连和中继",Status(direct,video).BusinessPath);
+        Assert.Equal("QUIC 直连",Status(direct,video with { Interrupted=true }).BusinessPath);
+        Assert.Null(Status(read).BusinessPath);
+        Assert.Null(Status(video with { Peer="other" }).BusinessPath);
+    }
+
+    [Fact]
     public void VerifiedEmptyRelayDirectoryIsDistinctFromBothPresenceAndApplicationTraffic()
     {
         var contact = new Client.PeerContact(150,"relay","quic",false,RelayVerified:true);
@@ -296,6 +316,35 @@ public sealed class FormatTests
         Assert.False(Wire.NameAllowed(new string('书', 49)));
         Assert.False(Wire.NameAllowed(" 前缀"));
         Assert.False(Wire.NameAllowed("后缀 "));
+    }
+
+    [Fact]
+    public void SamePortHintSurvivesPreviewAndExplainsTheActualListener()
+    {
+        var offer = new Client.Share(1, new string('a',64), new string('b',64),
+            new string('c',32), 1, "Notes", "tcp", PreferredPort:8080);
+        static string Encode(Client.Share s) => "awa1." + System.Buffers.Text.Base64Url.EncodeToString(
+            JsonSerializer.SerializeToUtf8Bytes(s, Client.AgentJson.Default.Share));
+        Assert.Equal(offer, Client.Share.Preview(Encode(offer)));
+        foreach (int invalid in new[] { -1, 0, 65536 })
+            Assert.Throws<FormatException>(() => Client.Share.Preview(Encode(offer with { PreferredPort=invalid })));
+        var original = offer with { PreferredPort=null };
+        Assert.Equal(original, Client.Share.Preview(Encode(original)));
+
+        var entry = new Client.Access("a", offer, "127.0.0.1:0", "127.0.0.1:8080", true, "auto", null);
+        Assert.Contains("两端均使用端口 8080", Client.Dashboard.PortNote(entry));
+        var fallback = entry with { Bound="127.0.0.1:51823" };
+        Assert.Contains("8080 不可用，已自动分配 51823", Client.Dashboard.PortNote(fallback));
+        Assert.DoesNotContain("自动分配", Client.Dashboard.PortNote(fallback with { Listen=fallback.Bound! }));
+        Assert.DoesNotContain("自动分配", Client.Dashboard.PortNote(fallback with { Share=original }));
+
+        var json = Client.AgentJson.Default.Request;
+        Assert.True(JsonSerializer.SerializeToElement(new Client.Request("publish") { SamePort=true }, json)
+            .GetProperty("samePort").GetBoolean());
+        Assert.False(JsonSerializer.SerializeToElement(new Client.Request("permit") { SamePort=false }, json)
+            .GetProperty("samePort").GetBoolean());
+        Assert.False(JsonSerializer.SerializeToElement(new Client.Request("permit"), json)
+            .TryGetProperty("samePort", out _));
     }
 
     [Fact]

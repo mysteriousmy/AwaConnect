@@ -45,6 +45,9 @@ pub struct Search {
     pub index: u8,
     pub limit: u8,
     pub preparing_app: bool,
+    // An explicit connect still needs its first attempt when the number
+    // of *additional* tries is zero. Background refreshes stay passive.
+    pub foreground: bool,
 }
 impl Search {
     fn advance(&mut self, error: &str) -> bool {
@@ -391,7 +394,7 @@ pub fn describe(list: &[Share]) -> Result<Value> {
     Ok(
         json!({"name":first.name,"peer":first.peer,"protocol":first.protocol,"mapping":first.mapping,
         "revision":first.revision,"network":first.network,"preset":first.bundle.as_ref().map(|b|b.app),
-        "ports":ports,"code":code(list)?}),
+        "ports":ports,"preferredPort":first.preferred_port,"code":code(list)?}),
     )
 }
 
@@ -498,9 +501,11 @@ fn open(
         protocol: Protocol::Catalog,
         network: None,
         bundle: None,
+        preferred_port: None,
     };
     let access = Access {
         id: CATALOG.into(),
+        alias: None,
         share,
         listen: mesh::marker(),
         source: None,
@@ -524,6 +529,22 @@ async fn fetch(
     network: usize,
 ) -> Result<Fetched> {
     timeout(search.budget(), async {
+        if search.foreground {
+            loop {
+                let observation = node.address_arrived.notified();
+                let remaining = {
+                    let st = node.state();
+                    if !st.approved(peer) || st.generation != generation || st.recent_quic(peer) {
+                        break;
+                    }
+                    crate::direct::traversal::pending(node, &st)
+                };
+                let Some(remaining) = remaining else { break };
+                if timeout(remaining, observation).await.is_err() {
+                    break;
+                }
+            }
+        }
         loop {
             if search.index > 0 || search.preparing_app {
                 let st = node.state();
@@ -576,6 +597,7 @@ pub(crate) async fn prepare_app(
         index: 0,
         limit,
         preparing_app: true,
+        foreground: true,
     };
     match fetch(node, peer, Mode::Auto, search, generation, network).await {
         Ok(Fetched::Directory(..)) => Ok(None),
@@ -585,25 +607,25 @@ pub(crate) async fn prepare_app(
 }
 
 pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode, retry: bool) -> Result<Value> {
-    let (tag, ticket, generation, limit) = {
+    let (tag, ticket, generation, search) = {
         let st = node.state();
+        let foreground = retry
+            && mode == Mode::Auto
+            && st.profile.personal.transport == crate::offline::Outbound::Auto;
         (
             st.config_tag.clone(),
             st.catalog_notice(&peer),
             st.generation,
-            if retry
-                && mode == Mode::Auto
-                && st.profile.personal.transport == crate::offline::Outbound::Auto
-            {
-                st.profile.personal.retry_limit()
-            } else {
-                0
+            Search {
+                foreground,
+                limit: if foreground {
+                    st.profile.personal.retry_limit()
+                } else {
+                    0
+                },
+                ..Default::default()
             },
         )
-    };
-    let search = Search {
-        limit,
-        ..Default::default()
     };
     let network = crate::connectivity::generation();
     let Fetched::Directory(
@@ -755,6 +777,7 @@ async fn reconcile(
         })
         .cloned()
         .collect();
+    candidates.sort_by_key(|a| a.listen.port() != 0);
     while let Some(first) = candidates.pop() {
         let (mut batch, rest): (Vec<_>, _) = candidates
             .into_iter()
@@ -945,7 +968,15 @@ pub async fn transfer(
                                     )
                                     .is_some())
                     })
-                    .filter_map(|b| api::share(&st.profile, b).ok())
+                    .filter_map(|b| {
+                        let mut s = api::share(&st.profile, b).ok()?;
+                        // A legacy peer rejects the entire directory on an
+                        // unknown field. Keep the service, omit only the hint.
+                        if !protocol.port_hints() {
+                            s.preferred_port = None;
+                        }
+                        Some(s)
+                    })
                     .collect::<Vec<_>>()
             };
             let body = serde_json::to_vec(&entries)?;

@@ -37,6 +37,43 @@ fn local_link(name: &[u8]) -> bool {
             .is_some_and(|id| id.len() == 12 && id.iter().all(u8::is_ascii_hexdigit))
 }
 
+// Android's VpnService checks LinkProperties again at activation, including
+// routes that are not directly attached to any visible interface.
+#[cfg(target_os = "android")]
+pub(crate) fn ipv4_routes() -> anyhow::Result<Vec<crate::mesh::Prefix>> {
+    let mut routes = Vec::new();
+    let mut head = std::ptr::null_mut();
+    // SAFETY: getifaddrs owns the addresses until freeifaddrs below. Check
+    // the pointers and their families before accessing the IPv4 union arms.
+    unsafe {
+        if libc::getifaddrs(&mut head) != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        let mut cursor = head;
+        while let Some(item) = cursor.as_ref() {
+            cursor = item.ifa_next;
+            if item.ifa_flags & libc::IFF_UP as u32 == 0
+                || item.ifa_addr.is_null()
+                || item.ifa_netmask.is_null()
+                || (*item.ifa_addr).sa_family as i32 != libc::AF_INET
+                || (*item.ifa_netmask).sa_family as i32 != libc::AF_INET
+            {
+                continue;
+            }
+            let ip = (*item.ifa_addr.cast::<libc::sockaddr_in>()).sin_addr.s_addr;
+            let mask = (*item.ifa_netmask.cast::<libc::sockaddr_in>())
+                .sin_addr
+                .s_addr;
+            routes.extend(crate::mesh::Prefix::route(
+                Ipv4Addr::from(ip.to_ne_bytes()),
+                u32::from_be(mask).leading_ones() as u8,
+            ));
+        }
+        libc::freeifaddrs(head);
+    }
+    Ok(routes)
+}
+
 #[cfg(unix)]
 fn assigned() -> Vec<IpAddr> {
     let mut result = Vec::new();

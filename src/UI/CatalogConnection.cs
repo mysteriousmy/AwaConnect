@@ -129,6 +129,7 @@ public sealed partial class Dashboard
         // Request the extra effort only for an explicit connection.
         // Background catalog refreshes and older agents keep their behavior.
         bool retry=state.Personal.Transport=="auto" && (state.Nat?.Profile is {CanRetry:true}
+            || state.Online && !state.Independent && state.Mode=="auto" && state.Personal.TraversalRetries!=null
             || state.Personal.Helper is {Connected:true,Checks:true});
         bool managed=retry && state.Personal.TraversalRetries!=null;
         var command=new Request("discover"){Id=peer,Retry=retry?true:null};

@@ -10,12 +10,13 @@ internal static partial class Lab
     private static void Backoff(Options options)
     {
         Isolated();
+        bool fixedPort = options.Flag("--fixed");
         using var scope = new Scope();
         using var c = new Cluster(120, CenterIp);
         int left = Network(scope, 1, "dual", c.Port), right = Network(scope, 2, "dual", c.Port);
         Agent a, b;
         Echo echo;
-        using (Inside(left)) a = c.Add("desktop", exe: Native);
+        using (Inside(left)) a = c.Add("desktop", fixedPort ? ["--udp-port", "41001"] : [], Native);
         using (Inside(right))
         {
             b = c.Add("router");
@@ -45,6 +46,15 @@ internal static partial class Lab
             Access("fast", "relay");
             Pause(5.15);
             Access("retry", "relay");
+            if (!fixedPort)
+            {
+                // A new coordinated search uses the full window even if
+                // the last attempt failed. A blocked observer cannot issue
+                // usable pairs, so it must not consume the extra attempts.
+                var trace = a.Status().At("nat").At("traversal");
+                Check(trace.B("preparingApp") && trace.I("retryIndex")==0 && trace.I("retryLimit")==2);
+                Check(trace.S("path")=="relay" && trace.I("durationMs")>=3500);
+            }
             Pause(5.15);
             Access("backoff", "relay");
         }
@@ -64,7 +74,8 @@ internal static partial class Lab
         double full = Math.Min(times["first"], times["again"]);
         Check(full > 650);
         Check(new[] { "fast", "backoff", "forced", "newGeneration" }.All(key => times[key] < 500));
-        Check(times["retry"] > 140 && times["retry"] < full);
+        if (fixedPort) Check(times["retry"] > 140 && times["retry"] < full);
+        else Check(times["retry"] is >=3500 and <5000);
     }
 
     private static void Overlap(Options options)

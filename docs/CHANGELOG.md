@@ -1,5 +1,17 @@
 # Changelog · 变更记录
 
+## 0.2.2 · 2026-12-30
+
+[Download and upgrade](releases/v0.2.2.md) · [Subnet walkthrough](wiki/Advanced-mode.md) · [同网段图解](wiki/Advanced-mode-zh-CN.md) · [验证记录](verification/0.2.2.md)
+
+- Reach multiple hosts behind a Linux or OpenWrt gateway even when both LANs use the same IPv4 addresses. Look up each host’s local alias in the app or with `network lookup`. Change the prefix with `network alias`. Thanks to [@hd2y for the use case](https://github.com/mysteriousmy/AwaConnect/issues/1).
+- Custom TCP and UDP shares can suggest the same local port. Automatic listeners fall back to a free port. Explicit local settings take priority.
+- Automatic reconnects check direct QUIC first and respect the initiator’s retry limit. The service list separates active application paths from the latest directory request.
+- 已授权的网段可以在接收端换用独立的虚拟网段。相同地址的本地和远端主机都保留原端口。支持查询、复制、更换与恢复原地址。
+- 自定义 TCP、UDP 共享可选「两端端口一致」。首选端口不可用时自动另选，保留本机指定的端口。
+- 自动重连优先检查 QUIC 直连，按发起端设置重试。界面分开显示当前业务和读取共享列表的连接路径。Windows 7 缺少所需系统更新时，在申请管理员权限前提示。
+- Android versionCode 202 · stable manifest 107
+
 ## 0.2.1 · 2026-12-29
 
 [Download and upgrade](releases/v0.2.1.md) · [CLI walkthrough](wiki/Command-line.md) · [终端实拍图解](wiki/Command-line-zh-CN.md) · [验证记录](verification/0.2.1.md)

@@ -32,7 +32,7 @@
 | 远程桌面 | 主机系统已开启远程桌面，选「远程桌面」预设 | 在远程桌面客户端输入 `127.0.0.1:23389` |
 | SSH | 「SSH」预设，或 `awaconnect share ssh --to Laptop --for 2h` | `awaconnect use Desk ssh`，再执行 `ssh -p 24022 alice@127.0.0.1` |
 | 本地网页 | `awaconnect share tcp://127.0.0.1:8080 --to Laptop --name Notes` | `awaconnect use Desk Notes --port 18080`，打开 `http://127.0.0.1:18080/` |
-| NAS | 单个应用目标填 `192.168.10.20`，或用[单主机路由](Advanced-mode-zh-CN.md) | 用本机入口或已授权的 NAS 地址。HTTPS 保留主机名校验 |
+| NAS | 单个应用目标填 `192.168.10.20`，或用[单主机路由](Advanced-mode-zh-CN.md) | 端口映射用本机入口。点对网用接收端显示的访问 IP，重叠网段可选「查询虚拟 IP」。HTTPS 保留主机名校验 |
 
 请替换示例中的设备名、用户名和地址。无需额外向公网开放远程桌面、SMB、SSH 或 Sunshine 的业务端口。用完后可在家中电脑撤回共享。
 

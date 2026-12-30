@@ -13,6 +13,18 @@ pub(in crate::cli) enum Network {
     /// Saved shares and local network entries, including their short IDs.
     #[command(visible_alias = "list")]
     Ls {},
+    /// Translate an authorized LAN host to its local IP. Does not contact the host.
+    Lookup {
+        name: String,
+        address: std::net::Ipv4Addr,
+    },
+    /// Set a private access prefix on this receiver, without starting the adapter.
+    Alias {
+        name: String,
+        /// auto, next, off, or an unused private subnet with the same prefix length.
+        #[arg(default_value = "auto")]
+        prefix: String,
+    },
     /// Print the complete plan and its approval digest without altering routes.
     Plan {
         name: String,
@@ -42,7 +54,7 @@ pub(super) fn entries(st: &Value) -> Vec<Value> {
                 continue;
             }
             entries.push(json!({"id":row["id"],"name":name(v),"network":v["network"],
-                "publish":publish,"enabled":row["enabled"],"active":rows(&st["adapters"]).contains(&row["id"])}));
+                "alias":row["alias"],"publish":publish,"enabled":row["enabled"],"active":rows(&st["adapters"]).contains(&row["id"])}));
         }
     }
     entries
@@ -158,6 +170,9 @@ impl Launch {
             let mut details = vec![n.kind.name().to_string()];
             if let Some(subnet) = n.subnet {
                 details.push(format!("LAN {subnet}"));
+                if let Some(alias) = p.alias {
+                    details.push(format!("Use local alias / 访问网段 {alias}"));
+                }
             }
             if let Some(peer6) = p.remote6() {
                 details.push(peer6.to_string());
@@ -178,7 +193,11 @@ impl Launch {
                 if p.publish { "共享" } else { "接入" },
                 label,
                 short(&p.peer),
-                p.remote(),
+                if p.host_route() {
+                    p.remote().to_string()
+                } else {
+                    "—".into()
+                },
                 details.join(" · ")
             );
             match n.kind {
@@ -230,6 +249,62 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
                 Ok(())
             });
         }
+        Network::Lookup { name, address } => {
+            let ids = select(&entries, &name)?;
+            ensure!(ids.len() == 1, "ambiguous_name");
+            let entry = entries
+                .iter()
+                .find(|e| e["id"] == ids[0])
+                .context("no_match")?;
+            ensure!(entry["publish"] == false, "invalid_alias");
+            let lan: crate::mesh::Prefix =
+                serde_json::from_value(entry["network"]["subnet"].clone())
+                    .context("invalid_subnet")?;
+            let prefix: Option<crate::mesh::Prefix> =
+                serde_json::from_value(entry["alias"].clone()).context("invalid_alias")?;
+            let local = lan
+                .map_host(address, prefix.unwrap_or(lan))
+                .context("invalid_subnet")?;
+            let active = entry["active"] == true;
+            let data = json!({"id":ids[0],"address":address,"local":local,"active":active});
+            return present(data, json, |_| {
+                println!("Use this IP / 本机访问 IP   {local}");
+                if !active {
+                    println!("Adapter down / 网卡尚未启动");
+                }
+                Ok(())
+            });
+        }
+        Network::Alias { name, prefix } => {
+            let ids = select(&entries, &name)?;
+            ensure!(ids.len() == 1, "ambiguous_name");
+            let data = call(
+                root,
+                &Action::NetworkAlias {
+                    id: ids[0].clone(),
+                    alias: prefix,
+                    if_match: tag(&st)?,
+                },
+            )
+            .await?;
+            return present(data, json, |v| {
+                let lan = field(v, "subnet")?;
+                if let Some(alias) = v["alias"].as_str() {
+                    println!(
+                        "LAN {}  →  Use locally / 本机访问网段 {}",
+                        safe(lan),
+                        safe(alias)
+                    );
+                } else {
+                    println!("Use original LAN / 使用原内网地址   {}", safe(lan));
+                }
+                println!(
+                    "Review & start / 核对并启动   awaconnect network up {}",
+                    short(&ids[0])
+                );
+                Ok(())
+            });
+        }
         Network::Down { name } => {
             let ids = select(&entries, &name)?;
             let mut closed = 0;
@@ -263,11 +338,25 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
         .clone();
     let action = Action::NetworkPlan { id: id.clone() };
     let mut view = call(root, &action).await?;
+    if view["requiresWindowsUpdate"] == true {
+        ensure!(!up, "windows_update_required");
+        if !json {
+            eprintln!("{}", hint("windows_update_required"));
+        }
+    }
     let launch = Launch::read(root, &st, &id, &view, uid)?;
     view["approval"] = json!(launch.approval);
     view["exitUid"] = json!(uid);
     if !json {
         launch.review(&st);
+        for p in &launch.plans {
+            if rows(&view["conflicts"]).contains(&json!(p.id)) {
+                eprintln!(
+                    "Route conflict / 网段重叠，请先换用虚拟网段   awaconnect network alias {} auto",
+                    short(&p.id)
+                );
+            }
+        }
     }
     if !up {
         return present(view, json, |v| {
@@ -275,6 +364,7 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
             Ok(())
         });
     }
+    ensure!(rows(&view["conflicts"]).is_empty(), "subnet_overlap");
     if view["active"] == true
         && launch
             .plans

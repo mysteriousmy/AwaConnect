@@ -57,9 +57,9 @@ public sealed class VirtualNetwork : VpnService
                 var existing=new IPNetwork(address,dest.PrefixLength);
                 if(existing.Contains(local) || segment is { } block && block.Contains(address))return true;
                 foreach(var p in request.Plans()){
-                    if(existing.Contains(NetAddress.Parse(AdapterRequest.Destination(p)))||
+                    if(p.RoutesPeer && existing.Contains(NetAddress.Parse(AdapterRequest.Destination(p)))||
                         !p.Publish&&p.Network.OtherMembers().Any(m=>existing.Contains(NetAddress.Parse(m.V4))))return true;
-                    if(p.Network.Subnet is { } text && IPNetwork.TryParse(text,out var net) &&
+                    if(!p.Publish && p.LocalSubnet is { } text && IPNetwork.TryParse(text,out var net) &&
                         (existing.Contains(net.BaseAddress)||net.Contains(address)))return true;
                 }
             }
@@ -113,13 +113,13 @@ public sealed class VirtualNetwork : VpnService
             foreach(var p in reviewed.Plans())
             {
                 var remote=AdapterRequest.Destination(p);
-                if((p.Publish||!p.Network.Mesh||p.Network.Subnet==null)&&routed.Add(remote))builder.AddRoute(remote,32);
+                if(p.RoutesPeer&&routed.Add(remote))builder.AddRoute(remote,32);
                 if(p.Network.Dual)builder.AddRoute(AdapterRequest.Destination6(p),128);
                 if(!p.Publish)foreach(var member in p.Network.OtherMembers()){
                     if(routed.Add(member.V4))builder.AddRoute(member.V4,32);
                     if(member.V6!=null&&routed.Add(member.V6))builder.AddRoute(member.V6,128);
                 }
-                if(p.Network.Subnet is { } cidr){
+                if(!p.Publish && p.LocalSubnet is { } cidr){
                     var subnet=IPNetwork.Parse(cidr);
                     builder.AddRoute(subnet.BaseAddress.ToString(),subnet.PrefixLength);
                 }

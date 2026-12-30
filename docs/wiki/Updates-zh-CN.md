@@ -22,13 +22,13 @@
 
 ## 验证发布者
 
-通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.1 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
+通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.2 的发行公钥文件 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。准备原文件名的归档、同名加 `.minisig` 的签名文件和已核实的 `awaconnect.pub`。
 
 请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 `-x` 明确指定下载的签名文件。
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.2.1-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.2-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 
@@ -47,7 +47,7 @@ Android 签名证书 SHA-256 为 `7f0cef0ac24f618c576f2f327c75702f5ba5f192792a41
 
 - **Linux** 桌面和 CLI 目标为 glibc 2.27。Ubuntu 18.04 已做界面和服务启动检查，部分 ARM64 验证使用模拟环境。图形程序仍需合适的显示库、字体和 CPU。Linux 中心使用静态 musl 构建。
 - **Windows 服务端**使用系统 TLS 1.3，最低为 Windows 11 或 Windows Server 2022。参阅[服务端安装](Self-hosting-zh-CN.md)。
-- **Windows 客户端** x64 通过兼容层面向 Windows 7 SP1。已在 Windows 7 SP1 x64 虚拟机和 Wine 中验证，无法覆盖所有真机、显卡、驱动和 TLS 环境。ARM64 包面向现代 Windows。保留匹配架构的 Wintun DLL。UPX 压缩版关闭 CFG，未附商用 Authenticode 签名。
+- **Windows 客户端** x64 通过兼容层面向 Windows 7 SP1。虚拟网卡需要[安装系统更新](Troubleshooting-zh-CN.md#其他常见问题)并保留匹配架构的 Wintun DLL。测试覆盖 Windows 7 SP1 x64、Windows 10 x64 虚拟机和 Wine，无法覆盖所有真机、显卡、驱动和 TLS 环境。ARM64 包面向现代 Windows。UPX 压缩版关闭 CFG，未附商用 Authenticode 签名。
 - **macOS** 通用包为临时签名，没有 Developer ID 和 Apple 公证。先核对源码与发布签名。
 - **Android** 的包名为 `org.awaconnect.client`。核对签名后覆盖安装。如系统提示签名不一致，请停止安装并核实下载来源。卸载会删除本机设备身份。
 - 优先使用仍有安全更新的系统。兼容旧系统无法补上系统本身缺失的安全修复。

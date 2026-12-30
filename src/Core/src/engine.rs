@@ -904,7 +904,7 @@ impl Engine {
         let accesses:Vec<_>=p.accesses.iter().map(|a|{
             let listener=state.listeners.get(&a.id);
             json!({"id":a.id,"share":a.share,"mode":a.mode,"enabled":a.enabled,"listen":a.listen,"source":a.source,
-                "withdrawn":p.personal.withdrawn.contains(&a.id),
+                "alias":a.alias,"withdrawn":p.personal.withdrawn.contains(&a.id),
                 "bound":listener.filter(|l|l.fault.is_none()).map(|l|l.addr),
                 "error":listener.and_then(|l|l.fault)})
         }).collect();
@@ -949,6 +949,7 @@ impl Engine {
         // remote candidates, NAT advertisements, or ports from a share offer.
         let mut udp_ports = self.direct.get().map(Direct::ports).unwrap_or_default();
         status["discoveryPort"] = json!(state.discovery_port);
+        status["subnetAliases"] = json!(true);
         if online && state.relay {
             status["relayQuicPort"] = json!(state.carriers.quic.map_or(0, |a| a.port()));
             if state.carriers.deferred(crate::connectivity::generation()) {
@@ -1087,6 +1088,8 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "invalid_profile",
         "invalid_network",
         "invalid_subnet",
+        "invalid_alias",
+        "alias_unavailable",
         "subnet_overlap",
         "adapter_busy",
         "adapter_unavailable",
@@ -1101,6 +1104,7 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "app_fallback",
         "invalid_preset",
         "driver_missing",
+        "windows_update_required",
         "network_changed",
         "invalid_backup",
         "backup_mismatch",

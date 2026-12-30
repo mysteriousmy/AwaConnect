@@ -31,7 +31,7 @@ free
 
 Stop if the firmware only has `opkg` or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires `luci-base` and `rpcd`. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.
 
-1. [Verify](Updates.md) `AwaConnect-0.2.1-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.1-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
+1. [Verify](Updates.md) `AwaConnect-0.2.2-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.2-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
 2. Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or `scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/` in another terminal.
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.
 
 ```sh
-set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
+set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -144,6 +144,8 @@ awactl web-code
 ![Share presets, individual ports and routed networks](images/router-web-shares.png)
 
 ① **应用共享** has Moonlight and Remote Desktop presets. ② **端口映射** shares an individual TCP or UDP port. ③ **虚拟组网** and ④ **家庭内网** are for virtual IPs and routed subnets. Check required kernel modules, route conflicts and the [gateway authorization plan](../network.md) before enabling them. ⑤ The arrow beside a service opens its permissions. The remote access switch at the top affects multiple shares.
+
+If both LANs overlap, share the real destination, for example `10.42.0.20/32`. The receiver can copy its access IP using the [illustrated subnet guide](Advanced-mode.md). When OpenWrt is the receiver, LuCI lists an assigned alias under **Local entry points**. Stop the link before changing it with `awactl network alias Servers auto`. Replace `Servers` with the entry name and review the new plan with `awa-network show`. Changing an alias invalidates the previous boot approval.
 
 ![Create one port mapping in the browser](images/router-web-map.png)
 

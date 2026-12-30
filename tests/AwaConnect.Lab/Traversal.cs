@@ -38,6 +38,8 @@ internal static partial class Lab
         bool hold=options.Flag("--hold");
         bool retry=options.Flag("--retry");
         bool app=options.Flag("--app");
+        string? reconnect=options.Get("--reconnect");
+        Check(reconnect == null || reconnect is ("stale" or "cooling") && scenario=="paired" && (app || retry));
         Check(peerAgent == null || scenario=="mobile" && app && File.Exists(peerAgent));
         int streamSeconds=options.Int("--stream-seconds",0);
         Check(streamSeconds==0 || streamSeconds is >=2 and <=60 && app && scenario is ("mobile" or "paired") && !recordShape && !tcpPunch);
@@ -126,6 +128,30 @@ internal static partial class Lab
             Points(b)==(singleObserver || oldObserver ? 1 : 2),5);
         if(tcpPunch) Until(()=>TcpReady(a) && TcpReady(b));
         int x=a.Status().A("udpPorts")[0].GetValue<int>(),y=b.Status().A("udpPorts")[0].GetValue<int>();
+        if (reconnect=="stale")
+        {
+            // The old transport still appears open when both primaries
+            // disappear. Only a new coordinated pool can carry the next open.
+            a.Discover(b);
+            Check(Contact(a).B("quicOpen"));
+        }
+        if (reconnect=="cooling")
+        {
+            // A background directory refresh missed both pools. Restore
+            // connectivity before its negative cache entry expires.
+            foreach (var gw in gateways.Values)
+                Nft(gw.Pid,$$"""
+                    table ip outage {
+                        chain forward {
+                            type filter hook forward priority -11; policy accept;
+                            iifname "inner" ip daddr != {{CenterIp}} ip protocol udp drop
+                        }
+                    }
+                    """);
+            a.Discover(b);
+            Check(Contact(a).S("path")=="relay");
+            foreach (var gw in gateways.Values) Nft(gw.Pid,"delete table ip outage");
+        }
         if(scenario=="cooldown")
         {
             // Force one fast grant, then reconnect just A. B retains the
@@ -293,7 +319,7 @@ internal static partial class Lab
         if (usage != null)
             foreach (var sample in usage)
                 Check(sample.At("settled").I("fds") <= sample.At("before").I("fds")+16, "Temporary listeners still open");
-        Console.WriteLine(Fields(new{scenario,legacy,expectV1,partial,randomHome,both,app,limit,sharing,reverse,extraDelay,loss,observations,elapsedMs=time.ElapsedMilliseconds,path,singleObserver,tcpPunch,carrier,streamSeconds,media,
+        Console.WriteLine(Fields(new{scenario,reconnect,legacy,expectV1,partial,randomHome,both,app,limit,sharing,reverse,extraDelay,loss,observations,elapsedMs=time.ElapsedMilliseconds,path,singleObserver,tcpPunch,carrier,streamSeconds,media,
             usage,customPeer=peerAgent != null,sharedObserver,blockSecondary,switchObserver,oldObserver,
             tcpOpens=streamTarget?.Hits,udpDatagrams=packetTarget?.Hits,
             profile=sa["nat"]?["profile"],outbound=ra,inbound=rb}).ToJsonString());
@@ -309,6 +335,9 @@ internal static partial class Lab
             return;
         }
         Check(ra!=null && rb!=null);
+        if (reconnect!=null)
+            Check(path=="direct" && ra!.S("path")=="quic" && ra.I("retryLimit")==limit,
+                "Reconnect did not use a fresh QUIC search with the configured retry limit");
         var rounds=ra!.A("rounds");
         if(scenario=="mobile")
         {
@@ -353,7 +382,7 @@ internal static partial class Lab
             "second"=>Math.Min(misses,limit), "restricted"=>limit, _=>0
         };
         Check(ra.B("retry") == (expected>0) && ra.I("retryIndex")==expected, "Unexpected retry decision");
-        if(app && scenario!="fixed")
+        if(app && scenario!="fixed" && !legacy)
         {
             Check(ra.B("preparingApp") && ra.I("retryLimit")==limit);
             Check(ra.S("path")== (path=="relay"?"relay":"quic"));
@@ -370,7 +399,8 @@ internal static partial class Lab
             return;
         }
         if(scenario=="ordinary")Check(path=="direct" && rounds.Length==1);
-        else if(scenario=="fixed"||legacy)Check(path=="relay" && rounds.Length==1);
+        else if(scenario=="fixed"||legacy)
+            Check(path=="relay" && rounds.Length==1 && !ra.B("preparingApp") && ra.I("retryLimit")==0);
         else if(scenario is "primary" or "paired" or "cross" or "cooldown" or "second")
         {
             Check(path=="direct" && rounds.Length>1 && rounds[1].I("sockets")==8);

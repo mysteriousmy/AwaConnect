@@ -1,6 +1,6 @@
 # AwaConnect 平台与验证范围
 
-**0.2.1** · [发行说明](releases/v0.2.1.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.2.1.md) · [复现方法](verification/README.md)
+**0.2.2** · [发行说明](releases/v0.2.2.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.2.2.md) · [复现方法](verification/README.md)
 
 ## 个人模式与高级模式
 
@@ -9,6 +9,10 @@
 连接优先尝试 QUIC，也能指定 TCP 或启用中继。没有中心时需要有可达的地址。缓存的候选地址可能失效，不能保证跨网络打洞成功。中心中断后，已有的离线许可在到期前仍可使用，撤销传播可能延迟。中继依赖对应服务可用。参阅[网络说明](network.md)与[安全边界](SECURITY.md)。
 
 0.2.0 阶段的实验结果见[双端随机映射、HTTP/2 起播与 Android 内存](verification/ipv4-resilient.md)。上次记录见[双端随机 IPv4 映射复测](verification/ipv4-expanded.md)和[中继串流对照](verification/relay-quality.md)。实验只在隔离网关和测试进程中进行。文中的直连率不能推算运营商实网表现，正式发布包仍以对应版本记录为准。
+
+### 同网段访问（v0.2.2）
+
+接收端支持 IPv4 家庭内网和高级点对网的本地地址换算。自动分配按网段进行，每个获准主机保留独立地址和原端口。现有网关仍核验真实网段。Linux 隔离测试覆盖双网关和旧版网关互通。Windows 10、更新后的 Windows 7 SP1 和 Android 16 虚拟环境也已验证两端地址和端口相同时的访问、重连与撤权。参阅[跨平台验证](verification/virtual-networks.md#当前核对范围)和[图文步骤](wiki/Advanced-mode-zh-CN.md)。请将接收端的界面和设备服务一起升级至 v0.2.2。
 
 ## 开机启动与防火墙
 

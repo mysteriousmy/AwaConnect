@@ -863,14 +863,19 @@ impl Direct {
             .entry(s.peer.clone())
             .or_default()
             .clone();
-        // The caller holds the engine lock. Do not wait for a competing
-        // outgoing dial, nor replace another healthy connection.
+        // A newly authorized, coordinated stream can recover before the
+        // previous socket is marked interrupted. Prefer that proven path
+        // for new opens in both directions. Existing streams keep their
+        // own connection handles. Never wait under the engine lock.
         let Ok(mut guard) = slot.try_lock() else {
             return;
         };
         if guard.generation == s.generation
             && guard.connection.as_ref().is_some_and(|c| {
-                c.close_reason().is_none() && !st.path_interrupted(&s.peer, c.stable_id())
+                c.stable_id() == conn.stable_id()
+                    || (!st.keep_coordinated(&s.peer, conn.stable_id())
+                        && c.close_reason().is_none()
+                        && !st.path_interrupted(&s.peer, c.stable_id()))
             })
         {
             return;
@@ -923,12 +928,13 @@ impl Direct {
     pub async fn preflight(
         &self,
         node: &Engine,
-        session: &Session,
+        peer: &str,
+        generation: u64,
     ) -> Option<Result<(Link, Instant)>> {
-        let slot = self.cache.lock().unwrap().get(&session.peer)?.clone();
+        let slot = self.cache.lock().unwrap().get(peer)?.clone();
         let conn = {
             let mut guard = slot.try_lock().ok()?;
-            if guard.generation != session.generation {
+            if guard.generation != generation {
                 return None;
             }
             guard.check_recovery();
@@ -937,7 +943,7 @@ impl Direct {
                 .as_ref()
                 .filter(|c| {
                     c.close_reason().is_none()
-                        && !node.state().path_interrupted(&session.peer, c.stable_id())
+                        && !node.state().path_interrupted(peer, c.stable_id())
                 })?
                 .clone()
         };
@@ -1142,6 +1148,7 @@ impl Direct {
         let file_attempt = traversal::files::offer(node, session);
         if file_attempt.is_none()
             && retry.is_some_and(FailedPath::cooling)
+            && !(search.foreground && session.rounds.get().is_some())
             && !(assisted && session.protocol == Protocol::Catalog)
         {
             bail!("direct_unreachable");
@@ -1326,9 +1333,16 @@ pub fn reverse_dial(
                 }
                 None
             };
+            // The caller may still be probing a cached connection when
+            // the grant arrives. Keep the receiver available for that time.
+            let budget = if s.rounds.get().is_some() {
+                Duration::from_millis(3500) + MAX_PREFLIGHT
+            } else {
+                Duration::from_millis(3500)
+            };
             let conn = tokio::select! {
                 _=s.stop.cancelled()=>return,
-                _=TraversalSession::deadline(&traversal, Duration::from_millis(3500))=>return,
+                _=TraversalSession::deadline(&traversal, budget)=>return,
                 c=TraversalSession::race(&traversal)=>c,
                 Some(c)=connect=>c,
             };
@@ -1469,9 +1483,10 @@ async fn open(connection: Connection) -> Result<Link> {
 
 // Opening a QUIC stream only allocates local state. Confirm the cached path
 // before committing a session ID. A probe alone cannot authorize a target dial.
+const MAX_PREFLIGHT: Duration = Duration::from_millis(1650);
 async fn probe(connection: Connection) -> Result<Link> {
     let budget = (connection.rtt().saturating_mul(5) + Duration::from_millis(300))
-        .clamp(Duration::from_millis(650), Duration::from_millis(1650));
+        .clamp(Duration::from_millis(650), MAX_PREFLIGHT);
     let link = timeout(budget, async {
         let mut link = open(connection).await?;
         link.wire

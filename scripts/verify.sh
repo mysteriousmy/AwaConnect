@@ -65,6 +65,7 @@ network_checks() {
     net_test overlap --count "$n"
     net_test dualstack --attempts "$n"
     net_test retry
+    net_test retry --fixed
     net_test udp_quality --loss 10 --count 256 --idle
     net_test outage blackout --count "$n" --spread
     net_test outage roam --count "$n" --spread
@@ -175,6 +176,10 @@ case ${1:-unit} in
         net_test traversal cross --app --partial
         net_test traversal cooldown --app --retries 0
         net_test traversal cooldown --app --cancel
+        net_test traversal paired --app --reconnect stale --retries 0
+        net_test traversal paired --retry --reconnect stale --retries 2
+        net_test traversal paired --app --reconnect cooling --retries 1
+        net_test traversal paired --retry --reconnect cooling --retries 0
         net_test traversal second --retry
         net_test traversal restricted --retry
         net_test traversal second --app --misses 2

@@ -151,10 +151,19 @@ async fn share(root: &Path, st: &Value) -> Result<()> {
         "Minecraft",
         "TCP / UDP",
     ];
-    let app = match select("共享应用  ·  Share", &apps)? {
+    let choice = select("共享应用  ·  Share", &apps)?;
+    let app = match choice {
         8 => input("TCP / UDP   ·   tcp://127.0.0.1:8080")?,
         i => apps[i].to_ascii_lowercase(),
     };
+    let same_port = choice == 8
+        && select(
+            "接收端口  ·  Receiver port",
+            &[
+                "自动分配 / Automatic",
+                "两端端口一致，占用时自动分配 / Prefer same port",
+            ],
+        )? == 1;
     let duration = match select(
         "有效期  ·  Access duration",
         &["1 小时", "24 小时", "7 天", "长期 / No scheduled expiry"],
@@ -173,6 +182,7 @@ async fn share(root: &Path, st: &Value) -> Result<()> {
             to: vec![id],
             name: None,
             host: None,
+            same_port,
             expires: 0,
             duration,
             days: None,

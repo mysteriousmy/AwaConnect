@@ -24,7 +24,7 @@
 
 - [Use Moonlight, Remote Desktop, SSH or a NAS](Remote-access.md)
 - [Understand direct, relay, ready and connected states](Troubleshooting.md)
-- [Manage a virtual network or reach one host behind a gateway](Advanced-mode.md)
+- [Virtual networks, home gateways and overlapping LANs](Advanced-mode.md)
 - [Choose a theme, update, verify packages or restore access](Updates.md)
 
 Gold numbers point to the controls discussed below each image. The screenshots come from separate demonstration profiles. Device names, invitations, fingerprints, ports and dates on them are examples. The labels are in Simplified Chinese. A narrow screen places navigation along the bottom.

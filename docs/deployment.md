@@ -49,7 +49,7 @@ if [[ -e /var/lib/awaconnect || -L /var/lib/awaconnect ]]; then exit 1; fi
 sudo useradd --system --user-group --no-create-home --home-dir /var/lib/awaconnect \
     --shell /usr/sbin/nologin awaconnect
 sudo install -d -o awaconnect -g awaconnect -m 0700 /var/lib/awaconnect
-release=/opt/awaconnect/versions/0.2.1
+release=/opt/awaconnect/versions/0.2.2
 sudo install -d -o root -g root -m 0755 /opt/awaconnect /opt/awaconnect/versions "$release"
 test ! -e "$release/server"
 sudo install -d -o root -g root -m 0755 "$release/server"
@@ -91,7 +91,7 @@ awacenter_native health
 
 ```bash
 set -euo pipefail
-export AWA_IMAGE=awaconnect-server:0.2.1
+export AWA_IMAGE=awaconnect-server:0.2.2
 export AWA_STATE_DIR=/var/lib/awacontainer
 export AWA_BIND=127.0.0.1
 export AWA_PORT=7443

@@ -195,6 +195,12 @@ pub struct Service {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle: Option<crate::catalog::Bundle>,
     pub target: SocketAddr,
+    #[serde(
+        default,
+        rename = "samePort",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub same_port: bool,
     pub allow: BTreeSet<String>,
     pub revision: u32,
     pub expires: u64,
@@ -225,6 +231,14 @@ pub struct Share {
     pub network: Option<crate::mesh::Network>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle: Option<crate::catalog::Bundle>,
+    // A suggestion for an automatic loopback listener only. The target IP
+    // and any non-loopback binding decision stay on their respective hosts.
+    #[serde(
+        default,
+        rename = "preferredPort",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub preferred_port: Option<u16>,
 }
 
 impl Share {
@@ -253,6 +267,9 @@ impl Share {
                 && is_hex(&self.mapping, 32)
                 && (1..=i32::MAX as u32).contains(&self.revision)
                 && accepts_name(&self.name)
+                && self
+                    .preferred_port
+                    .is_none_or(|port| port != 0 && self.protocol.port() && self.bundle.is_none())
                 && crate::catalog::valid(
                     self.protocol,
                     self.network.as_ref(),
@@ -269,6 +286,9 @@ impl Share {
 pub struct Access {
     pub id: String,
     pub share: Share,
+    /// A receiving device's private view of a routed LAN. Never part of a share.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alias: Option<crate::mesh::Prefix>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<std::net::Ipv4Addr>,
     pub listen: SocketAddr,
@@ -291,6 +311,17 @@ pub struct Profile {
 }
 
 impl Access {
+    pub fn preferred_listener(&self) -> Option<SocketAddr> {
+        let port = self.share.preferred_port?;
+        (self.listen.port() == 0
+            && self.source.is_none()
+            && loopback_listener(self.listen)
+            && self.share.protocol.port()
+            && self.share.bundle.is_none()
+            && port != 0)
+            .then(|| SocketAddr::new(self.listen.ip(), port))
+    }
+
     pub fn safe_listener(&self) -> bool {
         if self.share.protocol == Protocol::Ip {
             return self.source.is_none() && self.listen == crate::mesh::marker();
@@ -364,7 +395,8 @@ impl Profile {
                         })
                 } else {
                     local_target(entry.target)
-                } && entry.expires <= MAX_TIMESTAMP
+                } && (!entry.same_port || entry.protocol.port() && entry.bundle.is_none())
+                    && entry.expires <= MAX_TIMESTAMP
                     && stored_name_ok(&entry.name)
                     && is_hex(&entry.id, 32)
                     && ids.insert(&entry.id)
@@ -375,6 +407,14 @@ impl Profile {
         }
         for access in &self.accesses {
             access.share.validate_with(stored_name_ok)?;
+            ensure!(
+                access.alias.is_none_or(|prefix| access
+                    .share
+                    .network
+                    .as_ref()
+                    .is_some_and(|n| n.valid_alias(prefix))),
+                "invalid_alias"
+            );
             ensure!(
                 is_hex(&access.id, 32)
                     && ids.insert(&access.id)

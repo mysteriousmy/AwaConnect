@@ -64,6 +64,12 @@ Pick **① 远程桌面**. Enable **②** only for your laptop. Leave **③** of
 
 A new share opens the **可用服务** window on the receiving client. Finish any active dialog first. Choose **① 一键连接**. Then point your RDP client at `127.0.0.1:23389` on that same computer. Use the host's operating-system credentials.
 
+### Reach your home NAS from work
+
+1. On the home Linux or OpenWrt gateway choose **共享此设备 → 家庭内网**. Share the actual NAS address `192.168.1.20/32` or the subnet you need. Select the receiver, review and start.
+2. At work, choose **查看共享** on the gateway, add the network and open its entry under **本机入口**. Review and start the adapter. On Android allow the VPN.
+3. For a single host, use the access IP in the details. If both LANs use the same range, new receivers automatically pick another local prefix. For a subnet, choose **查询虚拟 IP**, enter the home device's real IP and copy the result. Keep the original port. See [overlapping networks with annotated examples](Advanced-mode.md).
+
 ## 4. Remove access
 
 ![Add devices, manage advanced settings or stop one share](images/center-devices.png)

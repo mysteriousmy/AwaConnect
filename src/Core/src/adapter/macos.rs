@@ -11,8 +11,9 @@ use std::{
     os::fd::{AsRawFd, FromRawFd},
 };
 
-fn inspect(plan: &Plan) -> Result<()> {
+pub(super) fn ipv4_routes() -> Result<Vec<super::Prefix>> {
     let table = command("/usr/sbin/netstat", &["-rn", "-f", "inet"])?;
+    let mut routes = Vec::new();
     for line in table.lines() {
         let Some(destination) = line.split_whitespace().next() else {
             continue;
@@ -34,10 +35,14 @@ fn inspect(plan: &Plan) -> Result<()> {
             .map(str::parse::<u8>)
             .transpose()?
             .unwrap_or((n * 8) as u8);
-        ensure!(
-            !plan.overlaps(Ipv4Addr::from(address), bits),
-            "subnet_overlap"
-        );
+        routes.extend(super::Prefix::route(Ipv4Addr::from(address), bits));
+    }
+    Ok(routes)
+}
+
+fn inspect(plan: &Plan) -> Result<()> {
+    for route in ipv4_routes()? {
+        ensure!(!plan.overlaps(route.base, route.bits), "subnet_overlap");
     }
     if plan.network.kind.dual() {
         let table = command("/usr/sbin/netstat", &["-rn", "-f", "inet6"])?;
@@ -201,7 +206,7 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
                 ],
             )?;
         }
-    } else if let Some(net) = plan.network.subnet.filter(|_| !plan.publish) {
+    } else if let Some(net) = plan.local_subnet().filter(|_| !plan.publish) {
         command(
             "/sbin/route",
             &["-n", "add", "-net", &net.to_string(), "-interface", &name],

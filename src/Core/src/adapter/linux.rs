@@ -147,30 +147,33 @@ fn uplink(prefix: super::Prefix, routes: &str) -> Result<Uplink> {
     Ok(uplink)
 }
 
+fn destinations(routes: &str) -> impl Iterator<Item = super::Prefix> + '_ {
+    routes.lines().filter_map(|line| {
+        let mut row = line.split_whitespace();
+        let first = row.next()?;
+        let dest = if matches!(
+            first,
+            "broadcast" | "local" | "unreachable" | "blackhole" | "throw" | "prohibit" | "unicast"
+        ) {
+            row.next()?
+        } else {
+            first
+        };
+        let (addr, mask) = dest.split_once('/').unwrap_or((dest, "32"));
+        super::Prefix::route(addr.parse().ok()?, mask.parse().ok()?)
+    })
+}
+
+pub(super) fn ipv4_routes() -> Result<Vec<super::Prefix>> {
+    let rows = ip(&["-o", "-4", "route", "show", "table", "all"])?;
+    Ok(destinations(&rows).collect())
+}
+
 fn inspect(plan: &Plan, routes: &str) -> Result<Option<Uplink>> {
     let mut lan = None;
     let prefix = plan.network.subnet.filter(|_| plan.publish);
-    for line in routes.lines() {
-        let row: Vec<_> = line.split_whitespace().collect();
-        let Some(first) = row.first() else {
-            continue;
-        };
-        let dest = if matches!(
-            *first,
-            "broadcast" | "local" | "unreachable" | "blackhole" | "throw" | "prohibit" | "unicast"
-        ) {
-            row.get(1).copied().unwrap_or("")
-        } else {
-            *first
-        };
-        if dest == "default" {
-            continue;
-        }
-        let (addr, mask) = dest.split_once('/').unwrap_or((dest, "32"));
-        let (Ok(addr), Ok(bits)) = (addr.parse::<Ipv4Addr>(), mask.parse::<u8>()) else {
-            continue;
-        };
-        ensure!(!plan.overlaps(addr, bits), "subnet_overlap");
+    for route in destinations(routes) {
+        ensure!(!plan.overlaps(route.base, route.bits), "subnet_overlap");
     }
     if let Some(net) = prefix {
         lan = Some(uplink(net, routes)?);

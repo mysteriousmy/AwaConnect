@@ -6,6 +6,7 @@ use super::*;
 pub(super) struct Options {
     pub(super) mode: Option<Mode>,
     pub(super) port: Option<u16>,
+    pub(super) alias: Option<String>,
     pub(super) resume: bool,
     pub(super) no_check: bool,
     pub(super) json: bool,
@@ -109,7 +110,10 @@ fn reuse(st: &Value, first: &Value, offer: &Value, mode: Mode, port: Option<u16>
         .iter()
         .filter_map(|a| a["bound"].as_str())
         .collect::<Vec<_>>();
-    Some(json!({"id":first["id"],"ids":ids,"addresses":addresses,"adapter":network,"reused":true}))
+    Some(
+        json!({"id":first["id"],"ids":ids,"addresses":addresses,"adapter":network,"reused":true,
+        "subnet":offer["network"]["subnet"],"alias":first["alias"]}),
+    )
 }
 
 pub(super) async fn connect(
@@ -135,7 +139,9 @@ pub(super) async fn connect(
     );
     let mode = policy(current, &opts)?;
     let paused = current.is_some_and(|a| a["enabled"] == false && a["withdrawn"] != true);
-    let mut result = if let Some(same) = current.and_then(|a| reuse(&st, a, offer, mode, opts.port))
+    let mut result = if let Some(same) = current
+        .filter(|_| opts.alias.is_none())
+        .and_then(|a| reuse(&st, a, offer, mode, opts.port))
     {
         same
     } else {
@@ -147,6 +153,7 @@ pub(super) async fn connect(
                 bind: None,
                 source: None,
                 port: opts.port,
+                alias: opts.alias,
                 if_match: tag(&st)?,
             },
         )
@@ -230,6 +237,7 @@ mod tests {
                 revision: 1,
                 protocol: *protocol,
                 network: None,
+                preferred_port: None,
                 bundle: Some(crate::catalog::Bundle {
                     id: "cc".repeat(16),
                     app,

@@ -122,6 +122,7 @@ mod tests {
                 network: None,
                 bundle: None,
                 target: "127.0.0.1:8080".parse().unwrap(),
+                same_port: true,
                 allow: p.trusted.keys().cloned().collect(),
                 enabled: false,
                 expires: 0,

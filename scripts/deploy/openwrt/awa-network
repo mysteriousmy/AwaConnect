@@ -53,6 +53,13 @@ set -- adapter --socket /etc/awaconnect/net.sock --pid "$pid" --id "$route" \
     --device "$device" --peer "$peer" --revision "$revision" --host "$host"
 [ "$publish" != true ] || set -- "$@" --publish
 [ -z "$subnet" ] || set -- "$@" --subnet "$subnet"
+virtual=$(field '@.data.plan.alias' 2>/dev/null || true)
+if [ -n "$virtual" ]; then
+    case "$virtual" in *[!0-9./]*) die "Invalid subnet alias";; esac
+    [ "$publish" = false ] && [ -n "$subnet" ] || die "Only a received LAN can have an alias"
+    review=$(printf '%s\nalias=%s\n' "$review" "$virtual")
+    set -- "$@" --alias "$virtual"
+fi
 # Include every non-default network option in the human review and pin.
 options() {
     kind=$(field "$1.kind" 2>/dev/null || true)
@@ -106,6 +113,13 @@ case "$mesh" in
             case "$scope" in *[!0-9./]*) die "Invalid subnet";; esac
             review=$(printf '%s\nlink=%s peer=%s revision=%s role=%s host=%s client=%s subnet=%s\n' \
                 "$review" "$item" "$other" "$rev" "$role" "$src" "$dst" "${scope:--}")
+            virtual=$(field "$key.alias" 2>/dev/null || true)
+            if [ -n "$virtual" ]; then
+                case "$virtual" in *[!0-9./]*) die "Invalid link alias";; esac
+                [ "$role" = C ] && [ -n "$scope" ] || die "Invalid link alias direction"
+                review=$(printf '%s\nalias=%s\n' "$review" "$virtual")
+                scope="$scope@$virtual"
+            fi
             options "$key.network"
             case "$kind" in bridge|exit) die "Invalid mesh profile";; esac
             set -- "$@" --link "$item:$other:$rev:$role:$src:$dst:${scope:--}$suffix"

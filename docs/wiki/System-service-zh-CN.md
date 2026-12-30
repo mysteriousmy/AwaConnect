@@ -16,9 +16,9 @@
 | --- | --- |
 | Windows | 运行对应架构的安装程序，或完整解压 ZIP。命令行在 `agent\awaconnect.exe`。 |
 | macOS | 从 DMG 把 AwaConnect 放到「应用程序」。命令行在 `/Applications/AwaConnect.app/Contents/Helpers/awaconnect`。 |
-| Debian / Ubuntu | 从下载目录运行 `sudo apt install ./AwaConnect-0.2.1-linux-x64.deb`。 |
-| Arch Linux | 运行 `sudo pacman -U ./awaconnect-bin-0.2.1-1-x86_64.pkg.tar.zst`。 |
-| AppImage | 先 `chmod +x AwaConnect-0.2.1-linux-x64.AppImage`，再运行 `./AwaConnect-0.2.1-linux-x64.AppImage`。追加 `cli system` 可查看后台状态。 |
+| Debian / Ubuntu | 从下载目录运行 `sudo apt install ./AwaConnect-0.2.2-linux-x64.deb`。 |
+| Arch Linux | 运行 `sudo pacman -U ./awaconnect-bin-0.2.2-1-x86_64.pkg.tar.zst`。 |
+| AppImage | 先 `chmod +x AwaConnect-0.2.2-linux-x64.AppImage`，再运行 `./AwaConnect-0.2.2-linux-x64.AppImage`。追加 `cli system` 可查看后台状态。 |
 
 上表 Linux 示例为 x86_64。ARM64 换用文件名里的 `arm64`，pacman 包则是 `aarch64`。deb 和 pacman 包提供 `awaconnect-ui` 和 `awaconnect`。AppImage 首次启动会把应用组件放到当前用户的数据目录，供后台持续使用。Linux 便携归档也可以整目录解压后运行，勿单独移动可执行文件。
 

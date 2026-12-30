@@ -107,6 +107,17 @@ pub enum Action {
         #[arg(long)]
         id: String,
     },
+    /// Set the receiver's local subnet alias. Stop the link before changing it.
+    NetworkAlias {
+        #[arg(long)]
+        id: String,
+        /// auto, next, off, or a private CIDR with the same prefix length.
+        #[arg(long)]
+        alias: String,
+        #[arg(long)]
+        #[serde(rename = "ifMatch", skip_serializing_if = "Option::is_none")]
+        if_match: Option<String>,
+    },
     /// Close only this adapter and drop its leased IP session.
     NetworkDown {
         #[arg(long)]
@@ -216,6 +227,10 @@ pub enum Action {
         source: Option<std::net::Ipv4Addr>,
         #[arg(long)]
         port: Option<u16>,
+        /// For a routed LAN only. Omit to handle conflicts automatically.
+        #[arg(long)]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        alias: Option<String>,
         #[arg(long,value_enum,default_value_t=Mode::Auto)]
         #[serde(default)]
         mode: Mode,
@@ -234,6 +249,14 @@ pub enum Action {
         protocol: Protocol,
         #[arg(long)]
         target: SocketAddr,
+        /// Suggest the target's port for automatic loopback listeners. Fall back if busy.
+        #[arg(long)]
+        #[serde(
+            default,
+            rename = "samePort",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        same_port: bool,
         #[arg(long, value_delimiter = ',')]
         #[serde(default)]
         allow: Vec<String>,
@@ -249,6 +272,10 @@ pub enum Action {
         if_match: Option<String>,
         #[arg(long)]
         id: String,
+        /// Change same-port preference for a custom TCP/UDP service. Omit to keep it.
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        #[serde(rename = "samePort", skip_serializing_if = "Option::is_none")]
+        same_port: Option<bool>,
         #[arg(long, value_delimiter = ',')]
         #[serde(default)]
         allow: Vec<String>,
@@ -518,6 +545,7 @@ pub(crate) fn share(p: &Profile, route: &Service) -> Result<Share> {
         protocol: route.protocol,
         network: route.network.clone(),
         bundle: route.bundle.clone(),
+        preferred_port: route.same_port.then_some(route.target.port()),
     })
 }
 
@@ -585,6 +613,21 @@ fn check_listener(node: &Engine, entry: &Access) -> Result<()> {
 }
 
 pub(crate) async fn reserve(node: &Engine, entry: &Access) -> Result<Bound> {
+    // Keep :0 in the profile. On restart or re-enable we can retry the
+    // suggestion without changing an explicit port or a LAN listener.
+    if let Some(addr) = entry.preferred_listener() {
+        let mut preferred = entry.clone();
+        preferred.listen = addr;
+        match reserve_exact(node, &preferred).await {
+            Ok(socket) => return Ok(socket),
+            Err(e) if matches!(reason(&e), "port_busy" | "management_target") => {}
+            Err(e) => return Err(e),
+        }
+    }
+    reserve_exact(node, entry).await
+}
+
+async fn reserve_exact(node: &Engine, entry: &Access) -> Result<Bound> {
     check_listener(node, entry)?;
     let bound = Bound::bind(entry).await?;
     let address = bound.addr();
@@ -608,6 +651,8 @@ pub(crate) fn same_access(a: &Access, b: &Access) -> bool {
 pub async fn restore(node: &Arc<Engine>) {
     let mut entries = node.state().profile.accesses.clone();
     entries.retain(|a| a.enabled && a.share.protocol.port());
+    // pop() consumes fixed listeners first, including whole app presets.
+    entries.sort_by_key(|a| a.listen.port() != 0);
     while let Some(first) = entries.pop() {
         let (mut batch, rest): (Vec<_>, _) =
             entries.into_iter().partition(|a| same_access(a, &first));
@@ -722,7 +767,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Preview { code } => {
             return catalog::describe(&catalog::decode(&node.state().profile, &code)?);
         }
-        Action::NetworkPlan { id } => return crate::adapter::preview(node, &id),
+        Action::NetworkPlan { id } => return crate::adapter::preview(node, &id).await,
         Action::NetworkDown { id } => {
             let mut st = node.state();
             ensure!(st.adapters.contains_key(&id), "adapter_unavailable");
@@ -810,6 +855,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         | Action::Paths { if_match, .. }
         | Action::Preset { if_match, .. }
         | Action::Connect { if_match, .. }
+        | Action::NetworkAlias { if_match, .. }
         | Action::PublishMesh { if_match, .. }
         | Action::PublishNetwork { if_match, .. }
         | Action::Publish { if_match, .. }
@@ -1297,6 +1343,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     name: name.clone(),
                     protocol: Protocol::Ip,
                     target: mesh::marker(),
+                    same_port: false,
                     allow: BTreeSet::from([peer]),
                     revision: 1,
                     expires,
@@ -1348,6 +1395,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 name,
                 protocol: Protocol::Ip,
                 target: mesh::marker(),
+                same_port: false,
                 allow,
                 revision: 1,
                 expires,
@@ -1383,6 +1431,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     name: name.clone(),
                     protocol,
                     target,
+                    same_port: false,
                     allow: allow.clone(),
                     revision: 1,
                     expires,
@@ -1400,11 +1449,29 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             output = json!({"id":b.id,"count":preset.ports().len(),"code":catalog::export(&p,b)?});
             "published"
         }
+        Action::NetworkAlias { id, alias, .. } => {
+            let index = p
+                .accesses
+                .iter()
+                .position(|a| a.id == id)
+                .context("unknown_route")?;
+            ensure!(!node.state().adapters.contains_key(&id), "adapter_busy");
+            let access = &p.accesses[index];
+            let network = access.share.network.as_ref().context("invalid_alias")?;
+            ensure!(network.subnet.is_some(), "invalid_alias");
+            let routes = mesh::alias::reserved(&p, &id, crate::adapter::local_routes().await);
+            let chosen = mesh::alias::choose(network, &routes, Some(&alias), access.alias)?;
+            output = json!({"id":id,"subnet":network.subnet,"alias":chosen});
+            p.accesses[index].alias = chosen;
+            route_id = Some(id);
+            "alias_changed"
+        }
         Action::Connect {
             code,
             bind,
             source,
             port,
+            alias,
             mode,
             ..
         } => {
@@ -1415,6 +1482,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             let host = bind.unwrap_or_else(|| std::net::Ipv4Addr::LOCALHOST.into());
             ensure!(host.is_loopback() == source.is_none(), "invalid_bridge");
             let network = list[0].protocol == Protocol::Ip;
+            let subnet = list[0].network.as_ref().and_then(|n| n.subnet);
+            ensure!(alias.is_none() || subnet.is_some(), "invalid_alias");
             if network && p.personal.pair.is_none() && !node.state().online() {
                 ensure!(
                     p.accesses.iter().any(|a| a.enabled
@@ -1459,6 +1528,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 });
                 let mut item = Access {
                     id: id(16),
+                    alias: None,
                     listen,
                     source,
                     mode,
@@ -1476,16 +1546,18 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                         "invalid_share"
                     );
                     item.id = old.id.clone();
+                    item.alias = old.alias;
                     if port.is_none() {
                         item.listen = old.listen;
                     }
-                    if old.listen == item.listen
-                        && old.enabled
-                        && let Some(l) = node
-                            .state()
-                            .listeners
-                            .get(&old.id)
-                            .filter(|l| l.fault.is_none())
+                    if old.enabled
+                        && let Some(l) = node.state().listeners.get(&old.id).filter(|l| {
+                            l.fault.is_none()
+                                && !l.stop.is_cancelled()
+                                && ((old.listen == item.listen
+                                    && old.preferred_listener() == item.preferred_listener())
+                                    || item.preferred_listener().unwrap_or(item.listen) == l.addr)
+                        })
                     {
                         addresses.push(l.addr);
                         rebind = false;
@@ -1493,6 +1565,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     if old.share.revision != item.share.revision
                         || old.mode != item.mode
                         || old.listen != item.listen
+                        || old.preferred_listener() != item.preferred_listener()
                     {
                         if rebind || network {
                             close.push(old.id.clone());
@@ -1500,6 +1573,21 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                             restart.push(old.id.clone());
                         }
                     }
+                }
+                if let Some(net) = item.share.network.as_ref().filter(|n| n.subnet.is_some()) {
+                    let active = node.state().adapters.contains_key(&item.id);
+                    ensure!(!active || alias.is_none(), "adapter_busy");
+                    if !active && (alias.is_some() || item.alias.is_none()) {
+                        let routes = mesh::alias::reserved(
+                            &p,
+                            &item.id,
+                            crate::adapter::local_routes().await,
+                        );
+                        item.alias =
+                            mesh::alias::choose(net, &routes, alias.as_deref(), item.alias)?;
+                    }
+                    output["subnet"] = json!(net.subnet);
+                    output["alias"] = json!(item.alias);
                 }
                 if rebind {
                     let bound = reserve(node, &item).await?;
@@ -1514,13 +1602,17 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 }
             }
             route_id = Some(ids[0].clone());
-            output = json!({"id":ids[0],"ids":ids,"addresses":addresses,"adapter":network});
+            output["id"] = json!(ids[0]);
+            output["ids"] = json!(ids);
+            output["addresses"] = json!(addresses);
+            output["adapter"] = json!(network);
             "attached"
         }
         Action::Publish {
             name,
             protocol,
             target,
+            same_port,
             allow,
             expires,
             ..
@@ -1537,6 +1629,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 name,
                 protocol,
                 target,
+                same_port,
                 allow,
                 revision: 1,
                 expires,
@@ -1548,7 +1641,11 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             "published"
         }
         Action::Permit {
-            id, allow, expires, ..
+            id,
+            allow,
+            expires,
+            same_port,
+            ..
         } => {
             let allow = allow.into_iter().collect::<BTreeSet<_>>();
             policy(&p, &allow, expires)?;
@@ -1558,6 +1655,10 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 "unknown_route"
             );
             for b in p.services.iter_mut().filter(|s| ids.contains(&s.id)) {
+                if let Some(prefer) = same_port {
+                    ensure!(b.protocol.port() && b.bundle.is_none(), "invalid_request");
+                    b.same_port = prefer;
+                }
                 ensure!(b.network.is_none() || allow.len() <= 1, "invalid_network");
                 if b.network.is_some() && p.personal.pair.is_none() && !node.state().online() {
                     ensure!(
@@ -1585,6 +1686,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             p.personal.transport.restrict(mode)?;
             let item = Access {
                 id: id(16),
+                alias: None,
                 share: import(&p, &code)?,
                 source: None,
                 listen,
@@ -1616,6 +1718,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 "invalid_access"
             );
             let previous = a.listen;
+            let previous_hint = a.preferred_listener();
             if let Some(s) = replacement {
                 ensure!(
                     s.peer == a.share.peer
@@ -1634,7 +1737,14 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 a.mode = m;
             }
             check_listener(node, a)?;
-            if a.enabled && a.listen != previous {
+            if a.enabled
+                && (a.listen != previous || a.preferred_listener() != previous_hint)
+                && !node.state().listeners.get(&a.id).is_some_and(|l| {
+                    l.fault.is_none()
+                        && !l.stop.is_cancelled()
+                        && a.preferred_listener().unwrap_or(a.listen) == l.addr
+                })
+            {
                 let bound = reserve(node, a).await?;
                 listeners.push((bound, a.clone()));
                 close.push(id.clone());
@@ -1646,6 +1756,21 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Enable { id, .. } => {
             let ids = group(&id);
             ensure!(!ids.is_empty(), "unknown_route");
+            // Older profiles can contain a paused, unaliased LAN that now
+            // overlaps a route added while it was off. Keep any saved choice.
+            if let Some(index) = p
+                .accesses
+                .iter()
+                .position(|a| a.id == id && !a.enabled && a.alias.is_none())
+                && let Some(net) = p.accesses[index]
+                    .share
+                    .network
+                    .as_ref()
+                    .filter(|net| net.subnet.is_some())
+            {
+                let routes = mesh::alias::reserved(&p, &id, crate::adapter::local_routes().await);
+                p.accesses[index].alias = mesh::alias::choose(net, &routes, None, None)?;
+            }
             for b in p.services.iter_mut().filter(|s| ids.contains(&s.id)) {
                 ensure!(b.expires == 0 || b.expires > now(), "expired");
                 ensure!(

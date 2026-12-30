@@ -3,6 +3,7 @@ use super::*;
 fn link(kind: Kind) -> Plan {
     Plan {
         id: "11".repeat(16),
+        alias: None,
         device: "aa".repeat(32),
         peer: "bb".repeat(32),
         publish: true,

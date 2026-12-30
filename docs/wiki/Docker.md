@@ -185,14 +185,14 @@ Keep any other overlays you already use. Allow the selected UDP port in your hos
 From the extracted Linux archive use Bash to supply a temporary password for initialization. Create a separate device account after signing in.
 
 ```bash
-docker build --network=none -t awaconnect-server:0.2.1 .
+docker build --network=none -t awaconnect-server:0.2.2 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.2.1 bootstrap
+  awaconnect-server:0.2.2 bootstrap
 unset AWA_ADMIN_PASSWORD
 ```
 
@@ -206,7 +206,7 @@ docker run -d --name awa-center --restart unless-stopped \
   -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.2.1
+  awaconnect-server:0.2.2
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 ```
 

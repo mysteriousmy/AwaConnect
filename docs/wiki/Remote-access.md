@@ -32,7 +32,7 @@ Open **设置 → 后台运行 → 允许后台运行** on Android. Review the s
 | RDP | **远程桌面** on a host that accepts remote desktop connections | Enter `127.0.0.1:23389` in the RDP client |
 | SSH | **SSH** or `awaconnect share ssh --to Laptop --for 2h` | `awaconnect use Desk ssh`, then `ssh -p 24022 alice@127.0.0.1` |
 | Local web service | `awaconnect share tcp://127.0.0.1:8080 --to Laptop --name Notes` | `awaconnect use Desk Notes --port 18080` and open `http://127.0.0.1:18080/` |
-| NAS | A single app targeting `192.168.10.20`, or a [single-host route](Advanced-mode.md) | Use the local entry or the approved NAS address. Preserve TLS hostname checks. |
+| NAS | A single app targeting `192.168.10.20`, or a [single-host route](Advanced-mode.md) | Use the local entry for an app or the IP shown on the receiving subnet entry. For overlapping LANs choose **查询虚拟 IP**. Preserve TLS hostname checks. |
 
 Replace names, usernames and IPs. Do not expose RDP, SMB, SSH or Sunshine directly to the Internet for these examples. When finished, remove the share on Desk.
 

@@ -54,10 +54,12 @@ AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一
 
 完整桌面版附带可选的本机 Web 控制台，`*-lean.*` 省去这部分资源。两种桌面包都能直接用 CLI。服务中心的管理后台已嵌入服务端程序。
 
-Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Windows 7 SP1 x64 虚拟机已验证安装、直连、Wintun、系统服务和永久防火墙规则。老硬件、驱动和 GPU 的实际可用性需单独确认。Windows 压缩包内的程序关闭了 CFG，可从源码构建保留 CFG 的未压缩版本。详见[实测与平台限制](docs/platforms.md)。
+Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Windows 7 SP1 x64 虚拟机已验证安装、直连、Wintun、系统服务和永久防火墙规则。Windows 7 使用 Wintun 需要安装系统更新。老硬件、驱动和 GPU 的实际可用性需单独确认。Windows 压缩包内的程序关闭了 CFG，可从源码构建保留 CFG 的未压缩版本。详见[实测与平台限制](docs/platforms.md)。
 
 ## v0.2 新变化
 
+- **[v0.2.2](docs/releases/v0.2.2.md) 家里和公司网段相同也能访问**。两边都有 `192.168.1.20` 时，公司设备保留原地址，家里 NAS 使用接收端分配的地址，例如 `10.230.1.20`。一台 Linux 或 OpenWrt 网关能共享多台设备。[查看虚拟 IP 图解](docs/wiki/Advanced-mode-zh-CN.md)
+- **重连与端口映射**。自动重连优先检查 QUIC 直连，遵循发起端的重试设置。自定义 TCP、UDP 共享可优先使用相同端口，占用时自动改用空闲端口。[查看实际连接路径](docs/wiki/Troubleshooting-zh-CN.md)
 - **[v0.2.1](docs/releases/v0.2.1.md) 命令行更新**。输入 `awaconnect` 打开交互菜单，也可以用单条命令和手机配对、检测 Sunshine、查看单台设备流量、按名称启动虚拟网卡。[六步图文教程](docs/wiki/Command-line-zh-CN.md)
 - **双端 IPv4 随机映射下的直连**。在[双端各两层网关的隔离实验](docs/verification/ipv4-resilient.md)中，每侧 16,384 个端口的映射池，中心协调 640 次，597 次完成 QUIC 直连和 TCP、UDP 应用回显，43 次使用中继。公网表现取决于实际网络。
 - **串流与流量**。中心提供 QUIC 和 HTTP/2 中继。首页能分别看总流量、每台设备的实时上下行，以及 Moonlight 本机入口。

@@ -5,6 +5,9 @@ internal static partial class Lab
     private static void Ports(Options options)
     {
         foreach (var protocol in new[] { "tcp", "udp" })
+            Case($"Preferred receiver port ({protocol})", () => PreferredPort(protocol));
+        Case("Preferred receiver port respects fixed listeners after restart", PreferredPortOrder);
+        foreach (var protocol in new[] { "tcp", "udp" })
             foreach (var mode in new[] { "direct", "auto" })
                 Case($"First request after publisher crash ({protocol}, {mode})", () => FirstRequest(protocol, mode));
         Case("Same UDP source port after publisher restart", SameSource);
@@ -13,6 +16,93 @@ internal static partial class Lab
         Case("An occupied port never changes fixed-port policy", BusyPort);
         Case("Reserved access takes precedence over a cached port", ReservedAccess);
         Case("Invalid or linked hints cannot overwrite foreign data", LinkedHint);
+    }
+
+    private static void PreferredPort(string protocol)
+    {
+        using var c = new Cluster();
+        var (a, b) = c.Pair();
+        int port = Port();
+        string wanted = Address(Host, port);
+        // Both agents use the same isolated namespace. A distinct loopback
+        // address lets us occupy the recipient's port independently.
+        using var echo = new Echo(protocol, "127.0.0.2", port: port);
+        var published = b.Run("publish", "--name", "Demo", "--protocol", protocol,
+            "--target", echo.Address, "--allow", a.Id, "--same-port");
+        string code = published.S("code");
+        var offer = a.Discover(b).Single();
+        Check(offer.I("preferredPort") == port && offer.S("code") == code);
+        Check(a.Call("preview", new { code }).I("preferredPort") == port);
+        Check(!Encoding.UTF8.GetString(System.Buffers.Text.Base64Url.DecodeFromChars(code.AsSpan(5)))
+            .Contains("127.0.0.2"));
+        void Verify(string address)
+        {
+            using var client = Connect(address, udp: protocol == "udp");
+            client.RoundTrip("echo"u8);
+        }
+        string Bound() => a.Status().A("accesses").Single().S("bound");
+        string id;
+        using (var busy = new Echo(protocol, port: port))
+        {
+            Check(a.Error("connect", new { code, port }) == "port_busy");
+            var result = a.Call("connect", new { code });
+            id = result.Id();
+            string fallback = result.A("addresses").Single().ToString();
+            Check(fallback != wanted && fallback == Bound() && IPEndPoint.Parse(fallback).Port > 0);
+            Verify(fallback);
+            Check(busy.Hits == 0 && echo.Hits == 1);
+            Check(a.Call("connect", new { code }).Id() == id && Bound() == fallback);
+        }
+        a.Restart();
+        Until(() => a.Online() && Member(a, b).B("online"));
+        Check(Bound() == wanted);
+        Verify(wanted);
+        // Pinning the automatically chosen port and returning to auto must
+        // not compete with our own listener, even after a policy edit.
+        a.Call("connect", new { code, port });
+        Check(Bound() == wanted && a.Status().A("accesses").Single().S("listen") == wanted);
+        Verify(wanted);
+        a.Call("edit", new { id, listen = Address(Host, 0) });
+        Check(Bound() == wanted && a.Status().A("accesses").Single().S("listen") == Address(Host, 0));
+        Verify(wanted);
+        int explicitPort = Port();
+        string manual = Address(Host, explicitPort);
+        a.Call("connect", new { code, port = explicitPort });
+        Check(Bound() == manual);
+        Verify(manual);
+        b.Run("permit", "--id", published.Id(), "--allow", a.Id, "--same-port", "false");
+        var plain = a.Discover(b).Single();
+        Check(plain["preferredPort"] == null && plain.S("code") != code);
+        a.Call("connect", new { code = plain.S("code") });
+        Check(Bound() == manual);
+        a.Call("remove", new { id });
+        b.Call("permit", new { id = published.Id(), allow = new[] { a.Id }, samePort = true });
+        var updated = b.Call("export", new { id = published.Id() });
+        Check(a.Attach(updated).S("bound") == wanted);
+        Verify(wanted);
+    }
+
+    private static void PreferredPortOrder()
+    {
+        using var c = new Cluster();
+        var (a, b) = c.Pair();
+        int port = Port();
+        string fixedAddress = Address(Host, port);
+        using var first = new Echo("udp", "127.0.0.2");
+        using var second = new Echo("udp", "127.0.0.3", port: port);
+        a.Attach(first.Publish(b, a), listen: fixedAddress);
+        var offer = b.Call("publish", new { name = "Second", protocol = "udp", target = second.Address,
+            samePort = true, allow = new[] { a.Id } });
+        string id = a.Attach(offer).Id();
+        a.Restart();
+        Until(() => a.Online() && Member(a, b).B("online"));
+        var entries = a.Status().A("accesses");
+        Check(entries.Single(x => x.Id() != id).S("bound") == fixedAddress);
+        string fallback = entries.Single(x => x.Id() == id).S("bound");
+        Check(fallback != fixedAddress);
+        using var stream = Udp(fallback);
+        stream.RoundTrip("second"u8);
+        Check(second.Hits == 1 && first.Hits == 0);
     }
 
     private static void Crash(Agent node)

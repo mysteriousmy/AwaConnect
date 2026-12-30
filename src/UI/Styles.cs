@@ -185,6 +185,7 @@ internal static class Styles
     .session-open:hover { background-color:var(--ac-hover); }
     .connection-stats { background-color:var(--ac-inset); border:1px solid var(--ac-edge); border-radius:12px; padding:13px 15px; gap:4px; }
     .connection-stats .info-line { padding:3px 0; }
+    .subnet-ip { text-align:right; white-space:nowrap; }
     .inspection-link { padding:13px 14px; border-radius:11px; background-color:var(--ac-raised); gap:12px; }
     .inspection-link:hover { background-color:var(--ac-hover); }
     .inspection { gap:0; padding:14px 15px; }

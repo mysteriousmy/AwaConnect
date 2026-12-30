@@ -17,6 +17,7 @@ pub(crate) struct NatProfile {
     alternate: Option<SocketAddr>,
     shared: bool,
     network: usize,
+    first_deadline: Instant,
     primary_at: Option<Instant>,
     secondary: Option<(Instant, SocketAddr)>,
     local_port: u16,
@@ -41,6 +42,7 @@ impl NatProfile {
             alternate,
             shared: alternate.is_some_and(|a| Some(a.port()) == hello.quic_port),
             network: connectivity::generation(),
+            first_deadline: Instant::now() + Duration::from_millis(500),
             primary_at: None,
             secondary: None,
             local_port: node.direct.get()?.ports()[0],
@@ -71,6 +73,12 @@ impl NatProfile {
     }
     pub(crate) fn primary(&mut self) {
         self.primary_at = Some(Instant::now());
+    }
+    pub(crate) fn pending(&self) -> Option<Duration> {
+        if self.primary_at.is_some() || self.network != connectivity::generation() {
+            return None;
+        }
+        self.first_deadline.checked_duration_since(Instant::now())
     }
     pub(crate) fn secondary(&mut self, addr: SocketAddr) {
         if self.alternate.is_some() && addr.is_ipv4() {
@@ -156,6 +164,7 @@ mod tests {
             alternate: None,
             shared: false,
             network: connectivity::generation(),
+            first_deadline: Instant::now(),
             primary_at: Some(Instant::now()),
             secondary: None,
             local_port: 44003,

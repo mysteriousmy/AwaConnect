@@ -50,6 +50,15 @@ async function exercise() {
   const sample = () => status().services.find(s => s.name === "WebTest");
   await until("connected fixture", () => status().sessions.length === 2);
   const original = status().sessions.map(s => s.id).sort();
+  if (process.env.AWA_SUBNET_SMOKE === "1") {
+    const receiver = status().id;
+    data = info.publisher;
+    const gateway = status().id;
+    call("publish-mesh", "--name", "家庭内网", "--allow", receiver, "--subnet", "192.168.1.0/24");
+    data = info.data;
+    const saved = call("use", gateway, "家庭内网", "--alias", "10.230.1.0/24", "--json");
+    assert.equal(saved.alias, "10.230.1.0/24");
+  }
   browser = await driver.launch(engine === "chromium" ? {args: [
     "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
   ]} : {});
@@ -182,6 +191,43 @@ async function exercise() {
   assert.equal(sentLogin, 0);
   await login();
   console.log("login, no persistent credentials");
+  if (process.env.AWA_SUBNET_SMOKE === "1") {
+    const prefix = () => status().accesses.find(a => a.share.name === "家庭内网").alias;
+    await page.setViewportSize({width: 1080, height: 870});
+    await click("服务映射");
+    await click("家庭内网");
+    await click("查询虚拟 IP");
+    await fill("对方内网 IP", "192.168.2.20");
+    await page.getByText("请填写授权网段内的主机 IP。", {exact:true}).first().waitFor({state:"attached"});
+    await fill("对方内网 IP", "192.168.1.20");
+    await page.getByText("10.230.1.20", {exact:true}).first().waitFor({state:"attached"});
+    await guide(page, "subnet-lookup", [
+      ["复制本机访问网段","button","ne"], ["对方内网 IP","textbox","ne"], ["复制使用此 IP 访问","button","se"]
+    ]);
+    await page.setViewportSize({width: 1080, height: 1060});
+    await click("检查并启动");
+    await click("设置访问网段");
+    await fill("自选虚拟网段","10.240.1.0/24");
+    await guide(page, "subnet-alias", [
+      "换一个虚拟网段", ["自选虚拟网段","textbox","ne"], "使用此网段", ["恢复原内网地址","button","ne"]
+    ]);
+    await click("换一个虚拟网段");
+    await until("replace alias", () => prefix() === "10.231.1.0/24");
+    await click("设置访问网段");
+    await fill("自选虚拟网段","10.240.1.0/24");
+    await click("使用此网段");
+    await until("custom alias", () => prefix() === "10.240.1.0/24");
+    await click("设置访问网段");
+    await click("恢复原内网地址");
+    await until("restore original", () => !prefix());
+    await click("改用虚拟网段");
+    await click("自动选择虚拟网段");
+    await until("automatic alias", () => prefix() === "10.230.1.0/24");
+    await ready("复制网卡参数");
+    assert.equal(errors + escaped, 0);
+    console.log("Subnet lookup, saved aliases, automatic and original routes passed");
+    return;
+  }
   if (process.env.AWA_NETWORK_SMOKE === "1") {
     await guide(page,'advanced-home',['添加映射','我的设备','偏好设置'])
     await guide(page,'dashboard')
@@ -319,6 +365,8 @@ async function exercise() {
   await ready("添加映射", "dialog");
   await click("共享本机服务");
   await ready("共享本机服务", "dialog");
+  await ready("两端端口一致", "switch");
+  assert.equal(await node("两端端口一致", "switch").getAttribute("aria-checked"), "false");
   await fill("服务名称", "WebTest");
   await fill("固定目标地址", "127.0.0.1:0");
   await click("保存为私有");
@@ -326,23 +374,29 @@ async function exercise() {
   await ready("共享本机服务", "dialog");
   assert.ok(!sample());
   await fill("固定目标地址", "127.0.0.1:8123", "upper");
+  await click("两端端口一致", "switch");
   await click("保存为私有");
   await until("private service", () => !!sample());
   await gone("共享本机服务", "dialog");
   assert.deepEqual(sample().allow, []);
   assert.equal(sample().target, "127.0.0.1:8123");
   assert.equal(sample().protocol, "tcp");
+  assert.equal(sample().samePort, true);
   await click("服务映射");
   await ready("我的访问");
   await click("对外共享");
   await gone("开发环境");
   await click("WebTest");
   await click("管理访问权限");
+  await ready("两端端口一致", "switch");
+  assert.equal(await node("两端端口一致", "switch").getAttribute("aria-checked"), "true");
+  await click("两端端口一致", "switch");
   await click(/^允许 家庭服务器 .+ 访问$/, "switch");
   await fill("授权时长（分钟）", "15");
   await click("保存权限");
   await ready("共享码", "dialog");
   assert.deepEqual(sample().allow, [status().devices.find(d => d.name === "家庭服务器").id]);
+  assert.equal(!!sample().samePort, false);
   assert.ok(sample().expires - status().now > 850 && sample().expires - status().now <= 900);
   const revision = sample().revision;
   await click("关闭");

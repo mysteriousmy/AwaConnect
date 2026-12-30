@@ -39,6 +39,9 @@ docs/verification/virtual-networks.en.md
 docs/verification/0.2.0.md
 docs/verification/0.2.1.md
 docs/releases/v0.2.1.md
+docs/verification/0.2.2.md
+docs/releases/v0.2.2.md
+docs/wiki/images/same-port.png
 docs/wiki/Command-line.md
 docs/wiki/Command-line-zh-CN.md
 docs/wiki/images/cli-menu.png
@@ -47,6 +50,8 @@ docs/wiki/images/cli-reply.png
 docs/wiki/images/cli-moonlight.png
 docs/wiki/images/cli-watch.png
 docs/wiki/images/cli-network.png
+docs/wiki/images/subnet-alias.png
+docs/wiki/images/subnet-lookup.png
 licenses/Wintun-0.14.1.txt
 src/Protocol/README.md
 docs/STATUS.md

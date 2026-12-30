@@ -5,7 +5,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 077
 if [ "$1" = list ]; then
-    echo '{"status":{},"start":{},"stop":{},"enable":{},"disable":{},"invite":{"days":0},"cancel":{},"accept":{"code":""},"share":{"app":"","name":"","host":"","port":0,"peer":"","minutes":0},"unshare":{"id":""},"web_enable":{},"web_code":{},"web_disable":{},"firewall_allow":{"zone":"","ports":""},"firewall_remove":{"zone":""}}'
+    echo '{"status":{},"start":{},"stop":{},"enable":{},"disable":{},"invite":{"days":0},"cancel":{},"accept":{"code":""},"share":{"app":"","name":"","host":"","port":0,"peer":"","minutes":0,"samePort":false},"unshare":{"id":""},"web_enable":{},"web_code":{},"web_disable":{},"firewall_allow":{"zone":"","ports":""},"firewall_remove":{"zone":""}}'
     exit 0
 fi
 [ "$1" = call ] || exit 1

@@ -1,6 +1,6 @@
 # 客户端安装与平台范围
 
-本页覆盖 `0.2.1` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
+本页覆盖 `0.2.2` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
 
 [下载正式版](https://github.com/mysteriousmy/AwaConnect/releases/latest) · [按用途选包](../README.zh-CN.md#下载与安装) · [个人模式](personal.md) · [网卡权限与路由](network.md)。部分平台的硬件和固件记录来自 [个人模式验证](verification/personal.md)，不代表本版已重复每一项。
 
@@ -9,9 +9,9 @@
 | Linux 服务端 | x64、ARM64 | x64 原生进程及隔离 Debian 13 虚拟机中的 systemd 与 Compose。ARM64 通过 QEMU 用户态运行互通测试 |
 | Windows 服务端 | x64、ARM64 | 面向 Windows 11 或 Windows Server 2022 起的系统 TLS 1.3。解压后执行 `server\awaconnect-server.exe`，见[安装向导](wiki/Self-hosting-zh-CN.md) |
 | Linux 桌面 | x64、ARM64 | UI 和 CLI 面向 glibc 2.27，Ubuntu 18.04 容器启动测试。ARM64 本地使用 QEMU。另有 Debian、Arch 与 AppImage 包 |
-| Windows 客户端 | x64、ARM64 | Windows 7 SP1 x64 虚拟机实测安装、直连、虚拟网卡、开机服务和防火墙。未覆盖物理机的所有驱动。ARM64 面向现代系统 |
+| Windows 客户端 | x64、ARM64 | Windows 7 SP1 x64 虚拟机实测安装、直连、开机服务和防火墙。虚拟网卡需要系统更新，已在更新后的 Windows 7 SP1 和 Windows 10 上验证[同网段访问](verification/virtual-networks.md#当前核对范围)。ARM64 面向现代系统 |
 | macOS | Intel x64、Apple silicon | 独立架构压缩包和通用 ZIP、DMG。通用包使用临时签名。无 Developer ID 和公证，未做完整原生桌面验收 |
-| Android | x86_64、arm64-v8a | 两种 ABI 均发布正式 APK。x86_64 模拟器和 ARM64 手机验证范围见[报告](verification/0.1.1.md)，厂商后台限制需要按设备确认 |
+| Android | x86_64、arm64-v8a | 两种 ABI 均发布正式 APK。基础功能见[报告](verification/0.1.1.md)。新增的[同网段访问](verification/virtual-networks.md#当前核对范围)已在 Android 16 x86_64 模拟器验证，厂商后台限制需要按设备确认 |
 | OpenWrt | 下表六种 musl ABI | 25.12.7 对应内核和根文件系统的隔离虚拟机，含大端、小端 MIPS。未在用户路由器上安装 |
 | 中心管理后台 | 内置静态网页 | x64 通过 Chromium、Firefox、WebKit 浏览器交互验证和空白容器检查。ARM64 中心经 QEMU 用户态与 Chromium 互通。独立的[启用方法](center-admin.md) |
 | 客户端 Web 控制台 | 浏览器 WASM | Linux 上用 Playwright 的 Chromium、Firefox 和 WebKit 实测桌面与窄屏。移动设备浏览器、Safari 和读屏软件仍待验证 |
@@ -59,7 +59,7 @@ Agent 默认记住系统分配的两个 QUIC 高端口，分别对应 IPv4 和 I
 ```bash
 set -euo pipefail
 if [[ -e /opt/awaconnect/client || -L /opt/awaconnect/client ]]; then exit 1; fi
-version=/opt/awaconnect/versions/0.2.1
+version=/opt/awaconnect/versions/0.2.2
 sudo install -d -m 0755 /opt/awaconnect /opt/awaconnect/versions "$version"
 test ! -e "$version/client"
 sudo install -d -m 0755 "$version/client"
@@ -181,9 +181,9 @@ printf '输入从构建机独立核对的公钥 SHA-256 摘要 > '
 read -r expected
 test "${#expected}" = 64
 test "$(sha256sum keys/awa-lab.pem | cut -c1-64)" = "$expected"
-set -- ./awaconnect-0.2.1-r1.apk
+set -- ./awaconnect-0.2.2-r1.apk
 for addon in luci-app-awaconnect awaconnect-web; do
-    if [ -f "./$addon-0.2.1-r1.apk" ]; then set -- "$@" "./$addon-0.2.1-r1.apk"; fi
+    if [ -f "./$addon-0.2.2-r1.apk" ]; then set -- "$@" "./$addon-0.2.2-r1.apk"; fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"
 apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
@@ -204,10 +204,10 @@ apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```sh
 set -eu
 cd "$stage"
-set -- ./awaconnect-0.2.1-r2.apk
+set -- ./awaconnect-0.2.2-r2.apk
 for addon in luci-app-awaconnect awaconnect-web; do
     if apk --no-network list --installed --manifest | grep -q "^$addon "; then
-        set -- "$@" "./$addon-0.2.1-r2.apk"
+        set -- "$@" "./$addon-0.2.2-r2.apk"
     fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"

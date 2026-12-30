@@ -179,8 +179,10 @@ pub struct Session {
     udp: Mutex<Option<DatagramRoute>>,
 }
 
+type Preflight = Option<Box<(Link, Instant)>>;
+
 enum Request {
-    Connect(Port, Arc<Attempt>),
+    Connect(Port, Arc<Attempt>, Preflight),
     Forward(SocketAddr),
 }
 
@@ -211,16 +213,16 @@ impl Session {
             search: match &request {
                 Request::Connect(
                     Port::Catalog(Some(crate::catalog::Response::List(_, search))),
-                    _,
+                    ..,
                 ) => *search,
                 _ => crate::catalog::Search::default(),
             },
             attempt: match &request {
-                Request::Connect(_, attempt) => Some(attempt.clone()),
+                Request::Connect(_, attempt, _) => Some(attempt.clone()),
                 Request::Forward(_) => None,
             },
             stop: match &request {
-                Request::Connect(_, attempt) => attempt.stop.clone(),
+                Request::Connect(_, attempt, _) => attempt.stop.clone(),
                 Request::Forward(_) => CancellationToken::new(),
             },
             protocol: share.protocol,
@@ -786,6 +788,7 @@ impl Session {
         &self,
         node: &Arc<Engine>,
         messages: &mut mpsc::Receiver<Message>,
+        checked: Preflight,
     ) -> Result<Link> {
         if self.helper_only {
             ensure!(
@@ -800,10 +803,12 @@ impl Session {
         // Overlap the liveness check with authorization. An ungranted open
         // cannot put a header, target address or payload on the transport.
         let check = async {
-            if self.transport.quic()
+            if let Some(checked) = checked {
+                Some(Ok(*checked))
+            } else if self.transport.quic()
                 && let Some(d) = node.direct.get()
             {
-                d.preflight(node, self).await
+                d.preflight(node, &self.peer, self.generation).await
             } else {
                 None
             }
@@ -864,6 +869,10 @@ impl Session {
                 let result = match cached {
                     Some(Ok((link, at)))
                         if !ready.candidates.is_empty()
+                            && link
+                                .quic
+                                .as_ref()
+                                .is_some_and(|c| c.close_reason().is_none())
                             && at.elapsed() < Duration::from_secs(2) =>
                     {
                         Ok(link)
@@ -995,11 +1004,11 @@ impl Session {
             Err(error) => return Err(error),
         }
         ensure!(self.mode != Mode::Direct, "direct_unreachable");
-        ensure!(ready.relay == Some(true), "relay_disabled");
         if self.retry_traversal() {
             ensure!(self.authorized(&node.state()), "forbidden");
             bail!("retry_traversal");
         }
+        ensure!(ready.relay == Some(true), "relay_disabled");
         if self.search.preparing_app {
             // The app requests its own relay if needed. Do not create
             // another relay solely to retrieve an unused directory.
@@ -1022,8 +1031,8 @@ impl Session {
         request: Request,
     ) -> Result<(Port, Link)> {
         match request {
-            Request::Connect(port, attempt) => {
-                let mut link = self.connect(node, messages).await?;
+            Request::Connect(port, attempt, checked) => {
+                let mut link = self.connect(node, messages, checked).await?;
                 ensure!(self.authorized(&node.state()), "forbidden");
                 attempt.encrypted(link.direct, link.carrier);
                 self.reserve_datagrams(&link);
@@ -1295,15 +1304,27 @@ pub(crate) fn open_local(
     open_checked(node, access, port, attempt, None)
 }
 
+// An automatic port may be pinned or unpinned without replacing its socket.
+// Match by the actual bound endpoint, including the current listener for :0.
+fn listener_matches(st: &State, saved: &Access, active: &Access) -> bool {
+    saved.listen == active.listen
+        || saved.listen.port() == 0
+            && saved.listen.ip() == active.listen.ip()
+            && saved.share.protocol.port()
+            && st.listeners.get(&saved.id).is_some_and(|l| {
+                l.addr == active.listen && l.fault.is_none() && !l.stop.is_cancelled()
+            })
+}
+
 fn open_checked(
     node: &Arc<Engine>,
     access: &Access,
     port: Port,
     attempt: &Arc<Attempt>,
-    prepared: Option<&preparation::Waiting>,
+    prepared: Option<&mut preparation::Waiting>,
 ) -> Result<Arc<Session>> {
     let mut st = node.state();
-    if let Some(waiting) = prepared {
+    if let Some(waiting) = prepared.as_deref() {
         ensure!(waiting.current(&st, access), "canceled");
     }
     let access = match &port {
@@ -1316,7 +1337,7 @@ fn open_checked(
                 .find(|a| {
                     a.id == access.id
                         && a.enabled
-                        && a.listen == access.listen
+                        && listener_matches(&st, a, access)
                         && a.source == access.source
                         && a.share.peer == access.share.peer
                         && a.share.protocol == access.share.protocol
@@ -1386,16 +1407,24 @@ fn open_checked(
     msg.protocol = Some(share.protocol);
     msg.revision = Some(share.revision);
     msg.mode = Some(mode);
+    // Negotiate coordination on a foreground reconnect even when a
+    // cached QUIC link looks alive. The center can grant checks only at
+    // open time. We only request the pools if the old path actually fails.
+    let reconnect = mode == Mode::Auto
+        && !autonomous
+        && matches!(&port, Port::Catalog(Some(crate::catalog::Response::List(_, search))) if search.foreground)
+        && crate::direct::traversal::supported(node, &st);
     if mode != Mode::Relay
         && transport.quic()
         && let Some(direct) = node.direct.get()
-        && direct.cold(&share.peer, st.generation, mode)
-        && !st.sessions.values().any(|s| {
-            s.outgoing
-                && s.peer == share.peer
-                && s.generation == st.generation
-                && s.awaiting_direct()
-        })
+        && (reconnect
+            || direct.cold(&share.peer, st.generation, mode)
+                && !st.sessions.values().any(|s| {
+                    s.outgoing
+                        && s.peer == share.peer
+                        && s.generation == st.generation
+                        && s.awaiting_direct()
+                }))
     {
         msg.candidates = direct.candidates(&st, &node.opts.advertise);
         if share.protocol == Protocol::Catalog
@@ -1417,20 +1446,23 @@ fn open_checked(
         sid: sid.clone(),
         ..Default::default()
     };
+    let (checked, fallback) = prepared
+        .map(|w| (w.checked.take(), w.fallback.take()))
+        .unwrap_or_default();
     let job = Session::prepare(
         &st,
         &access.id,
         share,
         mode,
         descriptor,
-        Request::Connect(port, attempt.clone()),
+        Request::Connect(port, attempt.clone(), checked),
         0,
     );
     if autonomous {
         ensure!(job.session.activate_offline(&st), "offline_denied");
     }
-    if let Some(trace) = prepared.and_then(|p| p.fallback.as_ref()) {
-        *job.session.traversal.lock().unwrap() = Some(trace.clone());
+    if let Some(trace) = fallback {
+        *job.session.traversal.lock().unwrap() = Some(trace);
     }
     let session = job.session.clone();
     st.sessions.insert(sid, session.clone());
@@ -1571,6 +1603,7 @@ fn accept(node: &Arc<Engine>, st: &mut State, msg: Signal, autonomous: bool) -> 
             id: msg.mapping.clone(),
             name: "Catalog".into(),
             protocol: Protocol::Catalog,
+            same_port: false,
             revision: msg.revision.unwrap(),
             enabled: true,
             expires: 0,
@@ -1632,6 +1665,7 @@ fn accept(node: &Arc<Engine>, st: &mut State, msg: Signal, autonomous: bool) -> 
         protocol: route.protocol,
         network: route.network.clone(),
         bundle: route.bundle.clone(),
+        preferred_port: None,
     };
     let job = Session::prepare(
         st,
@@ -1784,9 +1818,12 @@ impl Bound {
         }
         .expect("bound listener")
     }
-    pub fn start(self, node: &Arc<Engine>, access: Access) {
+    pub fn start(self, node: &Arc<Engine>, mut access: Access) {
+        // Only the running listener carries its actual address. The saved
+        // preference remains :0 until the recipient explicitly pins it.
+        access.listen = self.addr();
         let listener = Listener {
-            addr: self.addr(),
+            addr: access.listen,
             stop: CancellationToken::new(),
             fault: None,
             latest: None,

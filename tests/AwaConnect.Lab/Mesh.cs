@@ -205,11 +205,20 @@ internal static partial class Lab
         var clash = b.Call("publishNetwork", new { name = "Overlap", peer = a.Id, subnet = "10.1.0.0/24" });
         var rejected = a.Call("connect", new { code = clash["code"] });
         var review = a.Call("networkPlan", new { id = rejected.Id() });
+        // A new conflict can appear after the user reviewed a free alias.
+        var collision = review.At("plan").S("alias");
+        Ip(pa, "route", "add", "blackhole", collision);
+        var conflicts = a.Call("networkPlan", new { id=rejected.Id() }).A("conflicts");
+        Check(conflicts.Length == 1 && conflicts[0].ToString() == rejected.Id());
+        Check(a.Fails("network", "up", "Overlap", "--json") == "subnet_overlap");
         using (Inside(pa))
         {
             var result = Command(AdapterCommand(a, review), timeout: 4, ok: false);
             Check(result.Code != 0 && result.Error.Contains("subnet_overlap"));
         }
+        Check(a.Run("network", "alias", "Overlap", "auto", "--json").S("alias") != collision);
+        Check(a.Call("networkPlan", new { id=rejected.Id() }).A("conflicts").Length == 0);
+        Ip(pa, "route", "del", "blackhole", collision);
         Check(a.Status().A("adapters").Length == 0);
         a.Call("remove", new { id = rejected.Id() });
         b.Call("remove", new { id = clash.Id() });

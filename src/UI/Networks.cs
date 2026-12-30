@@ -29,6 +29,7 @@ public sealed partial class Dashboard
         CancelMoonlight();
         preset="moonlight";subnet=localIp=sourceIp=localPort="";
         offered=[];chosen=null;bridge=false;adapter=null;
+        aliasEditor=aliasInput=lookupInput="";lookupOpen=false;
         interconnect=memberDirect=showNetworkOptions=false;networkKind="classic";networkMtu=exitUid="";
     }
 
@@ -139,13 +140,15 @@ public sealed partial class Dashboard
             var scope=p.Network.Subnet;
             list.Children.Add(Box("stack connection-stats",
                 Info(state.NameOf(p.Peer),scope==null?p.Network.Extended?NetworkName(p.Network.Kind):"虚拟 IP 互访":p.Publish?"转发到家庭内网":"添加内网路由"),
-                Info(scope==null?"对端 IP":"仅限",scope??AdapterRequest.Destination(p)+"/32"),
+                Info(scope==null?"对端 IP":p.Publish?"仅限":"对方内网",scope??AdapterRequest.Destination(p)+"/32"),
+                SubnetReview(launch,p),
                 IPv6Details(p),FingerprintBox("设备指纹",p.Peer)));
         }
         if(launch.Plans().Any(p=>p.Publish&&p.Network.Subnet!=null))
             list.Children.Add(Warning("会添加转发和地址转换规则，请在网关上先开启 IPv4 转发。"));
         if(launch.Running.Length>0)
             list.Children.Add(Warning(client.SystemVpn?"更新 VPN 会短暂中断以上连接。如果取消系统授权，请重新启动 VPN。":"更新现有网卡会短暂中断以上连接。如果取消系统授权，请重新启动网卡。"));
+        if(launch.Conflicts.Length!=0)return list;
         list.Children.Add(client.Browser?
             Box("stack tight",Note("在本机设备终端运行下列网卡参数。更新路由前请退出原网卡进程。"),
                 Button("复制网卡参数",()=>_=CopyAsync(string.Join(" ",launch.Args.Select(Quote))),Copy)):
@@ -183,20 +186,27 @@ public sealed partial class Dashboard
             Warning("此授权允许访问多个端口。请核对设备身份和应用自身的登录保护。"+(client.SystemVpn?"保存后还需同意启动 Android 系统 VPN。":"保存后仍需在本机同意创建网卡。")),
             Actions("创建网络",Save,disabled:permitted.Count!=1));
     }
-    private static bool PrivateSubnet(string value)=>IPNetwork.TryParse(value.Trim(),out var prefix) &&
-        prefix.PrefixLength is >=16 and <=32 && prefix.ToString()==value.Trim() &&
-        prefix.BaseAddress.GetAddressBytes() is [10,_,_,_] or [172,>=16 and <=31,_,_] or [192,168,_,_];
+    private static bool PrivateSubnet(string value)=>SubnetAddress.TryPrefix(value.Trim(),out _);
 
     private static string OfferCaption(Offering item)=>item.Network is { } n?
         n.Subnet is { } prefix?$"点对网 · {prefix}":n.Extended?$"{NetworkName(n.Kind)} · MTU {n.Mtu}":$"虚拟组网 · {n.Host}":
-        item.Preset!=null?$"{AppName(item.Preset)} · {item.Ports.Length} 条映射":item.Protocol.ToUpperInvariant()+" · 自动分配端口";
+        item.Preset!=null?$"{AppName(item.Preset)} · {item.Ports.Length} 条映射":
+        item.Protocol.ToUpperInvariant()+(item.PreferredPort is int port?$" · 优先使用端口 {port}":" · 自动分配端口");
     private Node CatalogSheet()
     {
         var peer=state.Devices.FirstOrDefault(d=>d.Id==selected);
+        var link=peer==null?default:state.LinkTo(peer);
+        // A catalog read has its own short-lived grant. Existing streams
+        // keep their transport even when this request finds a faster path.
+        var business=link.BusinessPath;
         var list=Box("stack form",Box("row",Glyph(Laptop,18,"fg-mint"),
             T(state.NameOf(selected),"grow strong ellipsis"),catalogRead!=null?T("正在同步…","small fg-mint"):LinkButton("refresh-catalog","刷新",()=>Discover(selected))),
-            catalogStale ? peer!=null?Info("设备状态",state.Presence(peer)):null :
-                Box("row",Glyph(ShieldCheck,18,"fg-mint"),T(catalogPath==null?"已连通 · 共享列表已读取":"已连通 · "+catalogPath,"strong fg-mint")),
+            business!=null?Box("row",Glyph(ShieldCheck,18,"fg-mint"),T("业务连接 · "+business,"strong fg-mint"),Space(),T($"{link.Streams} 条","small muted")):null,
+            catalogStale ? business==null&&peer!=null?Info("设备状态",link.Text):null :
+                business!=null?Info("本次读取共享列表",catalogPath??"已读取"):
+                Box("row",Glyph(ShieldCheck,18,"fg-mint"),T(catalogPath==null?"共享列表已读取":"共享列表已读取 · "+catalogPath,"strong fg-mint")),
+            !catalogStale&&business!=null&&catalogPath!=null&&business!=catalogPath?
+                T("读取列表会单独选路。已建立的业务连接保持原路径，重新连接应用时会再次选路。","small muted"):null,
             !catalogStale&&offered.Length>0?T("仅显示已授权的服务。应用访问本机入口时会自动建立转发连接。","small muted"):null);
         if (catalogStale)
         {
@@ -245,11 +255,13 @@ public sealed partial class Dashboard
             Box("stack connection-stats",T(OfferCaption(offer),"strong fg-mint"),
                 offer.Preset is { } app?T(PortDetails(app),"small muted"):null,
                 net!=null?Info("本机虚拟 IP",net.Client):null,
-                net!=null&&net.Kind!="exit"?Info("远端虚拟 IP",net.Host):null),
+                net!=null&&net.Kind!="exit"&&(!net.Mesh||net.Subnet==null)?Info("远端虚拟 IP",net.Host):null),
+            net?.Subnet!=null&&state.SubnetAliases?Note("用对方的内网地址访问。网段重叠时会自动选择虚拟网段，启动前可以核对。"):null,
             net==null?Choices("本地可用范围",bridge?"lan":"local",v=>bridge=v=="lan",("local","仅本机"),("lan","指定局域网设备")):null,
             bridge?Field("本机局域网 IPv4",localIp,"例如 192.168.8.2",v=>localIp=v):null,
             bridge?Field("唯一允许的来源 IPv4",sourceIp,"例如 192.168.8.3",v=>sourceIp=v):null,
-            net==null&&offer.Preset!="moonlight"?Field("本地端口",localPort,bridge?"1024 至 65535":"留空由系统分配",v=>localPort=v):null,
+            net==null&&offer.Preset!="moonlight"?Field("本地端口",localPort,bridge?"1024 至 65535":
+                offer.PreferredPort is int p?$"留空优先使用 {p}，不可用时自动分配":"留空由系统分配",v=>localPort=v):null,
             bridge?Warning("仅在可信局域网使用。来源 IP 不能证明设备身份，请继续使用应用自身的认证和加密。"):null,
             Choices("连接策略",mode,v=>mode=v,("auto","直连优先"),("direct","仅直连"),("relay","仅中继")),
             net is { Extended:true }?Warning(ScopeText(net.Kind,false)):null,
@@ -410,7 +422,8 @@ public sealed partial class Dashboard
         return Box("stack form",Box("row",Box("tile green",Glyph(Link2,19)),T(label,"grow strong ellipsis"),
                 T(phase,link?.Interrupted==true?"small fg-amber":active?"small fg-mint":"small muted")),
             Box("stack connection-stats",Info("本机虚拟 IP",local,()=>_=CopyAsync(local)),
-                net.Kind!="exit"?Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)):Info("出口范围","公网 IPv4"),
+                net.Kind=="exit"?Info("出口范围","公网 IPv4"):a!=null&&net.Mesh&&net.Subnet!=null?null:
+                    Info("对端虚拟 IP",remote,()=>_=CopyAsync(remote)),
                 net.Extended?Info("组网方式",NetworkName(net.Kind)):null,
                 net.Members==null?null:Info("成员互访",net.PreferMemberDirect?"优先直连，失败时转发":b!=null?"经本机转发":"经共享设备转发"),
                 net.Extended?Info("链路 MTU",net.Mtu.ToString()):null,
@@ -420,10 +433,12 @@ public sealed partial class Dashboard
                 net.Subnet!=null?Info("授权网段",net.Subnet):null,
                 Info("对端设备",a!=null?state.NameOf(a.Share.Peer):b!.Allow.Length==1?state.NameOf(b.Allow[0]):"未授权")),
             a!=null&&net.Members!=null?MemberLinks(id,net,active):null,
+            SubnetLookup(a,net),
             b!=null?Info("有效期",b.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")):Info("连接策略",Labels.Mode(a!.Mode)),
             active?Button(net.Mesh?"断开此连接":client.SystemVpn?"断开 VPN":"断开网卡",()=>Apply(new("networkDown"){Id=id},net.Mesh?"此连接已断开":client.SystemVpn?"已停止本机 VPN":"已停止本机网卡"),Unlink,danger:true):
                 Button("检查并启动",()=>PreviewAdapter(id),Link2,true,disabled:!canStart||busy||!state.AdapterAvailable),
-            net.Special?Warning(ScopeText(net.Kind,b!=null)):b!=null?Note("在这里启动后，对端可从「我的设备」找到本机，添加并启动网络。"):Note("双方都启动组网后，请使用对端虚拟 IP 或授权网段内的地址。"),
+            net.Special?Warning(ScopeText(net.Kind,b!=null)):b!=null?Note("在这里启动后，对端可从「我的设备」找到本机，添加并启动网络。"):
+                net.Subnet==null?Note("双方都启动组网后，请使用对端虚拟 IP 访问。"):null,
             OfflineButton(b),
             b!=null&&!net.Mesh?Button("管理访问权限",()=>Open(Sheet.Permit,id),ShieldCheck):null,
             b!=null&&canStart?Button("查看共享码",()=>ShowCode(id),Share2):null,
@@ -438,6 +453,7 @@ public sealed partial class Dashboard
     private Node AdapterPanel()
     {
         if(adapter is not { } launch)return Warning("请重新检查网卡设置。");
+        if(launch.RequiresWindowsUpdate)return Warning(Labels.Event("windows_update_required"));
         if(launch.Plan.Network.Mesh)return FamilyApproval(launch);
         var n=launch.Plan.Network;
         bool gateway=launch.Plan.Publish&&n.Subnet!=null;
@@ -450,7 +466,8 @@ public sealed partial class Dashboard
             Info("本机地址",launch.Local+(tap?"/28":n.DirectedBroadcast!=null?"":"/32")),
             n.DirectedBroadcast is { } dst?Info("网段广播地址",dst):null,
             exit?Info("出口范围","公网 IPv4"):Info(tap?"对端地址":"对端路由",launch.Remote+(tap?"/28":"/32")),
-            IPv6Details(launch.Plan),n.Subnet==null?null:Info(gateway?"转发网段":"新增路由",n.Subnet),
+            IPv6Details(launch.Plan),n.Subnet==null?null:Info(gateway?"转发网段":"对方内网",n.Subnet),
+            SubnetReview(launch,launch.Plan),
             tap?Info("隔离网桥","awb"+launch.Plan.Id[..12]):null,
             Info("MTU",launch.Mtu.ToString()),
             n.Kind!="classic"?Warning(ScopeText(n.Kind,launch.Plan.Publish)):null,
@@ -460,7 +477,7 @@ public sealed partial class Dashboard
             n.Special?null:
             gateway?Warning("会为指定虚拟地址和网段添加转发及地址转换规则。网关应已开启 IPv4 转发。"):
                 Warning(client.SystemVpn?VpnNotice:"双方可访问虚拟 IP 上的服务。系统可能请求管理员或 VPN 权限。"),
-            active?Button(client.SystemVpn?"VPN 已启动":"网卡已启动",CloseSheet,Check,true):
+            launch.Conflicts.Length!=0?null:active?Button(client.SystemVpn?"VPN 已启动":"网卡已启动",CloseSheet,Check,true):
             client.Browser?Box("stack tight",Note("浏览器不能申请系统权限。请在本机原生客户端启动，或在网关终端运行辅助命令。"),
                 Button("复制网卡参数",()=>ApproveNetwork(launch,true),Copy)):
                 Actions(exit?launch.Plan.Publish?"同意提供出口":"同意使用出口":tap?"同意创建网桥":"同意并启动",
@@ -469,7 +486,7 @@ public sealed partial class Dashboard
     private static string Quote(string part)=>"'"+part.Replace("'","'\\''")+"'";
     private async Task StartAdapter(AdapterRequest launch)
     {
-        if(busy||editingTag!=state.ConfigTag||!launch.Valid())return;
+        if(busy||editingTag!=state.ConfigTag||!launch.Valid()||launch.RequiresWindowsUpdate||launch.Conflicts.Length!=0)return;
         busy=true;issue=null;
         int round=++operation;
         Invalidate();

@@ -17,6 +17,7 @@ public sealed partial class Dashboard
     private Share? imported;
     private readonly HashSet<string> permitted = new(StringComparer.Ordinal);
     private bool verified;
+    private bool samePort;
     private int inputVersion;
     private string editingTag = "";
     private long loginUntil;
@@ -33,6 +34,7 @@ public sealed partial class Dashboard
         input=name=target=selected=report=expiry=fingerprint=question=caption=confirmLabel="";
         loginUntil=0;
         protocol="tcp";mode="auto";
+        samePort=false;
         invitation=null;imported=null;issue=null;confirmation=null;verified=false;
         permitted.Clear(); ResetNetworkFields();ResetPersonalFields();
     }
@@ -55,7 +57,10 @@ public sealed partial class Dashboard
         sheet=next;
         selected=id;
         if (next==Sheet.Permit && Published is { } service)
+        {
+            samePort=service.SamePort;
             foreach(string k in service.Allow)permitted.Add(k);
+        }
         if(next==Sheet.Edit && Imported is { } access){mode=access.Mode;target=access.Listen;}
         if(next==Sheet.AccountLogin){name=state.Name;accountName=state.Account?.Account??"";}
         if(next==Sheet.Transport)
@@ -524,28 +529,35 @@ public sealed partial class Dashboard
         if(string.IsNullOrWhiteSpace(name)){Error("请填写服务名称");return;}
         if(!IPEndPoint.TryParse(target.Trim(),out var addr)||addr.Port==0){Error(Labels.Event("invalid_target"));return;}
         if(Expiry(0) is not { } until)return;
-        _=Execute(new("publish"){Name=name.Trim(),Target=addr.ToString(),Protocol=protocol,Allow=permitted.ToArray(),Expires=until,IfMatch=editingTag},r=>
+        _=Execute(new("publish"){Name=name.Trim(),Target=addr.ToString(),Protocol=protocol,SamePort=samePort?true:null,
+            Allow=permitted.ToArray(),Expires=until,IfMatch=editingTag},r=>
         {
             if(r.Read("code") is {Length:>0} code){Open(Sheet.Export);report=code;}
             else{CloseSheet();Notify("已保存为私有服务");}
         });
     }
+    private Node SamePortOption()=>SwitchOption("same-port","两端端口一致",
+        "对方连接时优先使用相同端口，端口不可用时自动分配。",samePort,v=>samePort=v);
+
     private Node PublishForm()=>Box("stack form",
         Field("服务名称",name,"例如：开发环境",v=>name=v,true),
         Choices("传输协议",protocol,v=>protocol=v,("tcp","TCP"),("udp","UDP")),
         Field("固定目标地址",target,"127.0.0.1:8080",v=>target=v),
+        SamePortOption(),
         protocol=="udp"?Note("每个 UDP 报文最多 16,384 字节。中继模式可能增加排队延迟。"):null,
         AllowList(),Field("授权时长（分钟）",expiry,"留空或填 0，不限时",v=>expiry=v),
         Actions(permitted.Count==0?"保存为私有":"创建共享",Publish));
 
     private Node PermitForm()=>Published is not { } s?T("服务已移除"):Box("stack form",
-        Info("共享服务",s.Name),Info("固定目标",s.Network?.Subnet??s.Network?.Host??(s.Bundle==null?s.Target:AppName(s.Bundle.App))),AllowList(s.Network!=null),
+        Info("共享服务",s.Name),Info("固定目标",s.Network?.Subnet??s.Network?.Host??(s.Bundle==null?s.Target:AppName(s.Bundle.App))),
+        s.Network==null&&s.Bundle==null?SamePortOption():null,AllowList(s.Network!=null),
         Field("授权时长（分钟）",expiry,"留空保持原期限，填 0 不限时",v=>expiry=v),
-        Warning("保存会更新映射版本并断开该服务的现有连接。使用端需导入新共享码。"),
+        Warning("保存会更新映射版本并断开该服务的现有连接。对方可从共享列表重新连接或导入新共享码。"),
         Actions("保存权限",()=>{
             if(Expiry(s.Expires) is not { } until)return;
             int count=permitted.Count;
-            _=Execute(new("permit"){Id=s.Id,Allow=permitted.ToArray(),Expires=until,IfMatch=editingTag},_=>{
+            _=Execute(new("permit"){Id=s.Id,SamePort=samePort!=s.SamePort?samePort:null,
+                Allow=permitted.ToArray(),Expires=until,IfMatch=editingTag},_=>{
                 if(count>0 && s.Enabled)ShowCode(s.Id);
                 else{CloseSheet();Notify("已更新访问权限");}
             });
@@ -596,9 +608,10 @@ public sealed partial class Dashboard
             edit?ScanTools(ScanKind.Share):null,
             edit?Field("更新共享码（选填）",input,"保留现有版本",v=>input=v,paste:true):null,
             Field("本机监听地址",target,"127.0.0.1:0",v=>target=v,true,false,Save),
+            share.PreferredPort is int port?T($"端口填 0 时优先使用 {port}，不可用时自动分配。","small muted"):null,
             Choices("连接策略",mode,v=>mode=v,("auto","直连优先"),("direct","仅直连"),("relay","仅中继")),
             Note(edit?"保存会断开此映射上的现有连接。应用下次访问时使用新设置。":
-                "端口为 0 时由系统分配。应用访问这个本机地址时才会建立加密连接。"),
+                (share.PreferredPort==null?"端口为 0 时由系统分配。":"")+"应用访问这个本机地址时才会建立加密连接。"),
             !edit?LinkButton("bridge-source","允许一台局域网设备使用",()=>PreviewOffering(input.Trim(),true)):null,
             Actions(edit?"保存更改":"开始监听",Save));
     }
@@ -609,6 +622,17 @@ public sealed partial class Dashboard
             else Apply(new("enable"){Id=id,IfMatch=displayedTag},"映射已启用");},enabled?Ban:Check),
         Space(),Button("删除",()=>Confirm("删除映射","删除后将停止此映射的连接并移除配置。",new("remove"){Id=id},"删除"),Trash2,danger:true));
 
+    internal static string PortNote(Access a)
+    {
+        if(a.Bound==null)return "当前已暂停监听。";
+        if(a.Source==null && a.Share.PreferredPort is int port &&
+            IPEndPoint.TryParse(a.Listen,out var listen) && listen.Port==0 &&
+            IPEndPoint.TryParse(a.Bound,out var bound))
+            return bound.Port==port?$"两端均使用端口 {port}。请在应用中使用上面的本机地址。":
+                $"端口 {port} 不可用，已自动分配 {bound.Port}。请使用上面的本机地址。";
+        return "请在业务应用中使用上面的本机地址。";
+    }
+
     private Node AccessDetails()=>Imported is not { } a?T("正在更新…"):
         a.Withdrawn?Box("stack form",Info("服务名称",a.Share.Name),Info("来源",state.NameOf(a.Share.Peer)),
             Warning("对方已停止共享，本机入口已关闭。原设置已保留，对方重新共享后可从可用服务再次连接。"),
@@ -618,12 +642,13 @@ public sealed partial class Dashboard
         a.Share.Bundle!=null ? BundleDetails(a,null) : Box("stack form",Info("服务名称",a.Share.Name),Info("来源",state.NameOf(a.Share.Peer)),
         Info("本机地址",a.Bound??a.Listen,()=>_=CopyAsync(a.Bound??a.Listen)),Info("路径策略",Labels.Mode(a.Mode)),
         Info("协议与版本",$"{a.Share.Protocol.ToUpperInvariant()}  ·  v{a.Share.Revision}"),
-        a.Error!=null?Warning(Labels.Event(a.Error)):Note(a.Bound==null?"当前已暂停监听。":"请在业务应用中使用上面的本机地址。"),
+        a.Error!=null?Warning(Labels.Event(a.Error)):Note(PortNote(a)),
         InspectionLink(a), a.Source is { } source?Info("仅允许来源",source):Button("编辑本地访问",()=>Open(Sheet.Edit,a.Id),SquarePen),Management(a.Id,a.Enabled));
 
     private Node ServiceDetails()=>Published is not { } b?T("正在更新…"):
         b.Network is { } net ? NetworkDetails(b.Id,b.Name,net,null,b):
         b.Bundle!=null ? BundleDetails(null,b):Box("stack form",Info("服务名称",b.Name),Info("目标地址",b.Target),
+        Info("接收端口",b.SamePort?"优先使用相同端口":"自动分配"),
         Info("协议与版本",$"{b.Protocol.ToUpperInvariant()}  ·  v{b.Revision}"),
         Info("授权设备",b.Allow.Length>0?string.Join("、",b.Allow.Select(state.NameOf)):"未共享"),
         Info("有效期",b.Expires==0?"不限时":Labels.LocalTime(b.Expires,"yyyy-MM-dd HH:mm")),

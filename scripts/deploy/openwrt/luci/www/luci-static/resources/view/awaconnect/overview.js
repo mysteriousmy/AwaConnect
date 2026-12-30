@@ -7,7 +7,7 @@
 const methods = {
     status: [], start: [], stop: [], enable: [], disable: [],
     invite: ['days'], accept: ['code'], cancel: [],
-    share: ['app', 'name', 'host', 'port', 'peer', 'minutes'], unshare: ['id'],
+    share: ['app', 'name', 'host', 'port', 'peer', 'minutes', 'samePort'], unshare: ['id'],
     web_enable: [], web_code: [], web_disable: [],
     firewall_allow: ['zone','ports'], firewall_remove: ['zone']
 };
@@ -185,18 +185,22 @@ return view.extend({
         const port = input('', 5);
         port.type = 'number'; port.min = '1'; port.max = '65535';
         const portBox = el('label','',t('Port','端口'),port);
+        const samePort = el('input','');
+        samePort.type = 'checkbox';
+        const sameBox = el('label','awa-boot',samePort,t('Prefer the same port, otherwise assign one automatically','两端端口一致，不可用时自动分配'));
         const peer = select(devices.map(d => [d.id,d.name + ' · ' + d.id.slice(0,8)]));
         const minutes = select([[30,t('30 minutes','30 分钟')],[120,t('2 hours','2 小时')],[1440,t('24 hours','24 小时')],[10080,t('7 days','7 天')]],120);
         const custom = () => app.value === 'tcp' || app.value === 'udp';
         const change = () => {
             portBox.style.display = custom() ? 'grid' : 'none';
+            sameBox.style.display = custom() ? 'flex' : 'none';
             name.value = custom() ? app.value.toUpperCase() : app.options[app.selectedIndex].text;
         };
         app.addEventListener('change', change);
         change();
         modal(t('Share a LAN service','共享内网服务'), [
             el('label','',t('Application','应用'),app),el('label','',t('Name','服务名称'),name),
-            el('label','',t('LAN address of the host','服务所在设备的内网 IP'),host),portBox,
+            el('label','',t('LAN address of the host','服务所在设备的内网 IP'),host),portBox,sameBox,
             el('label','',t('Allow device','授权设备'),peer),el('label','',t('Grant duration','有效期'),minutes),
             note(t('Enter the computer or NAS address. Do not expose the router management page.',
                 '请填电脑或 NAS 的内网地址。不要共享路由器管理页。'))
@@ -206,8 +210,10 @@ return view.extend({
             if (!addr || (custom() && !(Number.isInteger(p) && p >= 1 && p <= 65535))) throw new Error('invalid_target');
             const label = el('div','awa-stack',el('strong','',name.value.trim()+' · '+app.options[app.selectedIndex].text),
                 el('code','',addr + (p ? ':' + p : '')), el('span','',peer.options[peer.selectedIndex].text + ' · ' + minutes.options[minutes.selectedIndex].text));
+            const prefer = custom() && samePort.checked;
+            if (prefer) label.append(note(t('Preferred receiver port: ', '接收端优先使用端口 ') + p));
             confirmAction(t('Allow access','确认授权'),label,() =>
-                this.act('share',app.value,name.value.trim(),addr,p,peer.value,Number(minutes.value)));
+                this.act('share',app.value,name.value.trim(),addr,p,peer.value,Number(minutes.value),prefer));
         },'awa-primary')]);
     },
     async webLogin(endpoint) {
@@ -339,7 +345,9 @@ return view.extend({
                 const label = ({ classic: 'IPv4', dual: 'IPv4 + IPv6',
                     discovery: t('Dual stack + discovery','双栈与发现'),
                     bridge: t('Isolated bridge','隔离网桥'), exit: t('Public IPv4 exit','公网 IPv4 出口') })[net.kind];
-                return (label || 'IP') + ' · MTU ' + net.mtu + ' · ' +
+                const range = net.alias ? t('Access via ', '本机访问 ') + net.alias +
+                    t(' for ', ' · 对方内网 ') + net.subnet : net.subnet;
+                return (range ? range + ' · ' : '') + (label || 'IP') + ' · MTU ' + net.mtu + ' · ' +
                     (net.running ? t('Adapter up','网卡已启动') : t('Adapter down','网卡未启动'));
             };
             const services = card(t('Shared LAN services','内网共享服务'),
@@ -350,7 +358,7 @@ return view.extend({
                 const target = s.net ? networkLabel(s.net) : (s.preset || s.protocol || '').toUpperCase() + ' · ' + s.target;
                 const recipients = Array.isArray(s.allow) ? s.allow.map(peerName).join(', ') : '';
                 services.append(row(stack(el('b','',s.name + (s.enabled ? '' : t(' (disabled)','（已停用）'))),
-                    note(target + (recipients ? ' → ' + recipients : ''))),
+                    note(target + (s.samePort ? t(' · same port preferred', ' · 优先同端口') : '') + (recipients ? ' → ' + recipients : ''))),
                     danger(t('Remove share','取消共享'), t('Stop sharing ','将取消共享「') + s.name +
                         t(' including all its associated ports?', '」及其全部关联端口，确认继续？'),'unshare',s.id)));
             }

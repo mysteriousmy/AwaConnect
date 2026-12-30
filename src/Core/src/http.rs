@@ -389,9 +389,7 @@ pub(crate) async fn negotiated_peer_tls(
     let inner: tokio_rustls::TlsStream<_> = if outgoing {
         let mut cfg = identity.client.clone();
         if multiplex {
-            Arc::make_mut(&mut cfg)
-                .alpn_protocols
-                .insert(0, crate::tcp::mux::ALPN.to_vec());
+            crate::tcp::mux::advertise(&mut Arc::make_mut(&mut cfg).alpn_protocols);
         }
         TlsConnector::from(cfg)
             .connect(ServerName::try_from(PEER_NAME)?, tunnel)

@@ -24,7 +24,9 @@ use windows_sys::Win32::{
         AF_INET, AF_INET6, IpDadStatePreferred, SOCKADDR_IN, SOCKADDR_IN6, SOCKADDR_INET,
     },
     System::{
-        LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
+        LibraryLoader::{
+            GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+        },
         Threading::WaitForSingleObject,
     },
 };
@@ -46,7 +48,20 @@ impl Drop for Module {
         }
     }
 }
+// Wintun delay-loads dependencies itself, outside the executable's Win7
+// compatibility shims. Check the native loader capability before loading it.
+// See LoadLibraryExW, "Searching for DLLs and Dependencies".
+pub(super) fn supports_secure_loader() -> bool {
+    // SAFETY: kernel32 is already loaded for the lifetime of the process.
+    // The handle is borrowed and the export is only tested for presence.
+    unsafe {
+        let kernel = GetModuleHandleW(windows_sys::core::w!("kernel32.dll"));
+        !kernel.is_null() && GetProcAddress(kernel, c"AddDllDirectory".as_ptr().cast()).is_some()
+    }
+}
+
 fn module() -> Result<Module> {
+    ensure!(supports_secure_loader(), "windows_update_required");
     #[cfg(target_arch = "aarch64")]
     let expected = "f7ba89005544be9d85231a9e0d5f23b2d15b3311667e2dad0debd344918a3f80";
     #[cfg(target_arch = "x86_64")]
@@ -94,7 +109,26 @@ fn inspect(plan: &Plan) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn ipv4_routes() -> Result<Vec<super::Prefix>> {
+    let mut routes = Vec::new();
+    inspect_family_with(AF_INET, |base, bits| {
+        if let std::net::IpAddr::V4(v4) = base {
+            routes.extend(super::Prefix::route(v4, bits));
+        }
+        false
+    })?;
+    Ok(routes)
+}
 fn inspect_family(plan: &Plan, family: u16) -> Result<()> {
+    inspect_family_with(family, |base, bits| match base {
+        std::net::IpAddr::V4(v4) => plan.overlaps(v4, bits),
+        std::net::IpAddr::V6(v6) => plan.overlaps6(v6, bits),
+    })
+}
+fn inspect_family_with(
+    family: u16,
+    mut overlaps: impl FnMut(std::net::IpAddr, u8) -> bool,
+) -> Result<()> {
     let mut table = ptr::null_mut();
     // SAFETY: the requested family selects the union arm. Windows owns NumEntries
     // consecutive rows until FreeMibTable.
@@ -110,13 +144,13 @@ fn inspect_family(plan: &Plan, family: u16) -> Result<()> {
         let conflict = rows.iter().any(|row| {
             let p = row.DestinationPrefix;
             if family == AF_INET6 {
-                return plan.overlaps6(
-                    Ipv6Addr::from(p.Prefix.Ipv6.sin6_addr.u.Byte),
+                return overlaps(
+                    Ipv6Addr::from(p.Prefix.Ipv6.sin6_addr.u.Byte).into(),
                     p.PrefixLength,
                 );
             }
-            plan.overlaps(
-                Ipv4Addr::from(p.Prefix.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes()),
+            overlaps(
+                Ipv4Addr::from(p.Prefix.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes()).into(),
                 p.PrefixLength,
             )
         });

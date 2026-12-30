@@ -464,7 +464,11 @@ async fn drive(
                                 if let Some(addr)=msg.candidates.first().filter(|a|a.is_ipv4()==routes.remote.is_ipv4() || routes.alternate.is_some()){
                                     let mut st=node.state();
                                     st.observed[usize::from(addr.is_ipv6())]=Some(*addr);
-                                    if addr.is_ipv4() && let Some(o)=st.observer.as_mut() {o.primary();}
+                                    if addr.is_ipv4() && let Some(o)=st.observer.as_mut() {
+                                        let first=o.pending().is_some();
+                                        o.primary();
+                                        if first {node.address_arrived.notify_waiters();}
+                                    }
                                 }
                             }
                             "observedAlt" if nonce.is_some()=>{
