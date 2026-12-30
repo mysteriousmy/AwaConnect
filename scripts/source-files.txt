@@ -50,6 +50,17 @@ docs/experiments/quic/router/guest-init.sh
 docs/handbook/README.md
 docs/handbook/manual.css
 docs/handbook/manual.js
+docs/handbook/site/Geist-OFL.txt
+docs/handbook/site/day.webp
+docs/handbook/site/geist.woff2
+docs/handbook/site/home.css
+docs/handbook/site/home.html
+docs/handbook/site/home.js
+docs/handbook/site/link.webp
+docs/handbook/site/night.webp
+docs/handbook/site/social-zh.jpg
+docs/handbook/site/social.jpg
+docs/handbook/site/theme.js
 docs/media/android-background.png
 docs/media/android-first.png
 docs/media/android-scan.png
@@ -277,6 +288,7 @@ scripts/AwaConnect.Build/DockerDownloads.cs
 scripts/AwaConnect.Build/FontSubset.cs
 scripts/AwaConnect.Build/Handbook.cs
 scripts/AwaConnect.Build/HandbookCatalog.cs
+scripts/AwaConnect.Build/HandbookSite.cs
 scripts/AwaConnect.Build/Inventory.cs
 scripts/AwaConnect.Build/LinuxPackages.cs
 scripts/AwaConnect.Build/LocalFiles.cs

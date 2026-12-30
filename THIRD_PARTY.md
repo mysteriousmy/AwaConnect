@@ -15,6 +15,7 @@ AwaConnect 自有代码和资料使用 [MITNC 1.0](LICENSE)。第三方代码、
 | 独立配对二维码 | [ZXing.Net 0.16.11](https://www.nuget.org/packages/ZXing.Net/0.16.11)，仅客户端本地编码和识别 | Apache-2.0，见[共享 UI 依赖锁](src/UI/packages.lock.json)与随包清单 |
 | 组件与图标 | [AwAUI.Arc.Primitives、AwAUI.Arc.Core 0.3.11](https://github.com/AwAUI/AwA.Arc/tree/7ea57ed2a768c471603a44ec62519c1b2a040cc7) | [许可](licenses/AwA.Arc.txt)与下方说明 |
 | 字体 | Noto Sans CJK SC、Noto Sans Mono CJK SC 2.004，已修改并重命名的子集 | [SIL OFL 1.1](src/Browser/wwwroot/fonts/OFL.txt)、[原文件摘要和子集脚本](scripts/AwaConnect.Build/FontSubset.cs) |
+| 官网西文字体 | [Geist Variable](https://github.com/vercel/geist-font/blob/d07fbc10040381664adb11ca590ba9402ee1914c/packages/next/dist/fonts/geist-sans/Geist-Variable.woff2)，原版 WOFF2 | [SIL OFL 1.1](docs/handbook/site/Geist-OFL.txt) |
 | 桌面交叉构建 | [StuDev.AotAnywhere 1.2.1](https://www.nuget.org/packages/StuDev.AotAnywhere/1.2.1)，对应目标的链接工具 | [链接设置](scripts/NativeLink.targets)和[构建步骤](docs/build.md) |
 | Windows 虚拟网卡 | [Wintun 0.14.1](https://www.wintun.net/)，仅通过公开 API 调用，原样附带匹配架构的 DLL 和许可 | [原始条款](licenses/Wintun-0.14.1.txt)与[归档及 DLL 摘要](scripts/AwaConnect.Build/Binaries.cs) |
 | 中心 ORM 与驱动 | FreeSql、SqliteCore、MySqlConnector 与 Custom 提供程序 3.5.312，MySqlConnector 3.0.0，Npgsql 11.0.0 | [FreeSql](licenses/FreeSql-3.5.312.txt)、[MySqlConnector](licenses/MySqlConnector-3.0.0.txt)、[Npgsql](licenses/Npgsql-11.0.0.txt) |

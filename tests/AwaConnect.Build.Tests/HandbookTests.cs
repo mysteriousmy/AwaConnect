@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace AwaConnect.Build.Tests;
 
@@ -68,6 +69,44 @@ public sealed class HandbookTests : IDisposable
             $"{Product}-win-x64-server.zip", $"{Product}-win-arm64-server.zip",
             $"{Product}-openwrt-apk.tar.gz", $"{Product}-android-arm64.apk" })
             Assert.Contains($"title=\"{name}\"", page.Html);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WebsiteAndHandbookShareLanguageLinksAndSignedCatalog(bool signed)
+    {
+        const string root = "https://mysteriousmy.github.io/AwaConnect/";
+        string site = MakeDir(dir.In("site"));
+        if (signed) Sign();
+        var packages = signed ? Handbook.LoadCatalog(Input, site, PublicKey) : null;
+        Handbook.Sitemap(site);
+        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        var urls = XDocument.Load(Combine(site, "sitemap.xml"))
+            .Descendants(ns + "loc").Select(x => x.Value).ToArray();
+        Assert.Distinct(urls);
+        Assert.DoesNotContain(root + "index.html", urls);
+        foreach (bool zh in new[] { false, true })
+        {
+            new Handbook(zh, site, packages).RenderHome();
+            string url = root + (zh ? "zh-CN.html" : "");
+            string guide = zh ? "index-zh-CN.html" : "guide.html";
+            string downloads = zh ? "downloads-zh-CN.html" : "downloads.html";
+            string html = File.ReadAllText(Combine(site, zh ? "zh-CN.html" : "index.html"));
+            Assert.Contains(url, urls);
+            Assert.Contains(root + guide, urls);
+            Assert.Contains(root + downloads, urls);
+            Assert.Contains($"rel=\"canonical\" href=\"{url}\"", html);
+            Assert.Contains($"hreflang=\"en\" href=\"{root}\"", html);
+            Assert.Contains($"hreflang=\"zh-CN\" href=\"{root}zh-CN.html\"", html);
+            Assert.Contains($"href=\"{guide}\"", html);
+            Assert.Equal(signed, html.Contains($"href=\"{downloads}#windows\"", StringComparison.Ordinal));
+            Assert.Contains($"href=\"{downloads}\"", html);
+            var data = JsonNode.Parse(Regex.Match(html, @"application/ld\+json"">(.*?)</script>", RegexOptions.Singleline).Groups[1].Value)!;
+            Assert.Equal(url, data["url"]!.GetValue<string>());
+            Assert.Equal(root + downloads, data["mainEntity"]!["downloadUrl"]!.GetValue<string>());
+            Assert.Equal(Repository, data["mainEntity"]!["subjectOf"]!["codeRepository"]!.GetValue<string>());
+        }
     }
 
     [Theory]

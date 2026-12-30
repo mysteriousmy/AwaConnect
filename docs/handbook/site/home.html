@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="@lang@" data-home>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AwaConnect {{— Self-hosted remote access and virtual networking|官网 — 跨平台内网穿透、远程访问与虚拟组网}}</title>
+  <meta name="description" content="{{Reach your home PC, NAS and apps with AwaConnect. Pair devices directly or run your own center on Windows, Linux or Docker.|用 AwaConnect 从手机或电脑远程访问家里的电脑、NAS 和应用。支持独立配对、QUIC 直连、虚拟组网和自建中继。}}">
+  <meta name="color-scheme" content="light dark">
+  @metadata@
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AwaConnect">
+  <meta property="og:title" content="AwaConnect — {{Remote access for your devices|跨平台内网穿透与虚拟组网}}">
+  <meta property="og:description" content="{{Stream games, work remotely and access your NAS. Pair two devices or host your own center.|串流游戏、远程办公、访问 NAS。两台设备可以独立配对，也可以自建中心。}}">
+  <meta property="og:locale" content="{{en_US|zh_CN}}">
+  <meta property="og:image:alt" content="AwaConnect — Windows, macOS, Linux, Android, OpenWrt">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "url": "@url@",
+    "inLanguage": "@lang@",
+    "name": "AwaConnect — {{Self-hosted remote access|跨平台内网穿透与虚拟组网}}",
+    "mainEntity": {
+      "@type": "SoftwareApplication",
+      "@id": "@site@#software",
+      "name": "AwaConnect",
+      "url": "@site@",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": ["Windows", "macOS", "Linux", "Android", "OpenWrt"],
+      "softwareVersion": "@version@",
+      "downloadUrl": "@site@@page:Downloads@",
+      "screenshot": "@site@images/dashboard.png",
+      "license": "@repo@/blob/main/LICENSE",
+      "sameAs": "@repo@",
+      "isAccessibleForFree": true,
+      "subjectOf": {
+        "@type": "SoftwareSourceCode",
+        "name": "AwaConnect",
+        "codeRepository": "@repo@",
+        "programmingLanguage": ["C#", "Rust"]
+      }
+    }
+  }
+  </script>
+  <link rel="icon" href="awaconnect.svg" type="image/svg+xml">
+  <script src="site/theme.js"></script>
+  <link rel="stylesheet" href="site/home.css">
+  <script defer src="site/home.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <defs>
+      <g id="i-arrow"><path d="M4 12h16m-6-6 6 6-6 6"/></g>
+      <g id="i-open"><path d="M6 18 18 6m-11 0h11v11"/></g>
+      <g id="i-next"><path d="m9 5 7 7-7 7"/></g>
+      <g id="i-down"><path d="m5 9 7 7 7-7"/></g>
+      <g id="i-more"><path d="m6 5 6 6 6-6M6 12l6 6 6-6"/></g>
+      <g id="i-search"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></g>
+      <g id="i-lang"><path d="M2 5h12m-6-3v3m3.5.3C11 10 7 14 3 16m2-8c1 3 3 5 5.5 6.6M12 21l5-12 5 12m-8-4h6"/></g>
+      <g id="i-menu"><path d="M4 6h16M4 12h16M4 18h16"/></g>
+      <g id="i-close"><path d="m5 5 14 14M5 19 19 5"/></g>
+      <g id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></g>
+      <g id="i-copy"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1"/></g>
+      <g id="i-check"><path d="m4 13 5 5L20 6"/></g>
+      <g id="i-screen"><rect x="2" y="3" width="20" height="14" rx="2.4"/><path d="M12 17v4m-4 0h8"/></g>
+      <g id="i-phone"><rect x="5.5" y="1.8" width="13" height="20.4" rx="2.4"/><path d="M11 19h2"/></g>
+      <g id="i-server"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M6.5 6.5h.7m-.7 11h.7"/></g>
+      <g id="i-router"><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 13 4 3m14 10 2-10M6 16.5h.25m4 0h.25m4 0h.25"/></g>
+      <g id="i-terminal"><path d="m4 5 7 7-7 7m9 0h8"/></g>
+      <g id="i-expand"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></g>
+      <g id="i-book"><path d="M12 6C10 4 6 3 2 4v15c4-1 8 0 10 2 2-2 6-3 10-2V4c-4-1-8 0-10 2v15"/></g>
+      <g id="i-github"><path fill="currentColor" stroke="none" d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.56.1.77-.24.77-.54v-2.14c-3.16.69-3.83-1.34-3.83-1.34-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.14.08 1.75 1.19 1.75 1.19 1.01 1.73 2.66 1.23 3.31.94.1-.73.4-1.23.73-1.51-2.53-.29-5.19-1.27-5.19-5.64 0-1.24.44-2.26 1.17-3.06-.12-.29-.51-1.45.11-3.02 0 0 .96-.31 3.14 1.17 1.84-.51 3.86-.51 5.71 0 2.18-1.48 3.14-1.17 3.14-1.17.62 1.57.23 2.73.11 3.02a4.4 4.4 0 0 1 1.17 3.06c0 4.39-2.67 5.35-5.21 5.63.41.35.77 1.05.77 2.12v3.12c0 .3.2.65.78.54A11.4 11.4 0 0 0 12 .8Z"/></g>
+    </defs>
+  </svg>
+  <a class="skip" href="#main">{{Skip to content|跳到正文}}</a>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="#main"><img src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+      <nav id="navigation" aria-label="{{Main|主导航}}">
+        <a href="@page:Home@">{{Docs|文档}}</a>
+        <a href="#preview">{{Preview|产品预览}}</a>
+        <a href="#connections">{{Connections|连接方式}}</a>
+        <a href="#guides">{{Use cases|使用场景}}</a>
+        <a href="@page:Downloads@">{{Download|下载}}</a>
+        <details id="resources">
+          <summary>{{Resources|更多资源}} @icon:down@</summary>
+          <div class="dropdown">
+            <a href="@page:Self-hosting@">{{Self-hosting|自建中心}} @icon:server@</a>
+            <a href="@page:Docker@">Docker Compose @icon:open@</a>
+            <a href="@page:Command-line@">{{Command line|命令行}} @icon:terminal@</a>
+            <a href="@page:OpenWrt@">OpenWrt @icon:router@</a>
+            <a href="@page:Troubleshooting@">{{Troubleshooting|常见问题}} @icon:book@</a>
+            <a href="@repo@/issues">{{Report an issue|反馈问题}} @icon:open@</a>
+          </div>
+        </details>
+      </nav>
+      <div class="tools">
+        <button class="tool search" aria-label="{{Search the handbook|搜索使用手册}}" aria-haspopup="dialog" id="search">
+          @icon:search@ <span>{{Search|搜索}}</span><kbd>Ctrl K</kbd>
+        </button>
+        <a class="tool lang" href="{{zh-CN.html|index.html}}" lang="{{zh-CN|en}}" title="{{切换到简体中文|Switch to English}}" aria-label="{{切换到简体中文|Switch to English}}">@icon:lang@ {{中文|EN}}</a>
+        <button class="tool" id="theme" aria-label="{{Switch theme|切换主题}}">@theme@</button>
+        <a class="tool github" href="@repo@" aria-label="GitHub">@icon:github@ <span>GitHub</span></a>
+        <button class="tool burger" aria-label="{{Menu|菜单}}" aria-controls="navigation" aria-expanded="false">@icon:menu@ @icon:close@</button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="product">
+      <div class="cosmos" aria-hidden="true"></div>
+      <div class="container">
+        <div class="stage">
+          <div class="intro">
+            <a class="news" href="@repo@/releases/tag/v@version@"><i></i><b>v@version@</b><span>{{What’s new|查看版本更新}}</span>@icon:next@</a>
+            <h1 id="product">AwaConnect</h1>
+            <p class="tagline">{{Remote access for your devices|跨平台内网穿透与虚拟组网}}</p>
+            <p class="lead">{{Stream games from your PC or access your home NAS.|在外用手机串流家里的电脑，或在公司访问家里的 NAS。}}<br> {{Pair two devices directly or host your own center.|两台设备可以独立配对，也可以自建中心管理多台设备。}}</p>
+            <div class="actions">
+              <a class="button primary" href="@page:First-connection@">{{Get started|快速开始}} @icon:arrow@</a>
+              <a class="button secondary" href="@page:Downloads@">@icon:download@ {{Download|下载客户端}}</a>
+            </div>
+            <div class="command">@icon:terminal@ <code>git clone @repo@</code>
+              <button class="copy" aria-label="{{Copy Git command|复制 Git 命令}}">@icon:copy@ @icon:check@</button>
+            </div>
+          </div>
+          <div class="space" aria-hidden="true">
+            <div class="float">
+              <div class="tracks">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <ellipse cx="400" cy="270" rx="395" ry="125"/>
+                  <ellipse cx="400" cy="270" rx="359" ry="108"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <img fetchpriority="high" src="site/link.webp" width="1600" height="1280" alt="">
+              <div class="tracks front">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <path d="M5 270a395 125 0 0 0 790 0M41 270a359 108 0 0 0 718 0"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <b class="spark p1"></b><b class="spark p2"></b><b class="spark p3"></b>
+            </div>
+          </div>
+        </div>
+        <nav class="platforms" aria-label="{{Platforms|支持平台}}">
+          <a class="scroll" href="#preview">@icon:more@ {{Explore|向下探索}}</a>
+          <span class="desktop">@icon:screen@ <a href="@get:windows@">Windows</a> · <a href="@get:macos@">macOS</a> · <a href="@get:linux@">Linux</a></span>
+          <a href="@get:android@">@icon:phone@ Android</a>
+          <a href="@get:openwrt@">@icon:router@ OpenWrt</a>
+          <a href="@get:cli@">@icon:terminal@ CLI</a>
+          <a href="@get:center@">@icon:server@ {{Server|自建中心}}</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="showcase" id="preview" aria-labelledby="preview-title">
+      <div class="container">
+        <h2 id="preview-title">{{One network, all your devices|一张网络，连起你的设备}}</h2>
+        <p>{{Use a phone, a native desktop app or just a terminal.|手机、桌面和命令行可以混用，关掉桌面窗口也能保持连接。}}</p>
+        <div class="tabs" role="tablist" aria-label="{{Product screenshots|产品截图}}">
+          <button role="tab" aria-selected="true" id="desk-tab" aria-controls="desk">@icon:screen@ {{Desktop|桌面端}}</button>
+          <button role="tab" aria-selected="false" id="phone-tab" aria-controls="phone">@icon:phone@ Android</button>
+          <button role="tab" aria-selected="false" id="cli-tab" aria-controls="cli">@icon:terminal@ CLI</button>
+          <button role="tab" aria-selected="false" id="router-tab" aria-controls="router">@icon:router@ OpenWrt</button>
+          <button role="tab" aria-selected="false" id="center-tab" aria-controls="center">@icon:server@ {{Center|中心}}</button>
+        </div>
+
+        <div class="panels">
+          <div role="tabpanel" aria-labelledby="desk-tab" id="desk">
+            <div class="frame"><a class="zoom" href="images/dashboard.png"><img loading="lazy" width="1220" height="850" src="images/dashboard.png" alt="{{Desktop app with per-device connections and a traffic graph|桌面客户端显示流量图和每台设备的连接路径}}"></a></div>
+            <div class="note">
+              <h3>{{A native app for your desktop|原生桌面客户端}}</h3>
+              <p>{{Check which devices are online, how much data they use and which connections go through a relay. The background service keeps running when you close the window.|用 AwAUI 构建的原生界面。在设备列表查看连接路径和实时流量，后台服务独立运行。}}</p>
+              <a href="@page:Personal-mode@">{{Personal mode|个人模式教程}} @icon:arrow@</a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="phone-tab" id="phone" hidden>
+            <div class="frame phones">
+              <a class="zoom" href="images/android-connected.png"><img loading="lazy" width="1080" height="2400" src="images/android-connected.png" alt="{{Paired Android device|安卓端已配对设备}}"></a>
+              <a class="zoom" href="images/android-stream.png"><img loading="lazy" width="1080" height="2400" src="images/android-stream.png" alt="{{Connect to a shared stream on Android|安卓端连接共享的串流服务}}"></a>
+            </div>
+            <div class="note">
+              <h3>{{Pair by scanning a code|手机扫码，连回电脑}}</h3>
+              <p>{{Scan an invitation for independent pairing. With a center, designate your phone as a manager to approve new computers by QR code.|手机扫描电脑上的邀请，核对后独立配对。使用中心时，把手机设为管理设备，添加新电脑也能扫码确认。}}</p>
+              <a href="@page:Android@">{{Android walkthrough|安卓图文教程}} @icon:arrow@</a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="cli-tab" id="cli" hidden>
+            <div class="frame"><a class="zoom" href="images/cli-watch.png"><img loading="lazy" width="1188" height="498" src="images/cli-watch.png" alt="{{Monitor an active device from the terminal|终端监测设备的实时流量与延迟}}"></a></div>
+            <div class="note">
+              <h3>{{No desktop required|一台终端就够了}}</h3>
+              <p>{{Run awaconnect to open the menu. Pair a phone, share an app or use awaconnect watch to follow live traffic.|直接执行 awaconnect 打开交互菜单。给手机出配对码、共享应用，或用 awaconnect watch 监测实时流量。}}</p>
+              <a href="@page:Command-line@">{{Command line guide|命令行教程}} @icon:arrow@</a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="router-tab" id="router" hidden>
+            <div class="frame"><a class="zoom" href="images/{{luci-home.png|luci-home-zh.png}}"><img loading="lazy" width="1030" height="760" src="images/{{luci-home.png|luci-home-zh.png}}" alt="{{AwaConnect in LuCI on an OpenWrt router|OpenWrt 路由器上的 LuCI 管理页面}}"></a></div>
+            <div class="note">
+              <h3>{{Reach devices behind your router|让路由器接入家庭网络}}</h3>
+              <p>{{Use LuCI to manage the service. Share a single host or a subnet with trusted devices, even if both sites use the same addresses.|在 LuCI 里管理后台和开机启动。只共享一台 NAS，或共享整个网段，两端网段相同也能用虚拟 IP 访问。}}</p>
+              <a href="@page:OpenWrt@">{{OpenWrt guide|OpenWrt 教程}} @icon:arrow@</a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="center-tab" id="center" hidden>
+            <div class="frame"><a class="zoom" href="images/center-hero.png"><img loading="lazy" width="1360" height="900" src="images/center-hero.png" alt="{{Manage personal devices and access on the self-hosted center|自建中心管理个人设备和应用授权}}"></a></div>
+            <div class="note">
+              <h3>{{Your own control center|自己的设备，自己管理}}</h3>
+              <p>{{Run the center on Windows or Linux. Approve devices, review shared services and manage relays from the built-in web console.|在 Windows 或 Linux 部署中心，通过内置的网页后台审批设备、查看共享授权和管理中继。}}</p>
+              <a href="@page:Self-hosting@">{{Host a center|部署中心}} @icon:arrow@</a>
+            </div>
+          </div>
+        </div>
+        <p class="preview-hint">@icon:expand@ {{Select a screenshot to enlarge it. The app UI is in Simplified Chinese.|点击截图放大查看}}</p>
+      </div>
+    </section>
+    <section id="connections" class="paths container" aria-labelledby="paths-title">
+      <div class="path-copy">
+        <h2 id="paths-title">{{Direct first. Relay when needed.|优先直连，必要时中继}}</h2>
+        <p>{{AwaConnect tries a direct QUIC connection first. When a network blocks it, a relay on your own center can carry the encrypted traffic.|自动模式优先尝试 QUIC 直连。遇到难以穿透的网络，可以让自建中心通过 QUIC 或 HTTP/2 转发加密流量。}}</p>
+        <div class="path-links">
+          <a href="@page:Troubleshooting@">{{Check your connection|判断连接路径}} @icon:arrow@</a>
+          <a href="@repo@/blob/main/docs/verification/ipv4-resilient.md">{{IPv4 lab results|IPv4 穿透实测}} @icon:open@</a>
+        </div>
+        <div class="tip">
+          <b>{{Pairing without a center|无需中心也能配对}}</b>
+          <p>{{With reachable IPv6 on both ends, scan the invitation and confirm the pairing code. On separate IPv4-only networks, send the response QR code or file back to the inviter. Pairing alone cannot guarantee a direct path.|两端 IPv6 互通时，扫码发起请求，核对配对码即可。纯 IPv4 跨网时，先把应答二维码或文件发回邀请端。配对后能否直连仍取决于网络。}}</p>
+        </div>
+      </div>
+      <div class="path-demo" data-path="direct">
+        <div class="segments" role="group" aria-label="{{Example data paths|连接路径示意}}">
+          <button aria-pressed="true" data-route="direct">{{QUIC direct|QUIC 直连}}</button>
+          <button aria-pressed="false" data-route="relay">{{Via relay|通过中继}}</button>
+        </div>
+        <div class="diagram" aria-hidden="true">
+          <svg class="lines" viewBox="0 0 520 244" fill="none">
+            <defs>
+              <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="currentColor"/></pattern>
+              <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="65" x2="455"><stop stop-color="var(--blue)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient>
+              <path id="p2p" d="M65 152H455"/>
+              <path id="relay" d="M65 152C128 152 143 66 260 66S392 152 455 152"/>
+            </defs>
+            <rect fill="url(#grid)" width="520" height="244" opacity=".16"/>
+            <g class="relay-wire"><use href="#relay"/><use href="#relay" class="lit"/><use href="#relay" class="packet"/></g>
+            <g class="direct-wire"><use href="#p2p"/><use href="#p2p" class="lit"/><use href="#p2p" class="packet"/></g>
+          </svg>
+          <div class="point start">@icon:phone@<span>{{Phone|手机}}</span></div>
+          <div class="point middle">@icon:server@<span>{{Your relay|自建中继}}</span></div>
+          <div class="point end">@icon:screen@<span>{{Home PC|家中电脑}}</span></div>
+        </div>
+        <p aria-live="polite">
+          <span class="direct-text">{{Direct path · Data flows between your devices.|直连示意 · 数据在两台设备之间直接传输}}</span>
+          <span class="relay-text" hidden>{{Relay path · The relay forwards encrypted data.|中继示意 · 中继节点转发加密数据}}</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="guides container" id="guides" aria-labelledby="guides-title">
+      <div>
+        <h2 id="guides-title">{{What do you want to do?|从你的使用场景开始}}</h2>
+        <div>
+          <a href="@page:Home@">{{Handbook|图文手册}} @icon:arrow@</a>
+          <a href="@repo@/archive/refs/heads/gh-pages.zip">{{Offline ZIP|离线手册}} @icon:download@</a>
+        </div>
+      </div>
+      <ol>
+        <li><a href="@page:Remote-access@"><span>01</span><div><h3>{{Stream games from home|在外用手机串流家里的电脑}}</h3><p>{{Share Sunshine on your PC and add the local address to Moonlight.|电脑共享 Sunshine，手机连接后在 Moonlight 里添加本机入口。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:Personal-mode@"><span>02</span><div><h3>{{Approve a new device with your phone|用管理手机批准新电脑}}</h3><p>{{Sign in on your computer and scan its QR code with your management phone.|电脑登录设备账号，用管理手机扫码确认加入，省去手输确认码。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:Advanced-mode@"><span>03</span><div><h3>{{Access a NAS on an overlapping subnet|家里和公司网段相同，怎么访问 NAS？}}</h3><p>{{Map your home NAS to a different local address and keep the original port.|通过 Linux 或 OpenWrt 网关给远端主机分配独立虚拟 IP，端口保持不变。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:System-service@"><span>04</span><div><h3>{{Connect after a reboot|电脑重启后也能远程访问}}</h3><p>{{Install the background service to make your PC reachable before sign-in.|安装系统服务，开机后无需登录桌面即可运行设备后台。}}</p></div>@icon:open@</a></li>
+      </ol>
+    </section>
+
+    <section class="start-box" aria-labelledby="start-title">
+      <div class="container">
+        <h2 id="start-title">{{Connect your first two devices|从两台设备开始}}</h2>
+        <p>{{Install AwaConnect on both devices. Try pairing on your home network first.|在两端安装 AwaConnect，先在同一个家庭网络下试试独立配对。}}</p>
+        <div class="actions">
+          <a class="button primary" href="@page:Downloads@">@icon:download@ {{Download|下载}} AwaConnect</a>
+          <a class="button secondary" href="@page:Docker@">{{Deploy with Docker|用 Docker 自建中心}} @icon:arrow@</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <div class="sitemap">
+        <div>
+          <a class="brand" href="#main"><img loading="lazy" src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+          <p>{{Connect your devices on your terms.|跨平台内网穿透与虚拟组网}}</p>
+          <p class="credit">{{Native UI powered by|原生界面基于}} <a href="https://awaui.com/">AwAUI @icon:open@</a></p>
+        </div>
+        <div><h3>{{Get started|开始使用}}</h3>
+          <a href="@page:Downloads@">{{Downloads|下载与校验}}</a>
+          <a href="@page:First-connection@">{{Scan and pair|扫码配对}}</a>
+          <a href="@page:Android@">{{Android guide|安卓手机实操}}</a>
+          <a href="@page:Updates@">{{Updates|版本更新}}</a>
+        </div>
+        <div><h3>{{Self-host|自托管}}</h3>
+          <a href="@page:Self-hosting@">{{Install the center|部署中心}}</a>
+          <a href="@page:Docker@">Docker Compose</a>
+          <a href="@page:Command-line@">{{Command line|命令行}}</a>
+          <a href="@page:OpenWrt@">OpenWrt</a>
+        </div>
+        <div><h3>{{Project|项目}}</h3>
+          <a href="@repo@">GitHub @icon:open@</a>
+          <a href="@repo@/releases">{{Release notes|更新记录}} @icon:open@</a>
+          <a href="@repo@/blob/main/docs/SECURITY.md">{{Security|安全说明}} @icon:open@</a>
+          <a href="@repo@/issues">{{Feedback|问题反馈}} @icon:open@</a>
+        </div>
+      </div>
+      <div class="base"><span>© 2026 AwaConnect</span><a href="@repo@/blob/main/LICENSE">MITNC 1.0</a><a href="sitemap.xml">{{Sitemap|站点地图}}</a><a href="#main">{{Back to top|返回顶部}} @icon:arrow@</a></div>
+    </div>
+  </footer>
+
+  <dialog id="lookup" aria-label="{{Search documentation|搜索文档}}">
+    <form method="dialog">@icon:search@
+      <input type="search" autofocus autocomplete="off" aria-label="{{Search documentation|搜索文档}}" placeholder="{{Search guides and downloads…|搜索教程、下载、常见问题…}}">
+      <button aria-label="{{Close|关闭}}">@icon:close@</button>
+    </form>
+    <div class="results"></div>
+    <div class="footnote"><span>{{↑ ↓ Select · Enter Open|↑ ↓ 选择 · 回车打开}}</span> <a href="@page:Home@">{{All chapters|全部章节}} @icon:arrow@</a></div>
+  </dialog>
+  <dialog id="viewer" aria-label="{{Screenshot|截图}}">
+    <form method="dialog"><button aria-label="{{Close|关闭}}">@icon:close@</button></form>
+    <img alt="">
+  </dialog>
+  <span id="message" role="status"></span>
+</body>
+</html>

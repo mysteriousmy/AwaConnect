@@ -26,8 +26,10 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         ("Downloads", "Downloads", "下载与校验")
     ];
 
+    // Keep the published Chinese handbook URL and every chapter permalink.
     static string FileName(string slug, bool zh) =>
-        (slug == "Home" ? "index" : slug.ToLowerInvariant()) + (zh ? "-zh-CN" : "") + ".html";
+        slug == "Home" ? (zh ? "index-zh-CN.html" : "guide.html") :
+        slug.ToLowerInvariant() + (zh ? "-zh-CN" : "") + ".html";
     string Page(string slug) => FileName(slug, chinese);
     string Say(string english, string simplified) => chinese ? simplified : english;
     static string Plain(string html) =>
@@ -47,9 +49,16 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             File.Copy(Combine(Root, asset), Combine(tree, GetFileName(asset)));
         var files = manifest == null ? null : LoadCatalog(manifest, tree, Combine(Root, "assets/keys", "awaconnect.pub"));
         if (files != null) DockerDownloads.Generate(tree, files);
-        foreach (bool zh in new[] { false, true }) new Handbook(zh, tree, files).Render();
+        CopySiteAssets(tree);
+        foreach (bool zh in new[] { false, true })
+        {
+            var book = new Handbook(zh, tree, files);
+            book.Render();
+            book.RenderHome();
+        }
+        Sitemap(tree);
         Directory.Move(tree, target);
-        Console.WriteLine($"Generated {Topics.Length * 2} pages with {files?.Count ?? 0} verified downloads in {target}");
+        Console.WriteLine($"Generated {(Topics.Length + 1) * 2} pages with {files?.Count ?? 0} verified downloads in {target}");
     }
 
     void Render()
@@ -123,7 +132,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             html += $"""
                 <h2 id="offline">{link}</h2>
                 <p><a href="{Repository}/archive/refs/heads/gh-pages.zip">AwaConnect · {link} (.zip) ↓</a></p>
-                <p>{Say("Unzip it and open <code>index.html</code>. Search and screenshot zoom work offline. Downloads and external links need a connection.",
+                <p>{Say("Unzip it and open <code>guide.html</code>. Search and screenshot zoom work offline. Downloads and external links need a connection.",
                         "解压后打开 <code>index-zh-CN.html</code>。搜索和放大截图无需联网，下载安装包和访问外部链接需要联网。")}</p>
                 """;
         }
@@ -219,6 +228,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             string current = position == index ? " aria-current=\"page\"" : "";
             return $"{header}<a href=\"{Page(row.Slug)}\"{current}><span>{index:D2}</span>{HtmlEncode(Say(row.English, row.Chinese))}</a>";
         }
+        string description = HtmlEncode(Description(slug));
         string sidebar = string.Concat(Enumerable.Range(0, Topics.Length).Select(i => Topic(i, true)));
         string previous = position == 0 ? "" : $"<small>{Say("Previous", "上一篇")}</small>{Topic(position - 1)}";
         string source = slug == "Downloads" ? Say("Release on GitHub", "GitHub 发布页") : Say("Read the source", "查看原文");
@@ -233,13 +243,21 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             <!doctype html>
             <html lang="{language}"><head>
             <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <meta name="description" content="{title} · {Say("Connect your devices and share an app.", "连接你的设备，共享应用。")}">
+            <meta name="description" content="{description}">
+            <meta property="og:type" content="article">
+            <meta property="og:title" content="{title} · AwaConnect">
+            <meta property="og:description" content="{description}">
+            <meta property="og:site_name" content="AwaConnect">
+            <meta name="twitter:card" content="summary_large_image">
             <meta name="color-scheme" content="light dark">
-            <title>{title} · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+            {PageMetadata(slug)}
+            <title>{title} · AwaConnect</title><link rel="icon" href="awaconnect.svg">
+            <script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
             <script src="manual.js" defer></script></head>
             <body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="{Say("Menu", "菜单")}">☰</button>
-            <a class="logo" href="{Page("Home")}"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
-            <span class="crumb">{Say("Handbook", "使用手册")}</span><a class="lang" lang="{other}" href="{FileName(slug, !chinese)}">{Say("简体中文", "English")}</a>
+            <a class="logo" href="{Home}"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+            <a class="crumb" href="{Page("Home")}">{Say("Handbook", "使用手册")}</a><a class="lang" lang="{other}" href="{FileName(slug, !chinese)}">{Say("简体中文", "English")}</a>
+            <button type="button" id="theme" aria-label="{Say("Switch theme", "切换主题")}">{ThemeIcons}</button>
             <a class="repo" href="{Repository}">GitHub ↗</a><a class="get" href="{Page("Downloads")}">{Say("Download", "下载")}</a>
             </div></header>
             <div class="shell"><nav id="topics"><input type="search" aria-label="{search}" placeholder="{search}">

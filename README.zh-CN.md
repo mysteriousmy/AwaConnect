@@ -3,6 +3,7 @@
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 <p align="center"><strong>从手机、笔记本或终端，连回自己的设备。</strong></p>
 <p align="center">
+  <a href="https://mysteriousmy.github.io/AwaConnect/zh-CN.html">官网</a> ·
   <a href="https://mysteriousmy.github.io/AwaConnect/downloads-zh-CN.html">下载正式版</a> ·
   <a href="https://mysteriousmy.github.io/AwaConnect/index-zh-CN.html">图文 Wiki</a> ·
   <a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">离线手册 ZIP</a> ·
@@ -17,7 +18,7 @@
   <a href="LICENSE"><img alt="MITNC 1.0" src="https://img.shields.io/badge/license-MITNC--1.0-315c86"></a>
 </p>
 
-AwaConnect 是面向个人自托管的远程访问工具。你可以只共享一款应用，把几台电脑组成虚拟网络，或通过家庭网关访问一台 NAS。两台设备可以直接配对，设备多了也可以自己部署中心，统一管理登录、审批和中继。**每个共享都由你指定允许访问的设备。**
+AwaConnect 是一款支持自托管的跨平台内网穿透与虚拟组网工具。你可以只共享一款应用，把几台电脑组成虚拟网络，或通过家庭网关访问一台 NAS。两台设备可以直接配对，设备多了也可以自己部署中心，统一管理登录、审批和中继。**每个共享都由你指定允许访问的设备。**
 
 ![网络概览、实时流量、设备和当前连接](docs/wiki/images/dashboard.png)
 

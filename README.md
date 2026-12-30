@@ -3,8 +3,9 @@
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><strong>Reach your own devices from a phone, a laptop or a terminal.</strong></p>
 <p align="center">
+  <a href="https://mysteriousmy.github.io/AwaConnect/">Website</a> ·
   <a href="https://mysteriousmy.github.io/AwaConnect/downloads.html">Download</a> ·
-  <a href="https://mysteriousmy.github.io/AwaConnect/">Illustrated Wiki</a> ·
+  <a href="https://mysteriousmy.github.io/AwaConnect/guide.html">Illustrated Wiki</a> ·
   <a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">Offline guide ZIP</a> ·
   <a href="docs/wiki/First-connection.md">Pair two devices</a> ·
   <a href="docs/wiki/Remote-access.md">Stream with Moonlight</a> ·
@@ -17,11 +18,11 @@
   <a href="LICENSE"><img alt="MITNC 1.0" src="https://img.shields.io/badge/license-MITNC--1.0-315c86"></a>
 </p>
 
-AwaConnect lets you share a specific application, connect a few devices on a virtual network, or reach one machine behind a home gateway. Pair two devices directly, or run a small center for accounts, device approval and relay. **You choose which device can use each service.** The receiving application connects to a local address.
+AwaConnect is a self-hosted remote access and virtual networking tool. Share a single application, connect several devices on a private network, or reach a NAS behind your home gateway. Pair two devices directly, or run a small center for accounts, device approval and relay. **You choose which device can use each service.** The receiving application connects to a local address.
 
 ![AwaConnect dashboard with the live traffic graph, devices and active application connections](docs/wiki/images/dashboard.png)
 
-The current UI is in Simplified Chinese. The English Wiki pairs the labels you'll see with numbered screenshots. The short CLI help is bilingual. To read offline, extract the guide ZIP and open `index.html`. Search and image zoom work offline. The [Markdown guide](docs/wiki/Home.md) is also available in this repository.
+The current UI is in Simplified Chinese. The English Wiki pairs the labels you'll see with numbered screenshots. The short CLI help is bilingual. To read offline, extract the guide ZIP and open `guide.html`. Search and image zoom work offline. The [Markdown guide](docs/wiki/Home.md) is also available in this repository.
 
 ## Choose a starting point
 

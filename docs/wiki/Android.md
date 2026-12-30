@@ -1,6 +1,6 @@
 # Stream from a PC to Android
 
-[简体中文](Android-zh-CN.md) · [Handbook](https://mysteriousmy.github.io/AwaConnect/index.html)
+[简体中文](Android-zh-CN.md) · [Handbook](https://mysteriousmy.github.io/AwaConnect/guide.html)
 
 This example uses the CLI on **Desk** and the app on **Android**. The [illustrated pairing guide](https://mysteriousmy.github.io/AwaConnect/first-connection.html) shows the desktop equivalent. Replace the example names and addresses with the ones on your screens. The screenshots show the Chinese app and English Android permission dialogs.
 
