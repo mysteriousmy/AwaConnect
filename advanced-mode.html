@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html" aria-current="page"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 07</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 07</div>
 <h1>Advanced mode, virtual networks and subnet routes</h1><p>Use this mode for guests, separate trust decisions, custom ports or virtual network rules. Switching the <strong>个人模式</strong> display setting changes the interface and preserves permissions. Switching the <strong>network</strong> changes the active identity and closes existing sessions.</p>
 <h2 id="1-invite-and-verify-a-guest">1. Invite and verify a guest</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="Issue an invitation, monitor relay and manage the center" /></figure>
@@ -28,6 +28,9 @@
 <p>Open <strong>③ 偏好设置</strong> to change the interface, <strong>① 添加映射</strong> on the host to publish a mapping, or <strong>② 我的设备</strong> on the receiver to view an approved peer.</p>
 <figure><img src="images/advanced-preset.png" loading="lazy" alt="Choose a preset such as RDP or Moonlight, then name it" /></figure>
 <p>Use <strong>①</strong> to choose the app and <strong>②</strong> to give it a recognizable name. Review the target IP and ports, turn on only the intended device, then create the share. For a single custom port select TCP or UDP and give the exact host-side IP and port. Keep the client listener on loopback unless you have separately reviewed the LAN exposure.</p>
+<figure><img src="images/same-port.png" loading="lazy" alt="The same-port switch below the target address of a custom TCP share" /></figure>
+<p>Turn on <strong>两端端口一致</strong> to request the same port on the receiver. For example, if you share <code>127.0.0.1:8123</code>, a one-click connection or a blank local port tries <code>127.0.0.1:8123</code> first. If the port is busy or unavailable, the system assigns a free port. Check <strong>本机入口</strong> on the receiver for the actual address. An explicitly chosen local port always takes priority.</p>
+<p>This option is off by default and applies to custom single-port TCP and UDP shares. For an existing share, open <strong>管理访问权限</strong> to change it. Update both peers to use this preference. Older receivers can still connect from the device's shared services list with their usual port selection.</p>
 <figure><img src="images/advanced-peer.png" loading="lazy" alt="Read the available services from the device details sheet" /></figure>
 <p>On the receiving client choose <strong>① 连接此设备</strong> or <strong>查看共享</strong>.</p>
 <figure><img src="images/advanced-catalog.png" loading="lazy" alt="Create a local entry for the chosen offer" /></figure>
@@ -72,10 +75,56 @@
 <figure><img src="images/advanced-network.png" loading="lazy" alt="Specify a single address or a narrowly scoped destination network" /></figure>
 <p>On a Linux or OpenWrt gateway choose <strong>共享此设备 → 家庭内网</strong> in personal mode or <strong>添加映射 → 点对网访问</strong> in advanced mode. The gateway needs TUN, IPv4 forwarding, nftables and a working route to the destination.</p>
 <ul>
-<li><strong>One NAS.</strong> Enter <code>192.168.5.20/32</code> at <strong>①</strong>, allowing only the phone. Review and start both adapters. Connect to the original NAS address, <code>192.168.5.20</code>. Use application encryption on the final hop.</li>
-<li><strong>Another subnet.</strong> If the PC has address <code>192.168.10.20</code>, first verify a specific route via <code>192.168.10.1</code> to <code>192.168.5.0/24</code>. Then share that subnet. A default route alone is insufficient. Avoid overlapping networks on the phone. Destination firewalls still apply.</li>
+<li><strong>One NAS.</strong> Enter <code>192.168.5.20/32</code> at <strong>①</strong>, allowing only the phone. Review and start both adapters. Use the IP shown on the receiver. It remains <code>192.168.5.20</code> when free. Use application encryption on the final hop.</li>
+<li><strong>Another subnet.</strong> If the PC has address <code>192.168.10.20</code>, first verify a specific route via <code>192.168.10.1</code> to <code>192.168.5.0/24</code>. Then share that subnet. A default route alone is insufficient. Destination firewalls still apply.</li>
 <li><strong>Scope.</strong> The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.</li>
 </ul>
+<h3 id="when-home-and-work-both-use-1921681024">When home and work both use 192.168.1.0/24</h3>
+<p>Update the receiving client to v0.2.2 or later to use <strong>查询虚拟 IP</strong> (look up a virtual IP). A gateway that already shares a subnet can stay on its existing version. The NAS and other LAN hosts need no AwaConnect installation. Back up the receiver's configuration before upgrading. Older clients may reject a saved alias.</p>
+<ol>
+<li>On the home gateway share the <strong>real</strong> LAN, <code>192.168.1.0/24</code>. Authorize only your computer or phone and start the gateway adapter. Use <code>192.168.1.20/32</code> if the NAS is the only destination you need.</li>
+<li>On the receiving device, open the gateway's <strong>查看共享</strong> and add the network. On first import AwaConnect checks local routes and saved local access prefixes. It keeps the real addresses when they are free and selects an unused local prefix when they overlap.</li>
+<li>Open the entry under <strong>本机入口</strong> in personal mode or <strong>服务映射</strong> in advanced mode. Check <strong>① 本机访问网段</strong> for the local prefix. Choose <strong>查询虚拟 IP</strong>, enter the real LAN address at <strong>② 对方内网 IP</strong> and copy the result at <strong>③</strong>. For a single-host grant, copy <strong>本机访问 IP</strong> directly.</li>
+<li>Choose <strong>检查并启动</strong>, review the routes and start the adapter or Android VPN. Enter the copied IP in your browser, file manager or remote desktop client. Keep the original port. The Web console provides adapter arguments for local execution on the receiving device.</li>
+</ol>
+<figure><img src="images/subnet-lookup.png" loading="lazy" alt="Find and copy the local IP for one remote host" /></figure>
+<p>If this device shows <code>10.230.1.0/24</code>, all three destinations below can be used at once. Check the actual prefix on each receiving device.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Destination</th>
+<th>Real address</th>
+<th>Enter at work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Office device</td>
+<td><code>192.168.1.20:8080</code></td>
+<td><code>192.168.1.20:8080</code></td>
+</tr>
+<tr>
+<td>Home NAS</td>
+<td><code>192.168.1.20:8080</code></td>
+<td><code>10.230.1.20:8080</code></td>
+</tr>
+<tr>
+<td>Another home computer</td>
+<td><code>192.168.1.21:8080</code></td>
+<td><code>10.230.1.21:8080</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>本机虚拟 IP</strong> identifies the receiving device itself. Use the translated addresses for hosts behind the gateway. Lookup calculates an address locally without checking whether the host is online. Reserve your NAS address in DHCP so it keeps pointing to the same device.</p>
+<h3 id="switching-wi-fi-or-choosing-a-prefix">Switching Wi-Fi or choosing a prefix</h3>
+<p>Stop this connection and choose <strong>检查并启动</strong>. If the saved route now overlaps, select <strong>自动换用虚拟网段</strong>. To choose a prefix manually, open <strong>改用虚拟网段</strong> or <strong>设置访问网段</strong>.</p>
+<figure><img src="images/subnet-alias.png" loading="lazy" alt="Change or remove a local subnet alias before starting the adapter" /></figure>
+<ul>
+<li><strong>① 换一个虚拟网段</strong> picks another free prefix. Keep distinct prefixes for two gateways sharing identical networks.</li>
+<li>At <strong>② 自选虚拟网段</strong>, enter a free private network with the same prefix length, such as <code>10.240.1.0/24</code>. Choose <strong>③ 使用此网段</strong>, review and start. This preference is saved on this receiver.</li>
+<li><strong>④ 恢复原内网地址</strong> restores the original addresses once they are free. Update any saved bookmarks after changing the prefix.</li>
+</ul>
+<p>The mapping covers IPv4 TCP, UDP and ping. DNS, embedded links and certificate names are unchanged. If an application requires a hostname, resolve it to the translated IP on this device and keep certificate checks enabled.</p>
 <h2 id="5-dual-stack-discovery-and-exits">5. Dual stack, discovery and exits</h2>
 <figure><img src="images/advanced-stack.png" loading="lazy" alt="Dual stack, discovery and the optional MTU field in the advanced network dialog" /></figure>
 <p>Upgrade both peers. In advanced mode choose <strong>添加映射 → 家庭网络</strong> or <strong>双机组网</strong>, then expand <strong>高级选项</strong>. Leave IPv4 selected for a regular network.</p>

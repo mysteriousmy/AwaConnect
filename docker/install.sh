@@ -12,16 +12,16 @@ umask 077
     exit 1
 }
 case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64) arch=x64; digest=237f02b93ac0abc9e3a1afb4edbf388705018ab7b46ca9c42e5bb76401d90550 ;;
-    Linux-aarch64|Linux-arm64) arch=arm64; digest=d106e796809844b7cee1117ef52cd388f32ace951667b5ac68ec46291fae6cb8 ;;
+    Linux-x86_64) arch=x64; digest=5cea7b371b4bf20eeb670dc657f6249d64b48a83295c377b709a40947f130c36 ;;
+    Linux-aarch64|Linux-arm64) arch=arm64; digest=b028294e56aa466aec3f80378e28b15f8dc9cc0ed7772acd2a3bd376b413fc21 ;;
     *) echo "Expected Linux x86_64 or arm64" >&2; exit 1 ;;
 esac
 docker compose version >/dev/null
-archive=AwaConnect-0.2.1-linux-$arch-server.tar.gz
+archive=AwaConnect-0.2.2-linux-$arch-server.tar.gz
 stage=$(mktemp -d ./.awa-install.XXXXXXXX)
 trap 'rm -f "$stage/archive"; rmdir "$stage"' EXIT
 curl -fSL --proto '=https' --proto-redir '=https' --retry 3 \
-    "https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.1/$archive" -o "$stage/archive"
+    "https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.2/$archive" -o "$stage/archive"
 printf '%s  %s\n' "$digest" "$stage/archive" | sha256sum -c -
 mkdir -m 700 awaconnect-center
 tar -xzf "$stage/archive" --strip-components=1 -C awaconnect-center

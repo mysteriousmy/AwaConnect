@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 08</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 08</div>
 <h1>在终端配对、串流和组网</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 <code>Alpha</code> 表示家中电脑，<code>Bravo</code> 表示访问端。截图来自 v0.2.1 的两台临时测试设备，请替换设备名、配对码和指纹。</p>
 <h2 id="-打开菜单或直接敲命令">① 打开菜单或直接敲命令</h2>
 <p><a href="downloads-zh-CN.html">下载</a>对应系统的 <strong>CLI 独立包</strong>，解压到固定目录。Linux、macOS 在该目录运行 <code>./awaconnect</code>，Windows PowerShell 运行 <code>.\awaconnect.exe</code>。桌面包可用 <code>agent</code> 目录中的同名程序，macOS 在 <code>AwaConnect.app/Contents/Helpers/</code>。下面假定已加入 PATH。<a href="openwrt-zh-CN.html">OpenWrt</a> 用 <code>awactl</code>，服务交给 procd 管理。</p>
@@ -85,6 +85,14 @@ awaconnect network ls
 <div><figure><div class="screen wide terminal"><img src="images/cli-network.png" loading="lazy" alt="⑥ 检查网卡和对端后输入 y，看到 Adapter ready，再用 network ls 确认运行状态" /><i class="pin" aria-hidden="true" style="left:2.3%;top:46.4%;width:71.5%;height:8.1%"><b>6</b></i></div></figure>
 </div>
 <p>运行后用对端的虚拟 IP 测试。停用时执行 <code>awaconnect network down Home</code>，保留配置。重名用唯一 ID 前缀。OpenWrt 启动网卡沿用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">路由器的管理员核准流程</a>。</p>
+<h3 id="本地和远端网段重叠">本地和远端网段重叠</h3>
+<p>网关 <code>Gateway</code> 已共享家庭内网 <code>Servers</code> 时，在接收设备运行下列命令。第一次添加会自动避开检测到的重叠网段。接收端需要 v0.2.2 或更高版本。</p>
+<pre><code class="language-sh">awaconnect use Gateway Servers
+awaconnect network lookup Servers 192.168.1.20
+awaconnect network plan Servers
+awaconnect network up Servers
+</code></pre>
+<p>例如 <code>lookup</code> 显示 <code>10.230.1.20</code> 时，用它访问家里的设备。<code>192.168.1.20</code> 仍可访问公司设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 <code>awaconnect network alias Servers 10.240.1.0/24</code>，然后重新检查并启动。末项也可以用 <code>auto</code> 自动选择、<code>next</code> 换一段、<code>off</code> 在无冲突时还原。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">命令示例</a>和<a href="advanced-mode-zh-CN.html">地址换算图解</a>。</p>
 <h2 id="用管理手机批准电脑">用管理手机批准电脑</h2>
 <p>在新电脑运行 <code>awaconnect auth login.png</code>，核对中心身份，输入 <code>yes</code> 和设备账号密码。首台设备由管理员在中心批准并设为管理设备。后续电脑提交登录申请后执行 <code>awaconnect qr approval --png request.png</code>，由<a href="personal-mode-zh-CN.html">管理手机扫码</a>核对后批准。也可在管理电脑运行 <code>awaconnect approve Bravo</code>，输入申请端的 8 位十进制确认码。审批后仍需单独共享应用。</p>
 <h2 id="更新与排错">更新与排错</h2>

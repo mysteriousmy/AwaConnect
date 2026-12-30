@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html" aria-current="page"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 07</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 07</div>
 <h1>高级模式、虚拟组网和点对网</h1><p>需要来宾接入、逐台互信、自定义端口或细粒度组网时使用高级模式。设置中的「个人模式」开关改变操作界面并保留原有授权。「切换网络」会换用另一套身份，当前连接会关闭。</p>
 <h2 id="1-邀请一台来宾设备">1. 邀请一台来宾设备</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="中心的邀请、查看中继和系统设置入口" /></figure>
@@ -28,6 +28,9 @@
 <p>在 <strong>③ 偏好设置</strong> 调整显示模式。发布端选 <strong>① 添加映射</strong>。访问端从 <strong>② 我的设备</strong> 选择已确认的设备。</p>
 <figure><img src="images/advanced-preset.png" loading="lazy" alt="选择远程桌面等预设并设置名称" /></figure>
 <p>① 选择应用，② 填一个好辨认的名称。核对目标 IP 和端口，只勾选希望授权的设备，再创建共享。单端口映射要写清楚 TCP 或 UDP、目标 IP 和端口。访问端默认保留回环监听，确实需要提供给局域网其他设备时再单独核对来源和防火墙。</p>
+<figure><img src="images/same-port.png" loading="lazy" alt="自定义 TCP 共享的固定目标地址下方有两端端口一致开关" /></figure>
+<p>想在两端用同一个端口时，打开「固定目标地址」下方的 <strong>两端端口一致</strong>。例如共享 <code>127.0.0.1:8123</code>，对方一键连接或将本地端口留空时，会先尝试 <code>127.0.0.1:8123</code>。端口被占用或无法监听时会自动换一个，在「本机入口」查看实际地址。对方手动固定的端口优先。</p>
+<p>这个开关默认关闭，仅适用于自定义 TCP 或 UDP 单端口共享。已有共享可以在「管理访问权限」里修改。请升级两端以使用这个选项。旧版接收端仍可从设备的共享列表连接，沿用原有端口分配方式。</p>
 <figure><img src="images/advanced-peer.png" loading="lazy" alt="从设备详情读取对方共享" /></figure>
 <p>访问端选 <strong>① 连接此设备</strong> 或「查看共享」。</p>
 <figure><img src="images/advanced-catalog.png" loading="lazy" alt="根据服务清单一键建立入口" /></figure>
@@ -72,10 +75,56 @@
 <figure><img src="images/advanced-network.png" loading="lazy" alt="指定要开放的地址或网段" /></figure>
 <p>在 Linux 或 OpenWrt 网关上，个人模式选「共享此设备 → 家庭内网」，高级模式选「添加映射 → 点对网访问」。发布端要能访问目标，且具备 TUN、IPv4 转发和 nftables。</p>
 <ul>
-<li><strong>只给一台 NAS</strong>。在图中 <strong>①</strong> 填 <code>192.168.5.20/32</code>，只允许自己的手机。核对两端计划，启动后访问 NAS 原地址 <code>192.168.5.20</code>。网关至 NAS 这段请继续用应用本身的加密。</li>
-<li><strong>开放一个路由可达的网段</strong>。电脑是 <code>192.168.10.20</code> 时，先确认有经 <code>192.168.10.1</code> 到达 <code>192.168.5.0/24</code> 的明确路由，再分享 <code>192.168.5.0/24</code>。只有默认路由不够。手机所在 Wi-Fi 不能有重叠网段，目标主机仍要允许访问。</li>
+<li><strong>只给一台 NAS</strong>。在图中 <strong>①</strong> 填 <code>192.168.5.20/32</code>，只允许自己的手机。核对两端计划，启动后按接收端显示的 IP 访问。无冲突时沿用 <code>192.168.5.20</code>。网关至 NAS 这段请继续用应用本身的加密。</li>
+<li><strong>开放一个路由可达的网段</strong>。电脑是 <code>192.168.10.20</code> 时，先确认有经 <code>192.168.10.1</code> 到达 <code>192.168.5.0/24</code> 的明确路由，再分享 <code>192.168.5.0/24</code>。只有默认路由不够。目标主机仍要允许访问。</li>
 <li><strong>确认授权范围</strong>。「家庭内网」不开放网关本机的服务。高级模式的双机点对网还可访问对端虚拟地址。撤销后检查相关路由已移除。</li>
 </ul>
+<h3 id="家里和公司都用-1921681024">家里和公司都用 192.168.1.0/24</h3>
+<p>接收端升级到 v0.2.2 后即可使用「查询虚拟 IP」。已能共享内网的网关可以沿用，NAS 和其他内网主机无需安装 AwaConnect。升级前请备份接收端配置，旧版本可能无法读取带虚拟网段的配置。</p>
+<ol>
+<li>在家里的网关填<strong>真实内网</strong> <code>192.168.1.0/24</code>，只授权自己的电脑或手机，启动网关网卡。如果只需要 NAS，填 <code>192.168.1.20/32</code> 即可。</li>
+<li>在公司电脑或手机上打开家里网关的「查看共享」，添加这条网络。首次添加时，接收端会避开检测到的本机路由和已保存的访问网段。没有冲突时沿用原地址。</li>
+<li>在个人模式的「本机入口」或高级模式的「服务映射」点开这条网络。看 <strong>① 本机访问网段</strong>。点「查询虚拟 IP」，在 <strong>② 对方内网 IP</strong> 填目标主机的真实地址。用 <strong>③</strong> 复制换算结果。只共享单台主机时，直接复制「本机访问 IP」。</li>
+<li>点「检查并启动」，核对计划后同意启动网卡或 Android 系统 VPN。把复制的 IP 填到浏览器、文件管理器或远程桌面里，沿用原服务端口。Web 控制台只提供网卡参数，需要在接收端本机启动。</li>
+</ol>
+<figure><img src="images/subnet-lookup.png" loading="lazy" alt="接收端按对方内网地址查询并复制虚拟 IP" /></figure>
+<p>假设这里显示 <code>10.230.1.0/24</code>，就能同时打开下面三个地址。实际分配结果以各接收端为准。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>要访问的设备</th>
+<th>设备原地址</th>
+<th>在公司电脑输入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>公司本地设备</td>
+<td><code>192.168.1.20:8080</code></td>
+<td><code>192.168.1.20:8080</code></td>
+</tr>
+<tr>
+<td>家里 NAS</td>
+<td><code>192.168.1.20:8080</code></td>
+<td><code>10.230.1.20:8080</code></td>
+</tr>
+<tr>
+<td>家里另一台主机</td>
+<td><code>192.168.1.21:8080</code></td>
+<td><code>10.230.1.21:8080</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>「本机虚拟 IP」是这台接收设备自己的组网地址。内网主机请用上表里的换算地址。每个虚拟 IP 对应一个真实 IP，换算不会探测主机是否在线。建议为 NAS 保留 DHCP 地址，避免租约变化后连到其他设备。</p>
+<h3 id="换了-wi-fi-或想自己选网段">换了 Wi-Fi 或想自己选网段</h3>
+<p>停止这条网络，点「检查并启动」。如果原网段与新网络重叠，点「自动换用虚拟网段」。也可主动点「改用虚拟网段」或「设置访问网段」。</p>
+<figure><img src="images/subnet-alias.png" loading="lazy" alt="在网卡启动前自动换段、指定网段或恢复原地址" /></figure>
+<ul>
+<li><strong>① 换一个虚拟网段</strong> 会避开当前网段。两个网关共享相同内网时，给每个网关保留不同的本机访问网段。</li>
+<li><strong>② 自选虚拟网段</strong> 填空闲私有网段，例如 <code>10.240.1.0/24</code>。前缀长度必须与授权网段相同。点 <strong>③ 使用此网段</strong>，再核对并启动。选择会保存在这台设备上。</li>
+<li><strong>④ 恢复原内网地址</strong> 只在原网段不冲突时可用。切换后请更新应用里保存的地址。</li>
+</ul>
+<p>适用于 IPv4 点对网的 TCP、UDP 和 Ping。它不会改写 DNS、应用返回的内网链接或证书名称。需要域名的服务请让接收端把原域名解析到对应的虚拟 IP，保留证书校验。</p>
 <h2 id="5-双栈局域网发现和出口">5. 双栈、局域网发现和出口</h2>
 <figure><img src="images/advanced-stack.png" loading="lazy" alt="高级组网的双栈、双栈与发现和自定义 MTU" /></figure>
 <p>两端升级后，在高级模式选「添加映射 → 家庭网络」或「双机组网」，展开「高级选项」。默认 IPv4 已足够时无需改动。</p>

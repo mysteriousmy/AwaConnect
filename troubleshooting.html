@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html" aria-current="page"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 12</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 12</div>
 <h1>Troubleshoot the path in order</h1><p><a href="android.html">Android walkthrough →</a></p><p>Start with one real request, for example a connection from your SSH client. Find the first step below that fails. Reinstalling or resetting the device erases useful evidence and can discard its identity.</p>
 <h2 id="the-new-computer-is-waiting-for-approval">The new computer is waiting for approval</h2>
 <p>Open the center dashboard and check the manager badge on your phone. If needed, select the phone and choose <strong>设为管理设备 → 确认变更</strong>. On the new computer choose <strong>显示确认二维码</strong>. The phone scans that QR and approves the matching request. A login QR fills account details only. <a href="personal-mode.html">Screenshots and the ten-minute expiry</a>.</p>
@@ -51,6 +51,8 @@
 </tr>
 </tbody>
 </table></div>
+<p><strong>Why does Moonlight use a relay when the service list shows a direct connection?</strong> The home page and <strong>业务连接</strong> (app sessions) both show the paths of active sessions. <strong>本次读取共享列表</strong> only describes the latest directory request. It can use a different path. To let a stream choose a new path, disconnect Moonlight, wait for the old sessions to end, then reconnect. Your pairing stays intact.</p>
+<p>In automatic mode, a saved app or virtual network checks the QUIC path again on reconnect. If the cached connection has expired, the initiator requests fresh coordination using its own retry limit. For a connection from Windows, set that limit on Windows.</p>
 <figure><img src="images/punching.png" loading="lazy" alt="Device connection progress, current retry round and Cancel" /></figure>
 <p>Use <strong>① 取消连接</strong> to cancel the current attempt. Changing networks can invalidate an address or NAT mapping. A second attempt may reuse a fresh address. There is no permanent hole guaranteed by one successful attempt.</p>
 <h2 id="inspect-a-coordinated-ipv4-connection">Inspect a coordinated IPv4 connection</h2>
@@ -130,6 +132,13 @@
 <li>If UDP is blocked before either side learns the address, exchange a current address update using <strong>独立配对</strong> or <code>awaconnect pair --peer Phone</code>. A helper or a public endpoint can assist. Even correct addresses can be unreachable behind restrictive NATs.</li>
 <li>To prefer availability, choose <strong>自动选择</strong> on both ends, permit TCP and allow an approved relay where appropriate. A pinned protocol refuses alternative data paths. A relay-only setting needs a relay both ends can use.</li>
 </ol>
+<h2 id="a-subnet-connection-opens-an-office-device-instead-of-the-home-nas">A subnet connection opens an office device instead of the home NAS</h2>
+<p>When both sites use <code>192.168.1.0/24</code>, the original address stays local. Open the receiving entry, check <strong>本机访问网段</strong> and choose <strong>查询虚拟 IP</strong> to translate the remote IP. For a single-host grant use <strong>本机访问 IP</strong>. If a site redirects back to the original address, check its redirects and DNS.</p>
+<ul>
+<li><strong>Overlap after switching Wi-Fi</strong>. Stop this link and select <strong>自动换用虚拟网段</strong> in the adapter review. Or run <code>awaconnect network alias Servers next</code>, review and start again. Restart the Android VPN if an old route remains.</li>
+<li><strong>Missing lookup</strong>. Check both the UI and background versions on the receiver. When the original network is free, choose <strong>改用虚拟网段</strong> before starting to opt in. Ordinary port mappings use local ports.</li>
+<li><strong>Still timing out</strong>. Check both adapters, the gateway's specific route and forwarding to the real host, and whether its firewall accepts the gateway. If the adapter's own virtual IP conflicts, adjust the virtual network itself. See <a href="advanced-mode.html">subnet examples</a>.</li>
+</ul>
 <h2 id="other-frequent-issues">Other frequent issues</h2>
 <div class="matrix"><table>
 <thead>
@@ -150,6 +159,10 @@
 <tr>
 <td>Moonlight works only in split-screen</td>
 <td>Allow background activity and check the <a href="remote-access.html">seven ports</a>. Do not enable a VPN just to use this preset.</td>
+</tr>
+<tr>
+<td>Windows 7 asks for updates or reports <code>windows_update_required</code></td>
+<td>Apply the Windows updates for your system, reboot and select <strong>检查并启动</strong> again. Keep the supplied <code>wintun.dll</code>. For individual apps, use port forwarding without a virtual adapter.</td>
 </tr>
 <tr>
 <td>Can't start an Android network adapter</td>
@@ -174,5 +187,5 @@
 </article><div class="pager"><div><small>Previous</small><a href="updates.html"><span>11</span>Themes &amp; updates</a></div>
 <div><small>Next →</small><a href="downloads.html"><span>13</span>Downloads</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
-<aside><h4>On this page</h4><a href="#the-new-computer-is-waiting-for-approval">The new computer is waiting for approval</a><a href="#what-does-the-status-mean">What does the status mean?</a><a href="#inspect-a-coordinated-ipv4-connection">Inspect a coordinated IPv4 connection</a><a href="#independent-pairs-after-a-network-change">Independent pairs after a network change</a><a href="#both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</a><a href="#other-frequent-issues">Other frequent issues</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Markdown ↗</a></aside></div>
+<aside><h4>On this page</h4><a href="#the-new-computer-is-waiting-for-approval">The new computer is waiting for approval</a><a href="#what-does-the-status-mean">What does the status mean?</a><a href="#inspect-a-coordinated-ipv4-connection">Inspect a coordinated IPv4 connection</a><a href="#independent-pairs-after-a-network-change">Independent pairs after a network change</a><a href="#both-devices-allow-tcp-but-there-is-no-tcp-address">Both devices allow TCP but there is no TCP address</a><a href="#a-subnet-connection-opens-an-office-device-instead-of-the-home-nas">A subnet connection opens an office device instead of the home NAS</a><a href="#other-frequent-issues">Other frequent issues</a><a href="#qr-invitations-in-a-terminal">QR invitations in a terminal</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Troubleshooting.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

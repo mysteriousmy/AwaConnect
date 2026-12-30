@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html" aria-current="page"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 04</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 04</div>
 <h1>Use one device account</h1><p><a href="self-hosting.html">Initialize the center and set a device account</a> first. Make your usual Android phone the <strong>manager</strong>. When you sign in on another computer, scan its confirmation QR on the phone and tap <strong>Confirm</strong>. That saves typing an eight-digit code each time. For a setup without a center, use <a href="first-connection.html">independent pairing</a>.</p>
 <h2 id="1-make-the-phone-your-manager">1. Make the phone your manager</h2>
 <h3 id="starting-with-an-empty-device-list">Starting with an empty device list</h3>
@@ -67,6 +67,12 @@
 <p>Pick <strong>① 远程桌面</strong>. Enable <strong>②</strong> only for your laptop. Leave <strong>③</strong> off unless you want offline access. Select <strong>④ 开始共享</strong>. Other presets include SSH, VNC and Moonlight.</p>
 <figure><img src="images/shared-device.png" loading="lazy" alt="The receiving computer can accept a new share here" /></figure>
 <p>A new share opens the <strong>可用服务</strong> window on the receiving client. Finish any active dialog first. Choose <strong>① 一键连接</strong>. Then point your RDP client at <code>127.0.0.1:23389</code> on that same computer. Use the host's operating-system credentials.</p>
+<h3 id="reach-your-home-nas-from-work">Reach your home NAS from work</h3>
+<ol>
+<li>On the home Linux or OpenWrt gateway choose <strong>共享此设备 → 家庭内网</strong>. Share the actual NAS address <code>192.168.1.20/32</code> or the subnet you need. Select the receiver, review and start.</li>
+<li>At work, choose <strong>查看共享</strong> on the gateway, add the network and open its entry under <strong>本机入口</strong>. Review and start the adapter. On Android allow the VPN.</li>
+<li>For a single host, use the access IP in the details. If both LANs use the same range, new receivers automatically pick another local prefix. For a subnet, choose <strong>查询虚拟 IP</strong>, enter the home device's real IP and copy the result. Keep the original port. See <a href="advanced-mode.html">overlapping networks with annotated examples</a>.</li>
+</ol>
 <h2 id="4-remove-access">4. Remove access</h2>
 <figure><img src="images/center-devices.png" loading="lazy" alt="Add devices, manage advanced settings or stop one share" /></figure>
 <p><strong>①</strong> starts another enrollment. <strong>②</strong> opens the advanced dashboard. <strong>③ 停止共享</strong> ends that grant. You can also disable or delete a share at the host. After the receiver retrieves a verified, complete catalog, it removes withdrawn entries and stops listening. A disconnected device can lag until it reconnects. To stop an entry only on the receiving device, remove the local entry there.</p>

@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
 <div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html" aria-current="page"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 09</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 09</div>
 <h1>Use LuCI and the local web console on OpenWrt</h1><p>You can share one application on a home NAS through the router. The NAS does not need AwaConnect. This walkthrough uses a router at <code>10.42.0.15</code>, a NAS listening on <code>10.42.0.20:8080</code> and a remote client named <code>Laptop</code>. Substitute your own addresses and names. <strong>Test at home before switching to an outside network.</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -72,7 +72,7 @@ free
 </table></div>
 <p>Stop if the firmware only has <code>opkg</code> or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires <code>luci-base</code> and <code>rpcd</code>. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.</p>
 <ol>
-<li><a href="updates.html">Verify</a> <code>AwaConnect-0.2.1-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.2.1-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
+<li><a href="updates.html">Verify</a> <code>AwaConnect-0.2.2-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.2.2-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
 <li>Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or <code>scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/</code> in another terminal.</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -90,7 +90,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -147,6 +147,7 @@ awactl web-code
 <p>① <strong>共享此设备</strong> controls services offered by this router. ② <strong>查看共享</strong> shows the opposite direction, services the partner allows this router to access. ③ <strong>设置</strong> lets you change mode and sign out of the browser.</p>
 <figure><img src="images/router-web-shares.png" loading="lazy" alt="Share presets, individual ports and routed networks" /></figure>
 <p>① <strong>应用共享</strong> has Moonlight and Remote Desktop presets. ② <strong>端口映射</strong> shares an individual TCP or UDP port. ③ <strong>虚拟组网</strong> and ④ <strong>家庭内网</strong> are for virtual IPs and routed subnets. Check required kernel modules, route conflicts and the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">gateway authorization plan</a> before enabling them. ⑤ The arrow beside a service opens its permissions. The remote access switch at the top affects multiple shares.</p>
+<p>If both LANs overlap, share the real destination, for example <code>10.42.0.20/32</code>. The receiver can copy its access IP using the <a href="advanced-mode.html">illustrated subnet guide</a>. When OpenWrt is the receiver, LuCI lists an assigned alias under <strong>Local entry points</strong>. Stop the link before changing it with <code>awactl network alias Servers auto</code>. Replace <code>Servers</code> with the entry name and review the new plan with <code>awa-network show</code>. Changing an alias invalidates the previous boot approval.</p>
 <figure><img src="images/router-web-map.png" loading="lazy" alt="Create one port mapping in the browser" /></figure>
 <p>For a browser version of section 5, select <strong>端口映射</strong>. Skip this if you already created the mapping in LuCI. ① Name it <code>NAS-HTTP</code>. ② Choose TCP. ③ Enter the full target <code>10.42.0.20:8080</code>. ④ Select <code>Laptop</code>. ⑤ Enter <code>120</code> minutes. ⑥ Select <strong>创建共享</strong> (create share). Use this new service name on the recipient. If only <strong>保存为私有</strong> (save privately) appears, check that a recipient is selected.</p>
 <figure><img src="images/router-web-permissions.png" loading="lazy" alt="Manage, pause or delete a share" /></figure>

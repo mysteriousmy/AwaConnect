@@ -12,7 +12,7 @@
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
 <div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html" aria-current="page"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.1 <span>/</span> 09</div>
+<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 09</div>
 <h1>OpenWrt 路由器上的 LuCI 和独立 Web 控制台</h1><p>以家中的 NAS 为例。电脑或手机在外面时，只需访问 NAS 的一个应用。路由器一直开着，装好后台并与随身设备配对后，NAS 无需安装 AwaConnect。下文使用路由器 <code>10.42.0.15</code>、NAS <code>10.42.0.20:8080</code> 和访问端 <code>Laptop</code>，请替换为自己的实际地址和名称。<strong>先在家中验证，再换到外网。</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -72,7 +72,7 @@ free
 </table></div>
 <p>如果固件只有 <code>opkg</code> 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 <code>.apk</code> 只能在对应路由器上安装。LuCI 需要系统已有 <code>luci-base</code> 和 <code>rpcd</code>，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。</p>
 <ol>
-<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.1-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.1-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
+<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.2-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.2-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
 <li>在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 <code>scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/</code>。</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -90,7 +90,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。<code>--force-non-repository</code> 仅允许安装本地文件，验签仍然启用。</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.2.1-r1.apk ./luci-app-awaconnect-0.2.1-r1.apk ./awaconnect-web-0.2.1-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -147,6 +147,7 @@ awactl web-code
 <p>① <strong>共享此设备</strong> 管理路由器能向外提供的内容。② <strong>查看共享</strong> 是相反方向，查看伙伴允许路由器使用的服务。③ <strong>设置</strong> 可以切换模式和退出当前浏览器会话。</p>
 <figure><img src="images/router-web-shares.png" loading="lazy" alt="共享设备页各入口" /></figure>
 <p>① <strong>应用共享</strong> 用于 Moonlight、远程桌面等预设。② <strong>端口映射</strong> 可只开放 NAS 的一个端口。③ <strong>虚拟组网</strong> 和 ④ <strong>家庭内网</strong> 用于虚拟 IP 或访问网段，需要额外检查内核模块、路由和<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">网关授权计划</a>。⑤ 点对应服务右端箭头看详细权限。上方「允许远程访问」开关影响多项共享。</p>
+<p>两端 LAN 重叠时，在网关仍填真实地址，例如 <code>10.42.0.20/32</code>。接收端添加「家庭内网」后，按<a href="advanced-mode-zh-CN.html">点对网图解</a>复制访问 IP。路由器作为接收端时，LuCI 的「本机入口」会列出已分配的访问网段。需要修改时先断开对应连接，用 <code>awactl network alias Servers auto</code> 调整，替换 <code>Servers</code> 为实际条目名，再按 <code>awa-network show</code> 重新核准。修改会使旧的启动摘要失效。</p>
 <figure><img src="images/router-web-map.png" loading="lazy" alt="在 Web 控制台创建单端口映射" /></figure>
 <p>要在 Web 界面完成第 5 节，可直接选「端口映射」。已在 LuCI 创建过时无需重复添加。① 取名 <code>NAS-HTTP</code>，② 选 TCP，③ 固定地址输入完整的 <code>10.42.0.20:8080</code>，④ 打开 <code>Laptop</code>，⑤ 填 <code>120</code> 分钟，⑥ 点「创建共享」。访问时使用这次填写的名称。若只显示「保存为私有」，请检查有没有选择授权设备。</p>
 <figure><img src="images/router-web-permissions.png" loading="lazy" alt="检查并修改访问权限" /></figure>
