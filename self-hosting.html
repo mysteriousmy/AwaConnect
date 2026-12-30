@@ -1,17 +1,34 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Set up your own center · Connect your devices and share an app.">
+<meta name="description" content="Install your AwaConnect center on Windows or Linux. Configure storage, sign in to the admin console and add your first device.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Set up your own center · AwaConnect">
+<meta property="og:description" content="Install your AwaConnect center on Windows or Linux. Configure storage, sign in to the admin console and add your first device.">
+<meta property="og:site_name" content="AwaConnect">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
-<title>Set up your own center · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/self-hosting.html">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/self-hosting.html">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/self-hosting-zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/self-hosting.html">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/self-hosting.html">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<title>Set up your own center · AwaConnect</title><link rel="icon" href="awaconnect.svg">
+<script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
 <script src="manual.js" defer></script></head>
 <body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
 <a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
-<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="self-hosting-zh-CN.html">简体中文</a>
+<a class="crumb" href="guide.html">Handbook</a><a class="lang" lang="zh-CN" href="self-hosting-zh-CN.html">简体中文</a>
+<button type="button" id="theme" aria-label="Switch theme"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><h4>Guide</h4><a href="index.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
+<div id="links"><h4>Guide</h4><a href="guide.html"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html" aria-current="page"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
 <main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 02</div>
 <h1>Set up your own center</h1><p>Use the center for repeat logins, approving devices, sharing with multiple computers and relaying difficult paths. A center is optional for independent pairing. For automatic setup see <a href="docker.html">Docker and Compose</a>. For native setup, download and <a href="updates.html">verify</a> the <strong>server</strong> archive matching the host.</p>
 <h2 id="1-launch-in-a-persistent-private-directory">1. Launch in a persistent, private directory</h2>

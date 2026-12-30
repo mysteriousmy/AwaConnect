@@ -1,96 +1,340 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="AwaConnect handbook · Connect your devices and share an app.">
-<meta name="color-scheme" content="light dark">
-<title>AwaConnect handbook · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
-<script src="manual.js" defer></script></head>
-<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
-<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
-<span class="crumb">Handbook</span><a class="lang" lang="zh-CN" href="index-zh-CN.html">简体中文</a>
-<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
-</div></header>
-<div class="shell"><nav id="topics"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><h4>Guide</h4><a href="index.html" aria-current="page"><span>00</span>Overview</a><h4>Connect</h4><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><h4>Workflows</h4><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><h4>Maintain</h4><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 00</div>
-<h1>AwaConnect handbook</h1><div class="quick">
-  <a href="first-connection.html"><b>Pair directly</b><small>Two devices, no center</small></a>
-  <a href="self-hosting.html"><b>Self-host</b><small>Manage more devices</small></a>
-  <a href="command-line.html"><b>Open a terminal</b><small>Headless & mixed setups</small></a>
-</div><p><a href="android.html">Android walkthrough →</a></p><p><strong>Start with one app on two devices.</strong> In this guide the home computer is <code>Desk</code> and the second device is <code>Phone</code> or <code>Laptop</code>. Test on your own Wi-Fi first. Turn off Wi-Fi on the phone and repeat the test over mobile data before relying on it away from home.</p>
-<figure><img src="images/home-hero.png" loading="lazy" alt="Personal mode on an enrolled home computer" /></figure>
-<h2 id="which-mode-should-i-use">Which mode should I use?</h2>
-<div class="matrix"><table>
-<thead>
-<tr>
-<th>Situation</th>
-<th>First guide</th>
-<th>What you need</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Just a computer and a phone</td>
-<td><a href="first-connection.html">Independent pairing</a></td>
-<td>A reachable path and access to both screens, at least during approval</td>
-</tr>
-<tr>
-<td>Several personal devices</td>
-<td><a href="self-hosting.html">Windows or Linux</a>, then <a href="personal-mode.html">Personal mode</a></td>
-<td>An administrator and a separate device account</td>
-</tr>
-<tr>
-<td>Approve a computer without typing a confirmation code</td>
-<td><a href="personal-mode.html">Use a phone as manager</a></td>
-<td>A center account and a phone you control</td>
-</tr>
-<tr>
-<td>A new Docker host or NAS</td>
-<td><a href="docker.html">Docker and Compose</a></td>
-<td>Linux x64 or ARM64 and a reachable DNS name or IP</td>
-</tr>
-<tr>
-<td>A friend's device, separate trust policies or custom ports</td>
-<td><a href="advanced-mode.html">Advanced mode</a></td>
-<td>Device approval, verified identities and explicit grants</td>
-</tr>
-<tr>
-<td>A headless computer or a terminal paired with a phone</td>
-<td><a href="command-line.html">CLI menu, QR exchange, live traffic and networks</a></td>
-<td>The CLI archive or the agent in your desktop package</td>
-</tr>
-<tr>
-<td>A home router</td>
-<td><a href="openwrt.html">OpenWrt</a></td>
-<td>An exact ABI match and a way to recover the router</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="by-task">By task</h2>
-<ul>
-<li>
-<p><a href="system-service.html">Install Linux packages, run before login and manage permanent firewall rules</a></p>
-</li>
-<li>
-<p><a href="remote-access.html">Use Moonlight, Remote Desktop, SSH or a NAS</a></p>
-</li>
-<li>
-<p><a href="troubleshooting.html">Understand direct, relay, ready and connected states</a></p>
-</li>
-<li>
-<p><a href="advanced-mode.html">Virtual networks, home gateways and overlapping LANs</a></p>
-</li>
-<li>
-<p><a href="updates.html">Choose a theme, update, verify packages or restore access</a></p>
-</li>
-</ul>
-<p>Gold numbers point to the controls discussed below each image. The screenshots come from separate demonstration profiles. Device names, invitations, fingerprints, ports and dates on them are examples. The labels are in Simplified Chinese. A narrow screen places navigation along the bottom.</p>
-<h2 id="how-to-tell-the-steps-apart">How to tell the steps apart</h2>
-<p>A <strong>paired</strong> device has a known identity. A <strong>shared</strong> service grants access to that application. A <strong>ready</strong> entry is listening on this device. <strong>Connected</strong> means a channel is available between the agents. Test the actual application to verify the complete path.</p>
-<h2 id="offline">Save the handbook offline</h2>
-<p><a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">AwaConnect · Save the handbook offline (.zip) ↓</a></p>
-<p>Unzip it and open <code>index.html</code>. Search and screenshot zoom work offline. Downloads and external links need a connection.</p></article><div class="pager"><div></div>
-<div><small>Next →</small><a href="first-connection.html"><span>01</span>Scan &amp; pair</a></div></div>
-<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
-<aside><h4>On this page</h4><a href="#which-mode-should-i-use">Which mode should I use?</a><a href="#by-task">By task</a><a href="#how-to-tell-the-steps-apart">How to tell the steps apart</a><a href="#offline">Save the handbook offline</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Home.md">Markdown ↗</a></aside></div>
-<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>
+<html lang="en" data-home>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AwaConnect — Self-hosted remote access and virtual networking</title>
+  <meta name="description" content="Reach your home PC, NAS and apps with AwaConnect. Pair devices directly or run your own center on Windows, Linux or Docker.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AwaConnect">
+  <meta property="og:title" content="AwaConnect — Remote access for your devices">
+  <meta property="og:description" content="Stream games, work remotely and access your NAS. Pair two devices or host your own center.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="AwaConnect — Windows, macOS, Linux, Android, OpenWrt">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "url": "https://mysteriousmy.github.io/AwaConnect/",
+    "inLanguage": "en",
+    "name": "AwaConnect — Self-hosted remote access",
+    "mainEntity": {
+      "@type": "SoftwareApplication",
+      "@id": "https://mysteriousmy.github.io/AwaConnect/#software",
+      "name": "AwaConnect",
+      "url": "https://mysteriousmy.github.io/AwaConnect/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": ["Windows", "macOS", "Linux", "Android", "OpenWrt"],
+      "softwareVersion": "0.2.2",
+      "downloadUrl": "https://mysteriousmy.github.io/AwaConnect/downloads.html",
+      "screenshot": "https://mysteriousmy.github.io/AwaConnect/images/dashboard.png",
+      "license": "https://github.com/mysteriousmy/AwaConnect/blob/main/LICENSE",
+      "sameAs": "https://github.com/mysteriousmy/AwaConnect",
+      "isAccessibleForFree": true,
+      "subjectOf": {
+        "@type": "SoftwareSourceCode",
+        "name": "AwaConnect",
+        "codeRepository": "https://github.com/mysteriousmy/AwaConnect",
+        "programmingLanguage": ["C#", "Rust"]
+      }
+    }
+  }
+  </script>
+  <link rel="icon" href="awaconnect.svg" type="image/svg+xml">
+  <script src="site/theme.js"></script>
+  <link rel="stylesheet" href="site/home.css">
+  <script defer src="site/home.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <defs>
+      <g id="i-arrow"><path d="M4 12h16m-6-6 6 6-6 6"/></g>
+      <g id="i-open"><path d="M6 18 18 6m-11 0h11v11"/></g>
+      <g id="i-next"><path d="m9 5 7 7-7 7"/></g>
+      <g id="i-down"><path d="m5 9 7 7 7-7"/></g>
+      <g id="i-more"><path d="m6 5 6 6 6-6M6 12l6 6 6-6"/></g>
+      <g id="i-search"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></g>
+      <g id="i-lang"><path d="M2 5h12m-6-3v3m3.5.3C11 10 7 14 3 16m2-8c1 3 3 5 5.5 6.6M12 21l5-12 5 12m-8-4h6"/></g>
+      <g id="i-menu"><path d="M4 6h16M4 12h16M4 18h16"/></g>
+      <g id="i-close"><path d="m5 5 14 14M5 19 19 5"/></g>
+      <g id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></g>
+      <g id="i-copy"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1"/></g>
+      <g id="i-check"><path d="m4 13 5 5L20 6"/></g>
+      <g id="i-screen"><rect x="2" y="3" width="20" height="14" rx="2.4"/><path d="M12 17v4m-4 0h8"/></g>
+      <g id="i-phone"><rect x="5.5" y="1.8" width="13" height="20.4" rx="2.4"/><path d="M11 19h2"/></g>
+      <g id="i-server"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M6.5 6.5h.7m-.7 11h.7"/></g>
+      <g id="i-router"><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 13 4 3m14 10 2-10M6 16.5h.25m4 0h.25m4 0h.25"/></g>
+      <g id="i-terminal"><path d="m4 5 7 7-7 7m9 0h8"/></g>
+      <g id="i-expand"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></g>
+      <g id="i-book"><path d="M12 6C10 4 6 3 2 4v15c4-1 8 0 10 2 2-2 6-3 10-2V4c-4-1-8 0-10 2v15"/></g>
+      <g id="i-github"><path fill="currentColor" stroke="none" d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.56.1.77-.24.77-.54v-2.14c-3.16.69-3.83-1.34-3.83-1.34-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.14.08 1.75 1.19 1.75 1.19 1.01 1.73 2.66 1.23 3.31.94.1-.73.4-1.23.73-1.51-2.53-.29-5.19-1.27-5.19-5.64 0-1.24.44-2.26 1.17-3.06-.12-.29-.51-1.45.11-3.02 0 0 .96-.31 3.14 1.17 1.84-.51 3.86-.51 5.71 0 2.18-1.48 3.14-1.17 3.14-1.17.62 1.57.23 2.73.11 3.02a4.4 4.4 0 0 1 1.17 3.06c0 4.39-2.67 5.35-5.21 5.63.41.35.77 1.05.77 2.12v3.12c0 .3.2.65.78.54A11.4 11.4 0 0 0 12 .8Z"/></g>
+    </defs>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="#main"><img src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+      <nav id="navigation" aria-label="Main">
+        <a href="guide.html">Docs</a>
+        <a href="#preview">Preview</a>
+        <a href="#connections">Connections</a>
+        <a href="#guides">Use cases</a>
+        <a href="downloads.html">Download</a>
+        <details id="resources">
+          <summary>Resources <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-down"/></svg></summary>
+          <div class="dropdown">
+            <a href="self-hosting.html">Self-hosting <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg></a>
+            <a href="docker.html">Docker Compose <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+            <a href="command-line.html">Command line <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg></a>
+            <a href="openwrt.html">OpenWrt <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg></a>
+            <a href="troubleshooting.html">Troubleshooting <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-book"/></svg></a>
+            <a href="https://github.com/mysteriousmy/AwaConnect/issues">Report an issue <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          </div>
+        </details>
+      </nav>
+      <div class="tools">
+        <button class="tool search" aria-label="Search the handbook" aria-haspopup="dialog" id="search">
+          <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg> <span>Search</span><kbd>Ctrl K</kbd>
+        </button>
+        <a class="tool lang" href="zh-CN.html" lang="zh-CN" title="切换到简体中文" aria-label="切换到简体中文"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-lang"/></svg> 中文</a>
+        <button class="tool" id="theme" aria-label="Switch theme"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+        <a class="tool github" href="https://github.com/mysteriousmy/AwaConnect" aria-label="GitHub"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-github"/></svg> <span>GitHub</span></a>
+        <button class="tool burger" aria-label="Menu" aria-controls="navigation" aria-expanded="false"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-menu"/></svg> <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="product">
+      <div class="cosmos" aria-hidden="true"></div>
+      <div class="container">
+        <div class="stage">
+          <div class="intro">
+            <a class="news" href="https://github.com/mysteriousmy/AwaConnect/releases/tag/v0.2.2"><i></i><b>v0.2.2</b><span>What’s new</span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-next"/></svg></a>
+            <h1 id="product">AwaConnect</h1>
+            <p class="tagline">Remote access for your devices</p>
+            <p class="lead">Stream games from your PC or access your home NAS.<br> Pair two devices directly or host your own center.</p>
+            <div class="actions">
+              <a class="button primary" href="first-connection.html">Get started <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+              <a class="button secondary" href="downloads.html"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg> Download</a>
+            </div>
+            <div class="command"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> <code>git clone https://github.com/mysteriousmy/AwaConnect</code>
+              <button class="copy" aria-label="Copy Git command"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-copy"/></svg> <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-check"/></svg></button>
+            </div>
+          </div>
+          <div class="space" aria-hidden="true">
+            <div class="float">
+              <div class="tracks">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <ellipse cx="400" cy="270" rx="395" ry="125"/>
+                  <ellipse cx="400" cy="270" rx="359" ry="108"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <img fetchpriority="high" src="site/link.webp" width="1600" height="1280" alt="">
+              <div class="tracks front">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <path d="M5 270a395 125 0 0 0 790 0M41 270a359 108 0 0 0 718 0"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <b class="spark p1"></b><b class="spark p2"></b><b class="spark p3"></b>
+            </div>
+          </div>
+        </div>
+        <nav class="platforms" aria-label="Platforms">
+          <a class="scroll" href="#preview"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg> Explore</a>
+          <span class="desktop"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg> <a href="downloads.html#windows">Windows</a> · <a href="downloads.html#macos">macOS</a> · <a href="downloads.html#linux">Linux</a></span>
+          <a href="downloads.html#android"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg> Android</a>
+          <a href="downloads.html#openwrt"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg> OpenWrt</a>
+          <a href="downloads.html#cli"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> CLI</a>
+          <a href="downloads.html#center"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg> Server</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="showcase" id="preview" aria-labelledby="preview-title">
+      <div class="container">
+        <h2 id="preview-title">One network, all your devices</h2>
+        <p>Use a phone, a native desktop app or just a terminal.</p>
+        <div class="tabs" role="tablist" aria-label="Product screenshots">
+          <button role="tab" aria-selected="true" id="desk-tab" aria-controls="desk"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg> Desktop</button>
+          <button role="tab" aria-selected="false" id="phone-tab" aria-controls="phone"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg> Android</button>
+          <button role="tab" aria-selected="false" id="cli-tab" aria-controls="cli"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> CLI</button>
+          <button role="tab" aria-selected="false" id="router-tab" aria-controls="router"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg> OpenWrt</button>
+          <button role="tab" aria-selected="false" id="center-tab" aria-controls="center"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg> Center</button>
+        </div>
+
+        <div class="panels">
+          <div role="tabpanel" aria-labelledby="desk-tab" id="desk">
+            <div class="frame"><a class="zoom" href="images/dashboard.png"><img loading="lazy" width="1220" height="850" src="images/dashboard.png" alt="Desktop app with per-device connections and a traffic graph"></a></div>
+            <div class="note">
+              <h3>A native app for your desktop</h3>
+              <p>Check which devices are online, how much data they use and which connections go through a relay. The background service keeps running when you close the window.</p>
+              <a href="personal-mode.html">Personal mode <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="phone-tab" id="phone" hidden>
+            <div class="frame phones">
+              <a class="zoom" href="images/android-connected.png"><img loading="lazy" width="1080" height="2400" src="images/android-connected.png" alt="Paired Android device"></a>
+              <a class="zoom" href="images/android-stream.png"><img loading="lazy" width="1080" height="2400" src="images/android-stream.png" alt="Connect to a shared stream on Android"></a>
+            </div>
+            <div class="note">
+              <h3>Pair by scanning a code</h3>
+              <p>Scan an invitation for independent pairing. With a center, designate your phone as a manager to approve new computers by QR code.</p>
+              <a href="android.html">Android walkthrough <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="cli-tab" id="cli" hidden>
+            <div class="frame"><a class="zoom" href="images/cli-watch.png"><img loading="lazy" width="1188" height="498" src="images/cli-watch.png" alt="Monitor an active device from the terminal"></a></div>
+            <div class="note">
+              <h3>No desktop required</h3>
+              <p>Run awaconnect to open the menu. Pair a phone, share an app or use awaconnect watch to follow live traffic.</p>
+              <a href="command-line.html">Command line guide <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="router-tab" id="router" hidden>
+            <div class="frame"><a class="zoom" href="images/luci-home.png"><img loading="lazy" width="1030" height="760" src="images/luci-home.png" alt="AwaConnect in LuCI on an OpenWrt router"></a></div>
+            <div class="note">
+              <h3>Reach devices behind your router</h3>
+              <p>Use LuCI to manage the service. Share a single host or a subnet with trusted devices, even if both sites use the same addresses.</p>
+              <a href="openwrt.html">OpenWrt guide <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="center-tab" id="center" hidden>
+            <div class="frame"><a class="zoom" href="images/center-hero.png"><img loading="lazy" width="1360" height="900" src="images/center-hero.png" alt="Manage personal devices and access on the self-hosted center"></a></div>
+            <div class="note">
+              <h3>Your own control center</h3>
+              <p>Run the center on Windows or Linux. Approve devices, review shared services and manage relays from the built-in web console.</p>
+              <a href="self-hosting.html">Host a center <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <p class="preview-hint"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-expand"/></svg> Select a screenshot to enlarge it. The app UI is in Simplified Chinese.</p>
+      </div>
+    </section>
+    <section id="connections" class="paths container" aria-labelledby="paths-title">
+      <div class="path-copy">
+        <h2 id="paths-title">Direct first. Relay when needed.</h2>
+        <p>AwaConnect tries a direct QUIC connection first. When a network blocks it, a relay on your own center can carry the encrypted traffic.</p>
+        <div class="path-links">
+          <a href="troubleshooting.html">Check your connection <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/verification/ipv4-resilient.md">IPv4 lab results <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+        </div>
+        <div class="tip">
+          <b>Pairing without a center</b>
+          <p>With reachable IPv6 on both ends, scan the invitation and confirm the pairing code. On separate IPv4-only networks, send the response QR code or file back to the inviter. Pairing alone cannot guarantee a direct path.</p>
+        </div>
+      </div>
+      <div class="path-demo" data-path="direct">
+        <div class="segments" role="group" aria-label="Example data paths">
+          <button aria-pressed="true" data-route="direct">QUIC direct</button>
+          <button aria-pressed="false" data-route="relay">Via relay</button>
+        </div>
+        <div class="diagram" aria-hidden="true">
+          <svg class="lines" viewBox="0 0 520 244" fill="none">
+            <defs>
+              <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="currentColor"/></pattern>
+              <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="65" x2="455"><stop stop-color="var(--blue)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient>
+              <path id="p2p" d="M65 152H455"/>
+              <path id="relay" d="M65 152C128 152 143 66 260 66S392 152 455 152"/>
+            </defs>
+            <rect fill="url(#grid)" width="520" height="244" opacity=".16"/>
+            <g class="relay-wire"><use href="#relay"/><use href="#relay" class="lit"/><use href="#relay" class="packet"/></g>
+            <g class="direct-wire"><use href="#p2p"/><use href="#p2p" class="lit"/><use href="#p2p" class="packet"/></g>
+          </svg>
+          <div class="point start"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg><span>Phone</span></div>
+          <div class="point middle"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg><span>Your relay</span></div>
+          <div class="point end"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg><span>Home PC</span></div>
+        </div>
+        <p aria-live="polite">
+          <span class="direct-text">Direct path · Data flows between your devices.</span>
+          <span class="relay-text" hidden>Relay path · The relay forwards encrypted data.</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="guides container" id="guides" aria-labelledby="guides-title">
+      <div>
+        <h2 id="guides-title">What do you want to do?</h2>
+        <div>
+          <a href="guide.html">Handbook <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">Offline ZIP <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg></a>
+        </div>
+      </div>
+      <ol>
+        <li><a href="remote-access.html"><span>01</span><div><h3>Stream games from home</h3><p>Share Sunshine on your PC and add the local address to Moonlight.</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="personal-mode.html"><span>02</span><div><h3>Approve a new device with your phone</h3><p>Sign in on your computer and scan its QR code with your management phone.</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="advanced-mode.html"><span>03</span><div><h3>Access a NAS on an overlapping subnet</h3><p>Map your home NAS to a different local address and keep the original port.</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="system-service.html"><span>04</span><div><h3>Connect after a reboot</h3><p>Install the background service to make your PC reachable before sign-in.</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+      </ol>
+    </section>
+
+    <section class="start-box" aria-labelledby="start-title">
+      <div class="container">
+        <h2 id="start-title">Connect your first two devices</h2>
+        <p>Install AwaConnect on both devices. Try pairing on your home network first.</p>
+        <div class="actions">
+          <a class="button primary" href="downloads.html"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg> Download AwaConnect</a>
+          <a class="button secondary" href="docker.html">Deploy with Docker <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <div class="sitemap">
+        <div>
+          <a class="brand" href="#main"><img loading="lazy" src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+          <p>Connect your devices on your terms.</p>
+          <p class="credit">Native UI powered by <a href="https://awaui.com/">AwAUI <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></p>
+        </div>
+        <div><h3>Get started</h3>
+          <a href="downloads.html">Downloads</a>
+          <a href="first-connection.html">Scan and pair</a>
+          <a href="android.html">Android guide</a>
+          <a href="updates.html">Updates</a>
+        </div>
+        <div><h3>Self-host</h3>
+          <a href="self-hosting.html">Install the center</a>
+          <a href="docker.html">Docker Compose</a>
+          <a href="command-line.html">Command line</a>
+          <a href="openwrt.html">OpenWrt</a>
+        </div>
+        <div><h3>Project</h3>
+          <a href="https://github.com/mysteriousmy/AwaConnect">GitHub <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/releases">Release notes <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/SECURITY.md">Security <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/issues">Feedback <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+        </div>
+      </div>
+      <div class="base"><span>© 2026 AwaConnect</span><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/LICENSE">MITNC 1.0</a><a href="sitemap.xml">Sitemap</a><a href="#main">Back to top <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a></div>
+    </div>
+  </footer>
+
+  <dialog id="lookup" aria-label="Search documentation">
+    <form method="dialog"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+      <input type="search" autofocus autocomplete="off" aria-label="Search documentation" placeholder="Search guides and downloads…">
+      <button aria-label="Close"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+    </form>
+    <div class="results"></div>
+    <div class="footnote"><span>↑ ↓ Select · Enter Open</span> <a href="guide.html">All chapters <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a></div>
+  </dialog>
+  <dialog id="viewer" aria-label="Screenshot">
+    <form method="dialog"><button aria-label="Close"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></form>
+    <img alt="">
+  </dialog>
+  <span id="message" role="status"></span>
+</body>
+</html>

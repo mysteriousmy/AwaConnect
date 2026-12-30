@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN" data-home>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AwaConnect 官网 — 跨平台内网穿透、远程访问与虚拟组网</title>
+  <meta name="description" content="用 AwaConnect 从手机或电脑远程访问家里的电脑、NAS 和应用。支持独立配对、QUIC 直连、虚拟组网和自建中继。">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/zh-CN.html">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/zh-CN.html">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social-zh.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AwaConnect">
+  <meta property="og:title" content="AwaConnect — 跨平台内网穿透与虚拟组网">
+  <meta property="og:description" content="串流游戏、远程办公、访问 NAS。两台设备可以独立配对，也可以自建中心。">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:image:alt" content="AwaConnect — Windows, macOS, Linux, Android, OpenWrt">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "url": "https://mysteriousmy.github.io/AwaConnect/zh-CN.html",
+    "inLanguage": "zh-CN",
+    "name": "AwaConnect — 跨平台内网穿透与虚拟组网",
+    "mainEntity": {
+      "@type": "SoftwareApplication",
+      "@id": "https://mysteriousmy.github.io/AwaConnect/#software",
+      "name": "AwaConnect",
+      "url": "https://mysteriousmy.github.io/AwaConnect/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": ["Windows", "macOS", "Linux", "Android", "OpenWrt"],
+      "softwareVersion": "0.2.2",
+      "downloadUrl": "https://mysteriousmy.github.io/AwaConnect/downloads-zh-CN.html",
+      "screenshot": "https://mysteriousmy.github.io/AwaConnect/images/dashboard.png",
+      "license": "https://github.com/mysteriousmy/AwaConnect/blob/main/LICENSE",
+      "sameAs": "https://github.com/mysteriousmy/AwaConnect",
+      "isAccessibleForFree": true,
+      "subjectOf": {
+        "@type": "SoftwareSourceCode",
+        "name": "AwaConnect",
+        "codeRepository": "https://github.com/mysteriousmy/AwaConnect",
+        "programmingLanguage": ["C#", "Rust"]
+      }
+    }
+  }
+  </script>
+  <link rel="icon" href="awaconnect.svg" type="image/svg+xml">
+  <script src="site/theme.js"></script>
+  <link rel="stylesheet" href="site/home.css">
+  <script defer src="site/home.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <defs>
+      <g id="i-arrow"><path d="M4 12h16m-6-6 6 6-6 6"/></g>
+      <g id="i-open"><path d="M6 18 18 6m-11 0h11v11"/></g>
+      <g id="i-next"><path d="m9 5 7 7-7 7"/></g>
+      <g id="i-down"><path d="m5 9 7 7 7-7"/></g>
+      <g id="i-more"><path d="m6 5 6 6 6-6M6 12l6 6 6-6"/></g>
+      <g id="i-search"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></g>
+      <g id="i-lang"><path d="M2 5h12m-6-3v3m3.5.3C11 10 7 14 3 16m2-8c1 3 3 5 5.5 6.6M12 21l5-12 5 12m-8-4h6"/></g>
+      <g id="i-menu"><path d="M4 6h16M4 12h16M4 18h16"/></g>
+      <g id="i-close"><path d="m5 5 14 14M5 19 19 5"/></g>
+      <g id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></g>
+      <g id="i-copy"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1"/></g>
+      <g id="i-check"><path d="m4 13 5 5L20 6"/></g>
+      <g id="i-screen"><rect x="2" y="3" width="20" height="14" rx="2.4"/><path d="M12 17v4m-4 0h8"/></g>
+      <g id="i-phone"><rect x="5.5" y="1.8" width="13" height="20.4" rx="2.4"/><path d="M11 19h2"/></g>
+      <g id="i-server"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M6.5 6.5h.7m-.7 11h.7"/></g>
+      <g id="i-router"><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 13 4 3m14 10 2-10M6 16.5h.25m4 0h.25m4 0h.25"/></g>
+      <g id="i-terminal"><path d="m4 5 7 7-7 7m9 0h8"/></g>
+      <g id="i-expand"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></g>
+      <g id="i-book"><path d="M12 6C10 4 6 3 2 4v15c4-1 8 0 10 2 2-2 6-3 10-2V4c-4-1-8 0-10 2v15"/></g>
+      <g id="i-github"><path fill="currentColor" stroke="none" d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.56.1.77-.24.77-.54v-2.14c-3.16.69-3.83-1.34-3.83-1.34-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.14.08 1.75 1.19 1.75 1.19 1.01 1.73 2.66 1.23 3.31.94.1-.73.4-1.23.73-1.51-2.53-.29-5.19-1.27-5.19-5.64 0-1.24.44-2.26 1.17-3.06-.12-.29-.51-1.45.11-3.02 0 0 .96-.31 3.14 1.17 1.84-.51 3.86-.51 5.71 0 2.18-1.48 3.14-1.17 3.14-1.17.62 1.57.23 2.73.11 3.02a4.4 4.4 0 0 1 1.17 3.06c0 4.39-2.67 5.35-5.21 5.63.41.35.77 1.05.77 2.12v3.12c0 .3.2.65.78.54A11.4 11.4 0 0 0 12 .8Z"/></g>
+    </defs>
+  </svg>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="#main"><img src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+      <nav id="navigation" aria-label="主导航">
+        <a href="index-zh-CN.html">文档</a>
+        <a href="#preview">产品预览</a>
+        <a href="#connections">连接方式</a>
+        <a href="#guides">使用场景</a>
+        <a href="downloads-zh-CN.html">下载</a>
+        <details id="resources">
+          <summary>更多资源 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-down"/></svg></summary>
+          <div class="dropdown">
+            <a href="self-hosting-zh-CN.html">自建中心 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg></a>
+            <a href="docker-zh-CN.html">Docker Compose <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+            <a href="command-line-zh-CN.html">命令行 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg></a>
+            <a href="openwrt-zh-CN.html">OpenWrt <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg></a>
+            <a href="troubleshooting-zh-CN.html">常见问题 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-book"/></svg></a>
+            <a href="https://github.com/mysteriousmy/AwaConnect/issues">反馈问题 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          </div>
+        </details>
+      </nav>
+      <div class="tools">
+        <button class="tool search" aria-label="搜索使用手册" aria-haspopup="dialog" id="search">
+          <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg> <span>搜索</span><kbd>Ctrl K</kbd>
+        </button>
+        <a class="tool lang" href="index.html" lang="en" title="Switch to English" aria-label="Switch to English"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-lang"/></svg> EN</a>
+        <button class="tool" id="theme" aria-label="切换主题"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+        <a class="tool github" href="https://github.com/mysteriousmy/AwaConnect" aria-label="GitHub"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-github"/></svg> <span>GitHub</span></a>
+        <button class="tool burger" aria-label="菜单" aria-controls="navigation" aria-expanded="false"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-menu"/></svg> <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="product">
+      <div class="cosmos" aria-hidden="true"></div>
+      <div class="container">
+        <div class="stage">
+          <div class="intro">
+            <a class="news" href="https://github.com/mysteriousmy/AwaConnect/releases/tag/v0.2.2"><i></i><b>v0.2.2</b><span>查看版本更新</span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-next"/></svg></a>
+            <h1 id="product">AwaConnect</h1>
+            <p class="tagline">跨平台内网穿透与虚拟组网</p>
+            <p class="lead">在外用手机串流家里的电脑，或在公司访问家里的 NAS。<br> 两台设备可以独立配对，也可以自建中心管理多台设备。</p>
+            <div class="actions">
+              <a class="button primary" href="first-connection-zh-CN.html">快速开始 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+              <a class="button secondary" href="downloads-zh-CN.html"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg> 下载客户端</a>
+            </div>
+            <div class="command"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> <code>git clone https://github.com/mysteriousmy/AwaConnect</code>
+              <button class="copy" aria-label="复制 Git 命令"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-copy"/></svg> <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-check"/></svg></button>
+            </div>
+          </div>
+          <div class="space" aria-hidden="true">
+            <div class="float">
+              <div class="tracks">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <ellipse cx="400" cy="270" rx="395" ry="125"/>
+                  <ellipse cx="400" cy="270" rx="359" ry="108"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <img fetchpriority="high" src="site/link.webp" width="1600" height="1280" alt="">
+              <div class="tracks front">
+                <svg viewBox="0 0 800 540" fill="none">
+                  <path d="M5 270a395 125 0 0 0 790 0M41 270a359 108 0 0 0 718 0"/>
+                </svg>
+                <span class="satellite s1"></span><span class="satellite s2"></span>
+              </div>
+              <b class="spark p1"></b><b class="spark p2"></b><b class="spark p3"></b>
+            </div>
+          </div>
+        </div>
+        <nav class="platforms" aria-label="支持平台">
+          <a class="scroll" href="#preview"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg> 向下探索</a>
+          <span class="desktop"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg> <a href="downloads-zh-CN.html#windows">Windows</a> · <a href="downloads-zh-CN.html#macos">macOS</a> · <a href="downloads-zh-CN.html#linux">Linux</a></span>
+          <a href="downloads-zh-CN.html#android"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg> Android</a>
+          <a href="downloads-zh-CN.html#openwrt"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg> OpenWrt</a>
+          <a href="downloads-zh-CN.html#cli"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> CLI</a>
+          <a href="downloads-zh-CN.html#center"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg> 自建中心</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="showcase" id="preview" aria-labelledby="preview-title">
+      <div class="container">
+        <h2 id="preview-title">一张网络，连起你的设备</h2>
+        <p>手机、桌面和命令行可以混用，关掉桌面窗口也能保持连接。</p>
+        <div class="tabs" role="tablist" aria-label="产品截图">
+          <button role="tab" aria-selected="true" id="desk-tab" aria-controls="desk"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg> 桌面端</button>
+          <button role="tab" aria-selected="false" id="phone-tab" aria-controls="phone"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg> Android</button>
+          <button role="tab" aria-selected="false" id="cli-tab" aria-controls="cli"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-terminal"/></svg> CLI</button>
+          <button role="tab" aria-selected="false" id="router-tab" aria-controls="router"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-router"/></svg> OpenWrt</button>
+          <button role="tab" aria-selected="false" id="center-tab" aria-controls="center"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg> 中心</button>
+        </div>
+
+        <div class="panels">
+          <div role="tabpanel" aria-labelledby="desk-tab" id="desk">
+            <div class="frame"><a class="zoom" href="images/dashboard.png"><img loading="lazy" width="1220" height="850" src="images/dashboard.png" alt="桌面客户端显示流量图和每台设备的连接路径"></a></div>
+            <div class="note">
+              <h3>原生桌面客户端</h3>
+              <p>用 AwAUI 构建的原生界面。在设备列表查看连接路径和实时流量，后台服务独立运行。</p>
+              <a href="personal-mode-zh-CN.html">个人模式教程 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="phone-tab" id="phone" hidden>
+            <div class="frame phones">
+              <a class="zoom" href="images/android-connected.png"><img loading="lazy" width="1080" height="2400" src="images/android-connected.png" alt="安卓端已配对设备"></a>
+              <a class="zoom" href="images/android-stream.png"><img loading="lazy" width="1080" height="2400" src="images/android-stream.png" alt="安卓端连接共享的串流服务"></a>
+            </div>
+            <div class="note">
+              <h3>手机扫码，连回电脑</h3>
+              <p>手机扫描电脑上的邀请，核对后独立配对。使用中心时，把手机设为管理设备，添加新电脑也能扫码确认。</p>
+              <a href="android-zh-CN.html">安卓图文教程 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="cli-tab" id="cli" hidden>
+            <div class="frame"><a class="zoom" href="images/cli-watch.png"><img loading="lazy" width="1188" height="498" src="images/cli-watch.png" alt="终端监测设备的实时流量与延迟"></a></div>
+            <div class="note">
+              <h3>一台终端就够了</h3>
+              <p>直接执行 awaconnect 打开交互菜单。给手机出配对码、共享应用，或用 awaconnect watch 监测实时流量。</p>
+              <a href="command-line-zh-CN.html">命令行教程 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="router-tab" id="router" hidden>
+            <div class="frame"><a class="zoom" href="images/luci-home-zh.png"><img loading="lazy" width="1030" height="760" src="images/luci-home-zh.png" alt="OpenWrt 路由器上的 LuCI 管理页面"></a></div>
+            <div class="note">
+              <h3>让路由器接入家庭网络</h3>
+              <p>在 LuCI 里管理后台和开机启动。只共享一台 NAS，或共享整个网段，两端网段相同也能用虚拟 IP 访问。</p>
+              <a href="openwrt-zh-CN.html">OpenWrt 教程 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="center-tab" id="center" hidden>
+            <div class="frame"><a class="zoom" href="images/center-hero.png"><img loading="lazy" width="1360" height="900" src="images/center-hero.png" alt="自建中心管理个人设备和应用授权"></a></div>
+            <div class="note">
+              <h3>自己的设备，自己管理</h3>
+              <p>在 Windows 或 Linux 部署中心，通过内置的网页后台审批设备、查看共享授权和管理中继。</p>
+              <a href="self-hosting-zh-CN.html">部署中心 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <p class="preview-hint"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-expand"/></svg> 点击截图放大查看</p>
+      </div>
+    </section>
+    <section id="connections" class="paths container" aria-labelledby="paths-title">
+      <div class="path-copy">
+        <h2 id="paths-title">优先直连，必要时中继</h2>
+        <p>自动模式优先尝试 QUIC 直连。遇到难以穿透的网络，可以让自建中心通过 QUIC 或 HTTP/2 转发加密流量。</p>
+        <div class="path-links">
+          <a href="troubleshooting-zh-CN.html">判断连接路径 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/verification/ipv4-resilient.md">IPv4 穿透实测 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+        </div>
+        <div class="tip">
+          <b>无需中心也能配对</b>
+          <p>两端 IPv6 互通时，扫码发起请求，核对配对码即可。纯 IPv4 跨网时，先把应答二维码或文件发回邀请端。配对后能否直连仍取决于网络。</p>
+        </div>
+      </div>
+      <div class="path-demo" data-path="direct">
+        <div class="segments" role="group" aria-label="连接路径示意">
+          <button aria-pressed="true" data-route="direct">QUIC 直连</button>
+          <button aria-pressed="false" data-route="relay">通过中继</button>
+        </div>
+        <div class="diagram" aria-hidden="true">
+          <svg class="lines" viewBox="0 0 520 244" fill="none">
+            <defs>
+              <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="currentColor"/></pattern>
+              <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="65" x2="455"><stop stop-color="var(--blue)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient>
+              <path id="p2p" d="M65 152H455"/>
+              <path id="relay" d="M65 152C128 152 143 66 260 66S392 152 455 152"/>
+            </defs>
+            <rect fill="url(#grid)" width="520" height="244" opacity=".16"/>
+            <g class="relay-wire"><use href="#relay"/><use href="#relay" class="lit"/><use href="#relay" class="packet"/></g>
+            <g class="direct-wire"><use href="#p2p"/><use href="#p2p" class="lit"/><use href="#p2p" class="packet"/></g>
+          </svg>
+          <div class="point start"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-phone"/></svg><span>手机</span></div>
+          <div class="point middle"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-server"/></svg><span>自建中继</span></div>
+          <div class="point end"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-screen"/></svg><span>家中电脑</span></div>
+        </div>
+        <p aria-live="polite">
+          <span class="direct-text">直连示意 · 数据在两台设备之间直接传输</span>
+          <span class="relay-text" hidden>中继示意 · 中继节点转发加密数据</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="guides container" id="guides" aria-labelledby="guides-title">
+      <div>
+        <h2 id="guides-title">从你的使用场景开始</h2>
+        <div>
+          <a href="index-zh-CN.html">图文手册 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/archive/refs/heads/gh-pages.zip">离线手册 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg></a>
+        </div>
+      </div>
+      <ol>
+        <li><a href="remote-access-zh-CN.html"><span>01</span><div><h3>在外用手机串流家里的电脑</h3><p>电脑共享 Sunshine，手机连接后在 Moonlight 里添加本机入口。</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="personal-mode-zh-CN.html"><span>02</span><div><h3>用管理手机批准新电脑</h3><p>电脑登录设备账号，用管理手机扫码确认加入，省去手输确认码。</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="advanced-mode-zh-CN.html"><span>03</span><div><h3>家里和公司网段相同，怎么访问 NAS？</h3><p>通过 Linux 或 OpenWrt 网关给远端主机分配独立虚拟 IP，端口保持不变。</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+        <li><a href="system-service-zh-CN.html"><span>04</span><div><h3>电脑重启后也能远程访问</h3><p>安装系统服务，开机后无需登录桌面即可运行设备后台。</p></div><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></li>
+      </ol>
+    </section>
+
+    <section class="start-box" aria-labelledby="start-title">
+      <div class="container">
+        <h2 id="start-title">从两台设备开始</h2>
+        <p>在两端安装 AwaConnect，先在同一个家庭网络下试试独立配对。</p>
+        <div class="actions">
+          <a class="button primary" href="downloads-zh-CN.html"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-download"/></svg> 下载 AwaConnect</a>
+          <a class="button secondary" href="docker-zh-CN.html">用 Docker 自建中心 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <div class="sitemap">
+        <div>
+          <a class="brand" href="#main"><img loading="lazy" src="awaconnect.svg" width="30" height="30" alt="">AwaConnect</a>
+          <p>跨平台内网穿透与虚拟组网</p>
+          <p class="credit">原生界面基于 <a href="https://awaui.com/">AwAUI <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a></p>
+        </div>
+        <div><h3>开始使用</h3>
+          <a href="downloads-zh-CN.html">下载与校验</a>
+          <a href="first-connection-zh-CN.html">扫码配对</a>
+          <a href="android-zh-CN.html">安卓手机实操</a>
+          <a href="updates-zh-CN.html">版本更新</a>
+        </div>
+        <div><h3>自托管</h3>
+          <a href="self-hosting-zh-CN.html">部署中心</a>
+          <a href="docker-zh-CN.html">Docker Compose</a>
+          <a href="command-line-zh-CN.html">命令行</a>
+          <a href="openwrt-zh-CN.html">OpenWrt</a>
+        </div>
+        <div><h3>项目</h3>
+          <a href="https://github.com/mysteriousmy/AwaConnect">GitHub <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/releases">更新记录 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/SECURITY.md">安全说明 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+          <a href="https://github.com/mysteriousmy/AwaConnect/issues">问题反馈 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"/></svg></a>
+        </div>
+      </div>
+      <div class="base"><span>© 2026 AwaConnect</span><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/LICENSE">MITNC 1.0</a><a href="sitemap.xml">站点地图</a><a href="#main">返回顶部 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a></div>
+    </div>
+  </footer>
+
+  <dialog id="lookup" aria-label="搜索文档">
+    <form method="dialog"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+      <input type="search" autofocus autocomplete="off" aria-label="搜索文档" placeholder="搜索教程、下载、常见问题…">
+      <button aria-label="关闭"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+    </form>
+    <div class="results"></div>
+    <div class="footnote"><span>↑ ↓ 选择 · 回车打开</span> <a href="index-zh-CN.html">全部章节 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a></div>
+  </dialog>
+  <dialog id="viewer" aria-label="截图">
+    <form method="dialog"><button aria-label="关闭"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></form>
+    <img alt="">
+  </dialog>
+  <span id="message" role="status"></span>
+</body>
+</html>

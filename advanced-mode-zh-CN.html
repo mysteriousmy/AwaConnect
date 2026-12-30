@@ -1,13 +1,30 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="高级模式、虚拟组网和点对网 · 连接你的设备，共享应用。">
+<meta name="description" content="在 AwaConnect 高级模式设置虚拟组网和网关路由。两端网段重叠时，为远端主机分配独立虚拟 IP。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="高级模式、虚拟组网和点对网 · AwaConnect">
+<meta property="og:description" content="在 AwaConnect 高级模式设置虚拟组网和网关路由。两端网段重叠时，为远端主机分配独立虚拟 IP。">
+<meta property="og:site_name" content="AwaConnect">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
-<title>高级模式、虚拟组网和点对网 · AwaConnect</title><link rel="icon" href="awaconnect.svg"><link rel="stylesheet" href="manual.css">
+<link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/advanced-mode-zh-CN.html">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/advanced-mode.html">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/advanced-mode-zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/advanced-mode.html">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/advanced-mode-zh-CN.html">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social-zh.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<title>高级模式、虚拟组网和点对网 · AwaConnect</title><link rel="icon" href="awaconnect.svg">
+<script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
 <script src="manual.js" defer></script></head>
 <body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
-<a class="logo" href="index-zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
-<span class="crumb">使用手册</span><a class="lang" lang="en" href="advanced-mode.html">English</a>
+<a class="logo" href="zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<a class="crumb" href="index-zh-CN.html">使用手册</a><a class="lang" lang="en" href="advanced-mode.html">English</a>
+<button type="button" id="theme" aria-label="切换主题"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
