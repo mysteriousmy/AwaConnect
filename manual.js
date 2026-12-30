@@ -41,6 +41,17 @@ all('pre').forEach(pre=>{
   }
   section.append(pre,button)
 })
+// Only include a table or code sample in tab order when it actually scrolls.
+const panels=all('article pre,article .matrix')
+function scrollFocus(el){
+  if(el.scrollWidth>el.clientWidth)el.tabIndex=0
+  else el.removeAttribute('tabindex')
+}
+panels.forEach(scrollFocus)
+if('ResizeObserver' in window){
+  const resizes=new ResizeObserver(entries=>entries.forEach(entry=>scrollFocus(entry.target)))
+  panels.forEach(panel=>resizes.observe(panel))
+}
 const heads=all('article h2'), anchors=all('aside a[href^="#"]')
 function position(){
   const current=heads.filter(h=>h.getBoundingClientRect().top<145).at(-1)||heads[0]

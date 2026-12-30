@@ -19,7 +19,8 @@
 <title>在终端配对、串流和组网 · AwaConnect</title><link rel="icon" href="awaconnect.svg">
 <script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
 <script src="manual.js" defer></script></head>
-<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<body><a class="skip" href="#chapter">跳到正文</a>
+<header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
 <a class="logo" href="zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
 <a class="crumb" href="index-zh-CN.html">使用手册</a><a class="lang" lang="en" href="command-line.html">English</a>
 <button type="button" id="theme" aria-label="切换主题"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -27,9 +28,9 @@
 <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
-<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 08</div>
+<div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 08</div>
 <h1>在终端配对、串流和组网</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 <code>Alpha</code> 表示家中电脑，<code>Bravo</code> 表示访问端。截图来自 v0.2.1 的两台临时测试设备，请替换设备名、配对码和指纹。</p>
 <h2 id="-打开菜单或直接敲命令">① 打开菜单或直接敲命令</h2>
 <p><a href="downloads-zh-CN.html">下载</a>对应系统的 <strong>CLI 独立包</strong>，解压到固定目录。Linux、macOS 在该目录运行 <code>./awaconnect</code>，Windows PowerShell 运行 <code>.\awaconnect.exe</code>。桌面包可用 <code>agent</code> 目录中的同名程序，macOS 在 <code>AwaConnect.app/Contents/Helpers/</code>。下面假定已加入 PATH。<a href="openwrt-zh-CN.html">OpenWrt</a> 用 <code>awactl</code>，服务交给 procd 管理。</p>
@@ -122,5 +123,5 @@ awaconnect network up Servers
 </article><div class="pager"><div><small>上一篇</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div>
 <div><small>下一篇 →</small><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#-打开菜单或直接敲命令">① 打开菜单或直接敲命令</a><a href="#-扫码后直接发送请求">② 扫码后直接发送请求</a><a href="#-只有-ipv4-时回传应答">③ 只有 IPv4 时回传应答</a><a href="#-只给-bravo-开放-moonlight">④ 只给 Bravo 开放 Moonlight</a><a href="#-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</a><a href="#-启动已添加的虚拟网络">⑥ 启动已添加的虚拟网络</a><a href="#用管理手机批准电脑">用管理手机批准电脑</a><a href="#更新与排错">更新与排错</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
+<aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#-打开菜单或直接敲命令">① 打开菜单或直接敲命令</a><a href="#-扫码后直接发送请求">② 扫码后直接发送请求</a><a href="#-只有-ipv4-时回传应答">③ 只有 IPv4 时回传应答</a><a href="#-只给-bravo-开放-moonlight">④ 只给 Bravo 开放 Moonlight</a><a href="#-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</a><a href="#-启动已添加的虚拟网络">⑥ 启动已添加的虚拟网络</a><a href="#用管理手机批准电脑">用管理手机批准电脑</a><a href="#更新与排错">更新与排错</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

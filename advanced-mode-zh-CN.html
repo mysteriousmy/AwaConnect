@@ -19,7 +19,8 @@
 <title>高级模式、虚拟组网和点对网 · AwaConnect</title><link rel="icon" href="awaconnect.svg">
 <script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
 <script src="manual.js" defer></script></head>
-<body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<body><a class="skip" href="#chapter">跳到正文</a>
+<header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
 <a class="logo" href="zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
 <a class="crumb" href="index-zh-CN.html">使用手册</a><a class="lang" lang="en" href="advanced-mode.html">English</a>
 <button type="button" id="theme" aria-label="切换主题"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -27,9 +28,9 @@
 <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
-<div class="shell"><nav id="topics"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><h4>使用指南</h4><a href="index-zh-CN.html"><span>00</span>使用手册</a><h4>连接设备</h4><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><h4>实际使用</h4><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html" aria-current="page"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><h4>日常维护</h4><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 07</div>
+<div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html" aria-current="page"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 07</div>
 <h1>高级模式、虚拟组网和点对网</h1><p>需要来宾接入、逐台互信、自定义端口或细粒度组网时使用高级模式。设置中的「个人模式」开关改变操作界面并保留原有授权。「切换网络」会换用另一套身份，当前连接会关闭。</p>
 <h2 id="1-邀请一台来宾设备">1. 邀请一台来宾设备</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="中心的邀请、查看中继和系统设置入口" /></figure>
@@ -179,5 +180,5 @@
 </article><div class="pager"><div><small>上一篇</small><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a></div>
 <div><small>下一篇 →</small><a href="command-line-zh-CN.html"><span>08</span>命令行</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside><h4>本页目录</h4><a href="#1-邀请一台来宾设备">1. 邀请一台来宾设备</a><a href="#2-发布或连接一款应用">2. 发布或连接一款应用</a><a href="#3-一台电脑和两部手机谁能访问谁">3. 一台电脑和两部手机，谁能访问谁</a><a href="#4-手机访问家庭-nas-或另一个内网">4. 手机访问家庭 NAS 或另一个内网</a><a href="#5-双栈局域网发现和出口">5. 双栈、局域网发现和出口</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">Markdown ↗</a></aside></div>
+<aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#1-邀请一台来宾设备">1. 邀请一台来宾设备</a><a href="#2-发布或连接一款应用">2. 发布或连接一款应用</a><a href="#3-一台电脑和两部手机谁能访问谁">3. 一台电脑和两部手机，谁能访问谁</a><a href="#4-手机访问家庭-nas-或另一个内网">4. 手机访问家庭 NAS 或另一个内网</a><a href="#5-双栈局域网发现和出口">5. 双栈、局域网发现和出口</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>
