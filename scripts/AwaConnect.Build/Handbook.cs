@@ -224,7 +224,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
                 "System-service" => Say("Maintain", "日常维护"),
                 _ => ""
             };
-            string header = group && section != "" ? $"<h4>{section}</h4>" : "";
+            string header = group && section != "" ? $"<div class=\"nav-label\">{section}</div>" : "";
             string current = position == index ? " aria-current=\"page\"" : "";
             return $"{header}<a href=\"{Page(row.Slug)}\"{current}><span>{index:D2}</span>{HtmlEncode(Say(row.English, row.Chinese))}</a>";
         }
@@ -254,19 +254,20 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             <title>{title} · AwaConnect</title><link rel="icon" href="awaconnect.svg">
             <script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
             <script src="manual.js" defer></script></head>
-            <body><header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="{Say("Menu", "菜单")}">☰</button>
+            <body><a class="skip" href="#chapter">{Say("Skip to chapter", "跳到正文")}</a>
+            <header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="{Say("Menu", "菜单")}">☰</button>
             <a class="logo" href="{Home}"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
             <a class="crumb" href="{Page("Home")}">{Say("Handbook", "使用手册")}</a><a class="lang" lang="{other}" href="{FileName(slug, !chinese)}">{Say("简体中文", "English")}</a>
             <button type="button" id="theme" aria-label="{Say("Switch theme", "切换主题")}">{ThemeIcons}</button>
             <a class="repo" href="{Repository}">GitHub ↗</a><a class="get" href="{Page("Downloads")}">{Say("Download", "下载")}</a>
             </div></header>
-            <div class="shell"><nav id="topics"><input type="search" aria-label="{search}" placeholder="{search}">
+            <div class="shell"><nav id="topics" aria-label="{Say("Chapters", "手册章节")}"><input type="search" aria-label="{search}" placeholder="{search}">
             <div id="links">{sidebar}</div><div class="results" hidden></div></nav>
-            <main><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v{VersionName} <span>/</span> {position:D2}</div>
+            <main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v{VersionName} <span>/</span> {position:D2}</div>
             <h1>{title}</h1>{hero}{content}</article><div class="pager"><div>{previous}</div>
             <div><small>{Say("Next", "下一篇")} →</small>{Topic((position + 1) % Topics.Length)}</div></div>
             <footer><a href="{doc.Link}">{source} ↗</a><a href="#">{Say("Back to top", "回到顶部")} ↑</a></footer></main>
-            <aside><h4>{Say("On this page", "本页目录")}</h4>{rail}<a class="source" href="{doc.Link}">{(slug == "Downloads" ? Say("Release", "发布说明") : "Markdown")} ↗</a></aside></div>
+            <aside aria-labelledby="contents"><div class="nav-label" id="contents">{Say("On this page", "本页目录")}</div>{rail}<a class="source" href="{doc.Link}">{(slug == "Downloads" ? Say("Release", "发布说明") : "Markdown")} ↗</a></aside></div>
             <dialog aria-label="{Say("Screenshot", "截图")}"><button id="close" aria-label="{Say("Close", "关闭")}">×</button><img alt=""></dialog></body></html>
             """;
     }
