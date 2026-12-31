@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -9,6 +10,7 @@ if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
 if (args is not [var profile] || !Path.IsPathFullyQualified(profile) || Directory.Exists(profile))
     throw new ArgumentException("Expected a fresh, absolute profile path.");
 
+await CheckCapturedStartup(profile + " cli");
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
 Console.WriteLine($"Windows token owner differs from account: {identity.Owner != identity.User}");
@@ -42,6 +44,39 @@ if (identity.Owner != identity.User)
     var accepted = other.WaitForConnectionAsync(timeout.Token);
     await ExpectDenied(ipc with { Pipe = name, Pid = Environment.ProcessId });
     await accepted;
+}
+
+// Capturing CLI output must not wait for the background agent to exit.
+static async Task CheckCapturedStartup(string data)
+{
+    string exe = Path.Combine(AppContext.BaseDirectory, "agent", "awaconnect.exe");
+    Process Launch(string command, bool capture) => Process.Start(new ProcessStartInfo(exe)
+    {
+        ArgumentList = { "--data", data, "--json", command },
+        UseShellExecute = false,
+        RedirectStandardOutput = capture,
+        RedirectStandardError = capture
+    }) ?? throw new InvalidOperationException("Could not launch CLI");
+
+    using var start = Launch("start", true);
+    try
+    {
+        var output = start.StandardOutput.ReadToEndAsync();
+        var errors = start.StandardError.ReadToEndAsync();
+        await Task.WhenAll(start.WaitForExitAsync(), output, errors).WaitAsync(TimeSpan.FromSeconds(25));
+        using var result = JsonDocument.Parse(await output);
+        if (start.ExitCode != 0 || !result.RootElement.GetProperty("ok").GetBoolean())
+            throw new InvalidOperationException("Captured start failed.");
+    }
+    finally
+    {
+        if (File.Exists(Path.Combine(data, "ipc.dpapi")))
+        {
+            using var stop = Launch("stop", false);
+            await stop.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));
+            if (stop.ExitCode != 0) throw new InvalidOperationException("Could not stop test agent.");
+        }
+    }
 }
 
 async Task ExpectDenied(Ipc mismatch)

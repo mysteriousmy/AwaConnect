@@ -2,7 +2,7 @@
 
 [简体中文](Command-line-zh-CN.md) · [Handbook](Home.md) · [Download](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-You can use a headless computer with an Android phone, or run the CLI on both computers. This guide calls the home computer `Alpha` and the device accessing it `Bravo`. The screenshots use temporary v0.2.1 test profiles. Use your own device names, pairing codes and fingerprints.
+You can use a headless computer with an Android phone, or run the CLI on both computers. This guide calls the home computer `Alpha` and the device accessing it `Bravo`. The screenshots use temporary profiles. The multi-subnet menu shows v0.2.3. Use your own device names, pairing codes and fingerprints.
 
 ## ① Open the menu
 
@@ -11,6 +11,13 @@ You can use a headless computer with an Android phone, or run the CLI on both co
 ```bash
 awaconnect start --name Alpha
 awaconnect
+```
+
+In Windows PowerShell, run this from the directory containing `awaconnect.exe` to start the agent and print its version. The agent keeps running when the command returns.
+
+```powershell
+$agent = .\awaconnect.exe start --json | ConvertFrom-Json
+$agent.data.version
 ```
 
 ![① Select Pair & sign in with the arrow keys, then press Enter](images/cli-menu.png)

@@ -455,7 +455,9 @@ pub(super) async fn start(root: &Path, name: Option<String>) -> Result<Value> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
+        // NUL redirects stdio, but a captured parent pipe can still be an
+        // inheritable handle. Let PowerShell see EOF as soon as start exits.
+        command.creation_flags(0x08000000).inherit_handles(false);
     }
     let mut child = command.spawn().context("agent_unavailable")?;
     for _ in 0..120 {

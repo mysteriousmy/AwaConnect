@@ -6,7 +6,7 @@
 
 ## 交互终端速查
 
-[六张实拍图解](wiki/Command-line-zh-CN.md)演示配对、串流与网卡操作。v0.2.1 起，直接运行 `awaconnect` 或 `awaconnect menu` 打开菜单。用 ↑ ↓ 或 j / k 选择，按回车执行，Esc 或 q 返回。首次使用可按提示启动设备服务。只有输入和输出都连接交互终端才会自动进入菜单。重定向、管道、`TERM=dumb` 或 `--json` 保持原来的 `ls` 行为。脚本建议显式写命令。
+[图文示例](wiki/Command-line-zh-CN.md)演示配对、串流与网卡操作。v0.2.1 起，直接运行 `awaconnect` 或 `awaconnect menu` 打开菜单。用 ↑ ↓ 或 j / k 选择，按回车执行，Esc 或 q 返回。首次使用可按提示启动设备服务。只有输入和输出都连接交互终端才会自动进入菜单。重定向、管道、`TERM=dumb` 或 `--json` 保持原来的 `ls` 行为。脚本建议显式写命令。
 
 菜单支持 Alacritty 的普通和应用光标模式。Tab / Shift+Tab 向下或向上移动，Home / End 定位首尾，Page Up / Page Down 翻页。数字键只移动选中行，`0` 对应第 10 项，仍需按回车确认。
 

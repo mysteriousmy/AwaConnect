@@ -2,7 +2,7 @@
 
 [English](Command-line.md) · [使用手册](Home-zh-CN.md) · [下载](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 `Alpha` 表示家中电脑，`Bravo` 表示访问端。截图来自 v0.2.1 的两台临时测试设备，请替换设备名、配对码和指纹。
+家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 `Alpha` 表示家中电脑，`Bravo` 表示访问端。操作截图来自临时测试设备，多网段菜单使用 v0.2.3，请替换设备名、配对码和指纹。
 
 ## ① 打开菜单或直接敲命令
 
@@ -11,6 +11,13 @@
 ```bash
 awaconnect start --name Alpha
 awaconnect
+```
+
+在 Windows PowerShell 里，也可以进入包含 `awaconnect.exe` 的目录，启动后台并读取版本号。命令返回后，后台保持运行。
+
+```powershell
+$agent = .\awaconnect.exe start --json | ConvertFrom-Json
+$agent.data.version
 ```
 
 ![① 在交互菜单里用方向键选中「配对与账号」，按回车进入](images/cli-menu.png)
