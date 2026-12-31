@@ -167,6 +167,7 @@ awaconnect network up Servers
 ## 更新与排错
 
 - `awaconnect update --check` 查看正式版变化，`awaconnect update` 有新版时可确认下载。替换前按[更新指南](Updates-zh-CN.md)独立验签。
+- 在 Linux 或 macOS 上自定义 `--data` 后，如果 `awaconnect start` 失败，请用同一路径前台执行 `awaconnect run` 查看原因。若提示数据目录无效，检查权限及 Unix 套接字路径长度。新建配置时选择较短的私有目录，给 `control.sock` 留出空间。
 - `active_invite` 表示已有邀请。用 `pair-wait` 继续，或用 `cancel-pair` 主动取消。`no_candidates` 时先执行 `awaconnect diagnose` 检查地址，试用同一可信局域网。
 - 使用中心或支持协调的辅助节点时，`awaconnect paths --traversal-retries 2` 设置额外协调次数，可选 0 到 4 次。`awaconnect nat --json` 可查看[探测结果](../cli.md#查看中心模式的-ipv4-打洞过程)。
 - `awaconnect -h` 看快捷操作，`awaconnect --help` 看全部命令。更多示例见[脚本和高级命令](../cli.md)与[开机服务、登录自启和防火墙](System-service-zh-CN.md)。

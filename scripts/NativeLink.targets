@@ -43,6 +43,10 @@
       <_AppleSwift Include="CoreFoundation;Darwin;Dispatch;IOKit;ObjectiveC;XPC;_Builtin_float;_errno;_math;_signal;_stdio;_time;sys_time;unistd" />
       <_AppleFlag Include="-arch $(_AppleArch) -platform_version macos 15.0 15.0 -pie -adhoc_codesign" />
       <_AppleFlag Include="-Z -dead_strip -dead_strip_dylibs -x -S" />
+      <!-- On Intel the runtime's write barriers have several labels at the
+           same address. ld64.lld can discard the code-bearing ESI labels
+           while keeping their zero-length aliases. Root both bodies. -->
+      <_AppleFlag Condition="'$(_AppleArch)' == 'x86_64'" Include="-u _RhpAssignRefESI -u _RhpCheckedAssignRefESI" />
       <_AppleFlag Include="-L&quot;$(ZigPath)/lib/libc/darwin&quot;" />
       <_AppleFlag Include="-L&quot;$(SysRoot)/usr/lib&quot; -L&quot;$(SysRoot)/usr/lib/swift&quot; -F&quot;$(SysRoot)/System/Library/Frameworks&quot;" />
       <_AppleFlag Include="-exported_symbols_list &quot;$(ExportsFile)&quot;" />

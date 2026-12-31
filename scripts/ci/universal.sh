@@ -22,8 +22,8 @@ for file in Contents/MacOS/AwaConnect Contents/Helpers/awaconnect; do
 done
 codesign --force --timestamp=none --sign - "$universal/$app"
 codesign --verify --deep --strict "$universal/$app"
-"$universal/$app/Contents/Helpers/awaconnect" --version
-"$universal/$app/Contents/MacOS/AwaConnect" --version
+bash ../../scripts/ci/test-macos.sh "$universal/$app/Contents/Helpers/awaconnect" \
+    "$universal/$app/Contents/MacOS/AwaConnect" "$(uname -m)"
 ditto -c -k --keepParent --norsrc "$universal" "$out/$universal.zip"
 mkdir dmg-root
 cp -R "$universal/$app" dmg-root/

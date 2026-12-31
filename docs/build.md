@@ -91,7 +91,7 @@ for rid in linux-arm64 win-x64 win-arm64 osx-x64 osx-arm64; do
 done
 ```
 
-Linux 桌面和 Agent 的交叉链接目标为 glibc 2.27。`scripts/awa check-compat` 从解压后的实际程序检查引用版本，`scripts/test-bionic.sh` 在 Ubuntu 18.04 镜像运行启动检查。中心使用静态 musl。macOS 由 AotAnywhere 链接存根生成 Mach-O，GitHub Actions 在 macOS 上合并通用程序并进行临时签名。运行仍受 CPU、窗口后端、系统库和驱动限制。
+Linux 桌面和 Agent 的交叉链接目标为 glibc 2.27。`scripts/awa check-compat` 从解压后的实际程序检查引用版本，`scripts/test-bionic.sh` 在 Ubuntu 18.04 镜像运行启动检查。中心使用静态 musl。macOS 由 AotAnywhere 链接存根生成 Mach-O，GitHub Actions 在 macOS 上合并通用程序并进行临时签名。Intel 目标需保留原生运行时写屏障的两个 `ESI` 入口。更新工具链时请在 Intel Mac 上用 `bash scripts/ci/test-macos.sh artifacts/osx-x64/agent/awaconnect artifacts/osx-x64/desktop/AwaConnect x86_64` 检查程序和本地服务。运行仍受 CPU、窗口后端、系统库和驱动限制。
 
 上面的通用 Windows 构建适用于现代系统。客户端正式版 x64 采用[兼容构建](../scripts/ci/build-windows.ps1)，配套 VS C++ 工具与 SDK、`x86_64-win7-windows-msvc` 标准库、[兼容链接设置](../scripts/WindowsCompatibility.targets)、YY-Thunks 和 VC-LTL5。Linux 构建机也可将 `AWA_WINDOWS_SDK` 指向已取得许可的 xwin SDK 目录并执行 `scripts/build-win7.sh`。Windows ARM64 继续使用现代目标。
 

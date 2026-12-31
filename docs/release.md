@@ -107,7 +107,7 @@ scripts/awa release rotate --state "$state" \
 
 [发行工作流](../.github/workflows/release.yml) 在 main 上手动运行，使用只读仓库令牌，执行测试、构建中心与客户端、生成各平台安装包、依赖清单和校验输入。Android 构建只输出未签名 APK。工作流不持有发布密钥，不负责把草稿切为正式版。
 
-手动触发时，`macos_builder` 默认选 `apple-silicon`。若 GitHub 未能分配该类构建机，重新触发时可选 `intel`。此项只改变合并通用包的主机。两种选择都会检查 arm64、x86_64 两个架构、应用签名和磁盘映像。只从同一次成功的工作流取件。
+手动触发时，`macos_builder` 默认选 `apple-silicon`。若 GitHub 未能分配该类构建机，重新触发时可选 `intel`。此项只改变合并通用包的主机。工作流先在 Intel 构建机运行 x86_64 版的界面与后台版本命令，并用临时目录检查初始化、启动、查询和停止。合并后在所选主机上复测本机架构，另检查通用包的 arm64 与 x86_64 切片、应用签名和磁盘映像。只从同一次成功的工作流取件。
 
 维护者在与工作流提交一致的干净 Linux 工作区执行 [发行工具](../scripts/AwaConnect.Build/Maintainer.cs)。依赖 GitHub CLI、.NET 11 SDK、Minisign 2、OpenSSL、apk-tools 3、Android SDK Build Tools 37、JDK 与本机 Secret Service。维护机上的三个加密私钥分别用于 Android、OpenWrt、发行签名。它们和密钥环凭据均不得提交。独立维护者应替换公钥、证书指纹、上游仓库与更新地址，建立自己的信任链。
 

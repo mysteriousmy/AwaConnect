@@ -167,6 +167,7 @@ Run `awaconnect auth login.png` on the new computer. Verify the center, type `ye
 ## Updates and troubleshooting
 
 - `awaconnect update --check` shows the latest stable changes. With a newer version, `awaconnect update` offers a download. [Verify the signature](Updates.md) before replacing files.
+- If `awaconnect start` fails with a long custom `--data` path on Linux or macOS, run `awaconnect run` in the foreground with the same path to read the error. Leave room for `control.sock` under the system’s Unix socket path limit. For a new profile, choose a short, private directory.
 - `active_invite` means an invitation is still valid. Use `pair-wait` or revoke it with `cancel-pair`. For `no_candidates`, run `awaconnect diagnose` and try a shared trusted LAN.
 - With a center or coordination-capable helper, `awaconnect paths --traversal-retries 2` sets the extra attempts from 0 to 4. Inspect the latest traversal with `awaconnect nat --json`.
 - `awaconnect -h` lists shortcuts, `awaconnect --help` shows everything. See [advanced commands and scripting](../cli.md) and [startup, services and firewall](System-service.md).

@@ -335,6 +335,7 @@ scripts/ci/assemble.sh
 scripts/ci/build-linux.sh
 scripts/ci/build-windows.ps1
 scripts/ci/install-windows.ps1
+scripts/ci/test-macos.sh
 scripts/ci/test-windows-server.ps1
 scripts/ci/universal.sh
 scripts/demo.sh

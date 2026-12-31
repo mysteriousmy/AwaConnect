@@ -122,6 +122,26 @@ jobs:
           retention-days: 4
           compression-level: 0
 
+  intel-startup:
+    name: macOS · Intel startup and local service
+    needs: native
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-desktop-osx-x64
+          path: artifacts
+      - name: Check both Intel executables
+        run: |
+          agent=artifacts/osx-x64/agent/awaconnect
+          desktop=artifacts/osx-x64/desktop/AwaConnect
+          chmod +x "$agent" "$desktop"
+          bash scripts/ci/test-macos.sh "$agent" "$desktop" x86_64
+
   windows-server:
     uses: ./.github/workflows/windows-server.yml
 
@@ -178,7 +198,7 @@ jobs:
 
   assemble:
     name: Check all native packages and run the CLI integration test
-    needs: [tests, web, inventory, native, windows-server, win7, android]
+    needs: [tests, web, inventory, native, intel-startup, windows-server, win7, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
