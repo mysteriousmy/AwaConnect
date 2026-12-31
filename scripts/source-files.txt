@@ -183,6 +183,7 @@ docs/wiki/images/android-power.png
 docs/wiki/images/android-revoked.png
 docs/wiki/images/android-start.png
 docs/wiki/images/android-stream.png
+docs/wiki/images/android-subnets.png
 docs/wiki/images/appearance.png
 docs/wiki/images/center-add.png
 docs/wiki/images/center-approve.png

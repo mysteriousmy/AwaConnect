@@ -155,7 +155,8 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
             ["stream"] = [(6, 59, 23.8, 34, 4.6), (7, 61, 44.6, 30, 5.7)],
             ["power"] = [(8, 70, 59, 19, 5.8)],
             ["ports"] = [(9, 6, 45, 88, 36.9)],
-            ["revoked"] = [(10, 4, 73.6, 92, 14.5)]
+            ["revoked"] = [(10, 4, 73.6, 92, 14.5)],
+            ["subnets"] = [(11, 8.5, 55.4, 83, 12.1), (12, 6.3, 78.9, 87.4, 5.3)]
         };
         if (slug == "System-service")
             pins = new()
@@ -186,7 +187,8 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
                 Require(pins.Remove(image.Groups[2].Value, out var markers), "Missing or duplicate screen capture");
                 var labels = markers.Select(p => FormattableString.Invariant(
                     $"<i class=\"pin\" aria-hidden=\"true\" style=\"left:{p.X}%;top:{p.Y}%;width:{p.W}%;height:{p.H}%\"><b>{p.Number}</b></i>"));
-                return $"<figure><div class=\"{ratio}\">" + image.Groups[1].Value + string.Concat(labels) + "</div></figure>";
+                string shape = mobile && image.Groups[2].Value == "subnets" ? "screen compact" : ratio;
+                return $"<figure><div class=\"{shape}\">" + image.Groups[1].Value + string.Concat(labels) + "</div></figure>";
             }) + "</div>\n");
         Require(pins.Count == 0, "Screenshot annotation is out of date");
         return result;

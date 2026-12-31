@@ -41,7 +41,7 @@ On the client open **我的设备 → Gateway → 查看共享** (My devices →
 ![Look up a remote host, copy the local access IP and review the adapter](images/lan-lookup.png)
 
 1. ① Select **查询虚拟 IP** and enter the original host address. ② Copy **使用此 IP 访问**. This is a local address calculation.
-2. ③ Choose **检查并启动**, check each range and approve the system adapter prompt. Android uses the system VPN. Start both endpoints.
+2. ③ Choose **检查并启动**, check each range and approve the system adapter prompt. See [Android VPN setup](https://mysteriousmy.github.io/AwaConnect/android.html) for phones. Start both endpoints.
 3. The first subnet in this example keeps its original addresses. Only `172.24.30.25` conflicts. Its local alias is `10.230.30.25`. For a service on port `8080`, open `http://10.230.30.25:8080/` on this client. Use the address shown on your device and keep the original port.
 4. Try a known service on each subnet. Verify that an excluded host is still outside this grant. After a Wi-Fi change you can stop the adapter, change just the conflicting alias and review again.
 

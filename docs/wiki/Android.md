@@ -71,4 +71,16 @@ Run `awaconnect unshare moonlight` on Desk. Keep the devices connected until the
 
 **Connected** describes the link between devices. **Ready** means a local app can use a forwarded address. The link can stay up after you stop sharing. You can offer a service again while the pairing is valid.
 
+## Use one Android VPN for several subnets
+
+Ask the Linux or OpenWrt gateway to grant access to this phone and start its adapter as shown in the [subnet walkthrough](Subnet-routing.md). Open **查看共享** on the phone and add the network once. Open the entry under **我的设备 → 本机入口**. In advanced mode use **映射 → 我的访问**.
+
+![⑪ Check the address to use for each LAN. ⑫ Review and start the Android VPN.](images/android-subnets.png)
+
+1. ⑪ Compare the two columns under **本机访问地址**. The first LAN overlaps the phone's current network, so use `10.230.2.35` to reach the remote `10.0.2.35`. Keep the original addresses for the other rows. Tap **查询虚拟 IP** to look up a host.
+2. ⑫ Tap **检查并启动**, review the full list and device fingerprint, then scroll to **同意并启动**. Approve Android's VPN prompt on first use. This can disconnect another VPN.
+3. In the target app use the address you just checked and the original port. In this example `172.24.30.25/32` grants access to only one host. Disconnecting this entry removes all its routes together.
+
+Individual app mappings such as Moonlight and SSH work without the Android VPN.
+
 See [Remote Desktop, SSH and NAS](https://mysteriousmy.github.io/AwaConnect/remote-access.html) for more examples or [Advanced networks](https://mysteriousmy.github.io/AwaConnect/advanced-mode.html) to share a subnet.

@@ -71,4 +71,16 @@ awaconnect share moonlight --to Android --for 2h
 
 「已连接」指两台设备间的连接。「入口就绪」指手机可以把本地应用的请求转发过去。撤回最后一个共享后两台设备可以继续保持连接。以后只要配对仍有效，就能再次按需共享。
 
+## 用一个系统 VPN 访问多个内网
+
+先让 Linux 或 OpenWrt 网关按[多网段教程](Subnet-routing-zh-CN.md)授权这台手机并启动网卡。在手机打开网关的「查看共享」，添加网络一次。在「我的设备 → 本机入口」打开该条目。高级模式可到「映射 → 我的访问」。
+
+![⑪ 核对每段的本机访问地址，⑫ 检查并启动 Android 系统 VPN](images/android-subnets.png)
+
+1. ⑪ 在「本机访问地址」逐行核对。示例中，第一段和手机当前网络冲突，访问远端 `10.0.2.35` 时要用 `10.230.2.35`。另外两项保留原地址。可点「查询虚拟 IP」换算。
+2. ⑫ 点「检查并启动」，核对所有地址和设备指纹，向下滚动到「同意并启动」。首次使用按 Android 提示允许 VPN。系统可能断开另一条 VPN。
+3. 在目标应用中使用刚核对的访问 IP 和原端口。示例中的 `172.24.30.25/32` 只开放这一台主机。断开该连接会同时移除这条共享下的全部路由。
+
+单独的 Moonlight、SSH 等应用映射无需开启系统 VPN。
+
 更多例子见[远程桌面、SSH 与 NAS](https://mysteriousmy.github.io/AwaConnect/remote-access-zh-CN.html)。需要共享整个网段时，请看[高级模式](https://mysteriousmy.github.io/AwaConnect/advanced-mode-zh-CN.html)。

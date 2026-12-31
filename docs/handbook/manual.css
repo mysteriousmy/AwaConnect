@@ -61,6 +61,7 @@ dialog .screen img{max-width:none;max-height:none;animation:none}
   dialog.full .screen{width:max(100%,540px)}
   dialog.full .screen img{width:100%;min-width:0}
 }
+.screen.compact,.screen.compact img{aspect-ratio:1/2}
 .screen.wide,.screen.wide img{aspect-ratio:1240/824}
 .screen.terminal,.screen.terminal img{aspect-ratio:auto}
 .screen.terminal{container-type:inline-size}

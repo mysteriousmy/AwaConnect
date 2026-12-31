@@ -34,7 +34,21 @@ else
     package="$OPENWRT_ARCHIVES/$spec/$name"
   else
     package="$work/$name"
-    curl -fsSL --max-time 300 --retry 2 "https://downloads.openwrt.org/releases/25.12.7/targets/$target/$name" -o "$package"
+    # Switch origins on stalls, truncated transfers and stale mirrors. Keep
+    # the expected digest local and never extract an unverified response.
+    for base in https://downloads.openwrt.org \
+                https://mirror.math.princeton.edu/pub/openwrt \
+                https://mirror.accum.se/mirror/openwrt.org; do
+      echo "Fetching $spec toolchain from $base"
+      if curl -fsSL --proto '=https' --http1.1 --connect-timeout 15 --max-time 180 \
+          --speed-limit 262144 --speed-time 35 --max-filesize 134217728 \
+          "$base/releases/25.12.7/targets/$target/$name" -o "$package.part" &&
+          echo "$sha  $package.part" | sha256sum -c -; then
+        mv "$package.part" "$package"
+        break
+      fi
+    done
+    [[ -f $package ]] || { echo "No verified toolchain for $target" >&2; exit 1; }
   fi
   echo "$sha  $package" | sha256sum -c -
   tar -xf "$package" --no-same-owner --strip-components=1 -C "$sdk"

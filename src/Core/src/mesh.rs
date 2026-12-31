@@ -303,6 +303,7 @@ pub struct Plan {
     pub aliases: Aliases,
 }
 impl Plan {
+    #[cfg(not(target_os = "android"))]
     pub fn gateway(&self) -> bool {
         self.publish && self.network.subnet.is_some()
     }

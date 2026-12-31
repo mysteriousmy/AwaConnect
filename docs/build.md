@@ -120,7 +120,7 @@ for target in malta/be malta/le x86/generic x86/64 armsr/armv7 armsr/armv8; do
 done
 ```
 
-输出为 `artifacts/openwrt/<ABI>/awaconnect`。可用 `OPENWRT_ARCHIVES` 指向已归档文件的顶层 `openwrt` 目录。`OPENWRT_SDK_DIR` 指向调用者自己验证并解包的单个工具链目录，此时不走脚本的归档校验。MIPS 的字节序、浮点 ABI、指令级别和固件 libc 都必须匹配。通用归档与供路由器安装的签名 APK 是两种产物，后者见[平台说明](platforms.md#openwrt)。
+输出为 `artifacts/openwrt/<ABI>/awaconnect`。工具链从 OpenWrt 下载。传输中断或校验失败时会尝试备用镜像，每次解包前均核对仓库锁定的 SHA-256。可用 `OPENWRT_ARCHIVES` 指向已归档文件的顶层 `openwrt` 目录。`OPENWRT_SDK_DIR` 指向调用者自己验证并解包的单个工具链目录，此时不走脚本的归档校验。MIPS 的字节序、浮点 ABI、指令级别和固件 libc 都必须匹配。通用归档与供路由器安装的签名 APK 是两种产物，后者见[平台说明](platforms.md#openwrt)。
 
 ## 离线重建
 
