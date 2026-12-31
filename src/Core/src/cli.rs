@@ -19,6 +19,37 @@ fn console(error: bool, line: bool, args: std::fmt::Arguments<'_>) {
         send(std::io::stdout().lock(), &text);
     }
 }
+// A reviewer such as "grep -q" can finish before the last line of a
+// multi-route plan. A closed consumer is normal, other I/O errors are not.
+#[cfg(target_os = "linux")]
+fn write_response(
+    mut out: impl std::io::Write,
+    value: impl std::fmt::Display,
+) -> std::io::Result<()> {
+    match writeln!(out, "{value}") {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn response_handles_early_pipe_close() {
+    use std::os::unix::net::UnixStream;
+    let (reader, writer) = UnixStream::pair().unwrap();
+    drop(reader);
+    write_response(writer, "route\nreview=digest").unwrap();
+    let mut complete = Vec::new();
+    write_response(&mut complete, "route\nreview=digest").unwrap();
+    assert_eq!(complete, b"route\nreview=digest\n");
+    assert_eq!(
+        write_response(&mut [0u8; 0][..], "route")
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::WriteZero
+    );
+}
+
 #[cfg(any(windows, test))]
 fn legacy_console_text(data: &str) -> String {
     if data.starts_with('{') {
@@ -345,7 +376,10 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
                     json!({"ok":true,"data":{"review":plan.review,"hash":plan.hash}}),
                 ));
             }
-            println!("{}review={}", plan.review, plan.hash);
+            write_response(
+                std::io::stdout().lock(),
+                format_args!("{}review={}", plan.review, plan.hash),
+            )?;
             return Ok(None);
         };
         ensure!(plan.hash == pin, "config_changed");
@@ -834,6 +868,11 @@ pub fn run(args: impl IntoIterator<Item = String>, context: Option<&crate::RunCo
     };
     match result {
         Ok(Some(reply)) => {
+            #[cfg(target_os = "linux")]
+            if write_response(std::io::stdout().lock(), &reply).is_err() {
+                return 1;
+            }
+            #[cfg(not(target_os = "linux"))]
             println!("{reply}");
             if reply["ok"] == true { 0 } else { 1 }
         }

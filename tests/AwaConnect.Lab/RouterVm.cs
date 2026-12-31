@@ -223,6 +223,7 @@ internal sealed partial class RouterVm
             Check(Entry(vm, "GUEST-RESULT") == "0" && vm.Process.WaitForExit(15000));
             string output = Read(log).Replace("\r", "");
             Check(output.Contains("DISTRIB_TARGET='" + target + "'"));
+            Check(!output.Contains("panicked at "), "A packaged command panicked");
             var user = Regex.Match(output, @"(?m)^Uid:\s+(\d+)\s+(\d+)");
             Check(user.Success && user.Groups[1].Value == user.Groups[2].Value && int.Parse(user.Groups[1].Value) > 0);
             if (package) Check(output.Contains("APK-LIFECYCLE=ok"));
