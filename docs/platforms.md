@@ -1,6 +1,6 @@
 # 客户端安装与平台范围
 
-本页覆盖 `0.2.2` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
+本页覆盖 `0.2.3` 和相关测试记录。首次安装请先核对[签名和平台限制](wiki/Updates-zh-CN.md)与[安全边界](SECURITY.md)。尚未经过独立安全审计。
 
 [下载正式版](https://github.com/mysteriousmy/AwaConnect/releases/latest) · [按用途选包](../README.zh-CN.md#下载与安装) · [个人模式](personal.md) · [网卡权限与路由](network.md)。部分平台的硬件和固件记录来自 [个人模式验证](verification/personal.md)，不代表本版已重复每一项。
 
@@ -59,7 +59,7 @@ Agent 默认记住系统分配的两个 QUIC 高端口，分别对应 IPv4 和 I
 ```bash
 set -euo pipefail
 if [[ -e /opt/awaconnect/client || -L /opt/awaconnect/client ]]; then exit 1; fi
-version=/opt/awaconnect/versions/0.2.2
+version=/opt/awaconnect/versions/0.2.3
 sudo install -d -m 0755 /opt/awaconnect /opt/awaconnect/versions "$version"
 test ! -e "$version/client"
 sudo install -d -m 0755 "$version/client"
@@ -127,6 +127,8 @@ launchctl print "gui/$(id -u)/org.awaconnect.agent"
 
 使用 GitHub 正式版时直接看[OpenWrt 签名包安装](wiki/OpenWrt-zh-CN.md)。下文的打包、测试密钥和安装命令供自行构建使用。
 
+v0.2.3 可在 [LuCI 共享多个内网网段](wiki/OpenWrt-zh-CN.md)，核对下一跳、保留来源和开机启动。网关模式需与固件匹配的 `kmod-tun`、`ip-full`、nftables、IPv4 转发和相应路由。普通端口转发无需 TUN。核心、LuCI 和 Web 请使用同版本的包。按[本版验证记录](verification/0.2.3.md)区分实际转发测试和仅编译的目标。
+
 路由器核心为 Rust Agent 和 CLI，可选装 `luci-app-awaconnect`、`awaconnect-web`。选择 **apk 报告的确切 ABI**。先核对 `cat /etc/openwrt_release`、`apk --print-arch`、`df -k / /tmp` 与 `free`。处理器家族一致仍可能有浮点、字节序、指令集、libc 或固件差异。目前验收范围仅含 OpenWrt 25.12.7，表中的虚拟板型用于验证 ABI。
 
 | 构建参数 | 安装包架构 | 处理器 |
@@ -181,9 +183,9 @@ printf '输入从构建机独立核对的公钥 SHA-256 摘要 > '
 read -r expected
 test "${#expected}" = 64
 test "$(sha256sum keys/awa-lab.pem | cut -c1-64)" = "$expected"
-set -- ./awaconnect-0.2.2-r1.apk
+set -- ./awaconnect-0.2.3-r1.apk
 for addon in luci-app-awaconnect awaconnect-web; do
-    if [ -f "./$addon-0.2.2-r1.apk" ]; then set -- "$@" "./$addon-0.2.2-r1.apk"; fi
+    if [ -f "./$addon-0.2.3-r1.apk" ]; then set -- "$@" "./$addon-0.2.3-r1.apk"; fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"
 apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
@@ -204,10 +206,10 @@ apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```sh
 set -eu
 cd "$stage"
-set -- ./awaconnect-0.2.2-r2.apk
+set -- ./awaconnect-0.2.3-r2.apk
 for addon in luci-app-awaconnect awaconnect-web; do
     if apk --no-network list --installed --manifest | grep -q "^$addon "; then
-        set -- "$@" "./$addon-0.2.2-r2.apk"
+        set -- "$@" "./$addon-0.2.3-r2.apk"
     fi
 done
 apk --keys-dir "$stage/keys" --no-network verify "$@"

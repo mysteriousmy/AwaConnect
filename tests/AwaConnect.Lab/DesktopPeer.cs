@@ -86,7 +86,7 @@ internal static partial class Lab
         peer.Run("join", "--file", ticket, "--fingerprint", center.Fingerprint);
         File.Delete(ticket);
         center.Approve(peer);
-        var provider = center.Add("办公室");
+        var provider = center.Add("书房");
         center.Trust(peer, provider);
         var flows = TrafficPaths.Select(mode => scope.Own(Connect(echo.Link(peer, provider, mode).Dest, 6))).ToArray();
         void Exchange() { foreach (var conn in flows) conn.RoundTrip(RandomBytes(32768)); }

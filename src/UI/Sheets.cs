@@ -209,6 +209,7 @@ public sealed partial class Dashboard
             Sheet.VerifyPeer=>("核验设备",VerifyDevice()),
             Sheet.Create=>("添加映射",CreateMapping()),
             Sheet.Presets=>("应用预设",PresetSheet()),
+            Sheet.EditLan=>("管理内网授权",EditLanSheet()),
             Sheet.NewNetwork=>(selected is "lan" or "nas"?"点对网访问":"虚拟组网",NetworkSheet()),
             Sheet.Catalog=>("可用服务",CatalogSheet()),
             Sheet.Connecting=>(busy?"正在连接":"未能连接",ConnectingSheet()),
@@ -549,7 +550,7 @@ public sealed partial class Dashboard
         Actions(permitted.Count==0?"保存为私有":"创建共享",Publish));
 
     private Node PermitForm()=>Published is not { } s?T("服务已移除"):Box("stack form",
-        Info("共享服务",s.Name),Info("固定目标",s.Network?.Subnet??s.Network?.Host??(s.Bundle==null?s.Target:AppName(s.Bundle.App))),
+        Info("共享服务",s.Name),Info("固定目标",s.Network is {SubnetCount:>1} multi?$"{multi.SubnetCount} 个网段":s.Network?.Subnet??s.Network?.Host??(s.Bundle==null?s.Target:AppName(s.Bundle.App))),
         s.Network==null&&s.Bundle==null?SamePortOption():null,AllowList(s.Network!=null),
         Field("授权时长（分钟）",expiry,"留空保持原期限，填 0 不限时",v=>expiry=v),
         Warning("保存会更新映射版本并断开该服务的现有连接。对方可从共享列表重新连接或导入新共享码。"),

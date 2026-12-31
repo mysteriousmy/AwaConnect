@@ -128,8 +128,8 @@ impl Samples {
                 counter.notice = Some(next.to_owned());
             }
             let mut traffic = counter.read(&contact["traffic"], dt);
-            let (label, carrier) = peer_summary(st, peer);
-            let mut links = Vec::new();
+            let link = peer_summary(st, peer);
+            let mut sample: Option<&Value> = None;
             let mut lost = 0u64;
             for s in rows(&st["sessions"])
                 .iter()
@@ -143,7 +143,16 @@ impl Samples {
                     }
                     drops.insert(key.to_owned(), total);
                 }
-                links.push(json!({"path":s["path"],"carrier":s["carrier"],"family":s["family"],"rttUs":s["rttUs"],"interrupted":s["interrupted"],"video":s["video"]}));
+                if s["interrupted"] != true
+                    && matches!(s["path"].as_str(), Some("direct" | "relay"))
+                {
+                    // Prefer the video stream for latency. Its path alone
+                    // cannot describe concurrent direct and relayed streams.
+                    let rank = |v: &Value| (v["video"] == true, v["rttUs"].is_number());
+                    if sample.is_none_or(|previous| rank(s) > rank(previous)) {
+                        sample = Some(s);
+                    }
+                }
             }
             if lost >= 12 {
                 events.push(json!({"type":"videoDrops","device":id,"count":lost}));
@@ -155,18 +164,10 @@ impl Samples {
                     ),
                 ));
             }
-            let path = links
-                .iter()
-                .find(|s| s["video"] == true && s["interrupted"] != true)
-                .or_else(|| {
-                    links
-                        .iter()
-                        .find(|s| s["interrupted"] != true && s["rttUs"].is_number())
-                });
             traffic["videoDropsDelta"] = json!(lost);
-            devices.push(json!({"id":id,"name":name(peer),"state":label.split_whitespace().next(),"label":label,"carrier":safe(carrier),
-                "path":path.map(|s|&s["path"]),"family":path.map(|s|&s["family"]),"rttUs":path.map(|s|&s["rttUs"]),
-                "sessions":links.len(),"traffic":traffic,"lastShareChange":catalog["change"]}));
+            devices.push(json!({"id":id,"name":name(peer),"state":link.label.split_whitespace().next(),"label":link.label,"carrier":safe(link.carrier),
+                "path":(!link.path.is_empty()).then_some(link.path),"family":sample.map(|s|&s["family"]),"rttUs":sample.map(|s|&s["rttUs"]),
+                "sessions":link.streams,"traffic":traffic,"lastShareChange":catalog["change"]}));
         }
         self.drops = drops;
         self.peers
@@ -277,18 +278,15 @@ impl Samples {
             let id = text(&d["id"]);
             let label = text(&d["label"]);
             let state = label.split(" / ").nth(1).unwrap_or(&label);
-            let path = match d["path"].as_str() {
-                Some("relay") => "Relay",
-                Some("direct") => "P2P",
-                _ => "",
-            };
+            let path = transport(
+                d["path"].as_str().unwrap_or_default(),
+                d["carrier"].as_str().unwrap_or_default(),
+            );
             let net = d["family"].as_str().map(safe).unwrap_or_default();
-            let carrier = text(&d["carrier"]);
             lines.push(ink(
                 format!(
-                    "  {}  ·  {state}   {path} {} {net}   {latency}   ·  {} 条连接",
+                    "  {}  ·  {state}   {path} {net}   {latency}   ·  {} 条连接",
                     truncate_str(&text(&d["name"]), 24, "…"),
-                    carrier.to_uppercase(),
                     d["sessions"]
                 ),
                 "1",
@@ -438,6 +436,31 @@ mod tests {
         assert!(c.read(&json!({"sent":2}), Duration::from_secs(1))["upBps"].is_null());
         assert!(c.points.is_empty());
     }
+    #[test]
+    fn paths_do_not_depend_on_video_or_latency_samples() {
+        let mut samples = Samples::default();
+        let mut st = json!({"id":"self","devices":[{"id":"pc","trusted":true}],
+            "sessions":[{"peer":"pc","path":"relay","carrier":"quic"},
+                {"peer":"pc","protocol":"catalog","path":"direct","carrier":"quic"}]});
+        let read = |samples: &mut Samples, st: &Value| {
+            samples.sample(st, Duration::from_secs(1), None).unwrap()["devices"][0].clone()
+        };
+        let first = read(&mut samples, &st);
+        assert_eq!(first["path"], "relay");
+        assert_eq!(first["sessions"], 1);
+        st["sessions"][1]["protocol"] = json!("tcp");
+        st["sessions"][1]["rttUs"] = json!(3000);
+        let mixed = read(&mut samples, &st);
+        assert_eq!(mixed["path"], "mixed");
+        assert_eq!(mixed["carrier"], "quic");
+        assert_eq!(mixed["sessions"], 2);
+        st["sessions"][1]["interrupted"] = json!(true);
+        let remaining = read(&mut samples, &st);
+        assert_eq!(remaining["path"], "relay");
+        assert_eq!(remaining["sessions"], 1);
+        assert_eq!(remaining["rttUs"], Value::Null);
+    }
+
     #[test]
     fn count_share_changes_once_and_only_live_video_drops() {
         let mut s = Samples::default();

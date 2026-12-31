@@ -17,6 +17,8 @@ awaconnect
 
 You can also open the menu first and accept the prompt to start the service. `--name` applies on first initialization. Use ↑ and ↓ to move, Enter to select, and Esc or `q` to go back. Leaving the menu or closing the desktop window keeps the service running. `awaconnect stop` interrupts connections. Use the same OS account and data directory to mix CLI and desktop.
 
+The arrow keys work in both of Alacritty's cursor modes. Use `j` / `k` or Tab / Shift+Tab to move down or up, Home / End to jump to the first or last entry, and Page Up / Page Down to move a page. Digits select a row. Press `0` for the tenth item.
+
 - **Have a center account?** Skip to “Approve a computer from a phone” below.
 - **Pairing independently?** Choose **配对与账号 → 生成邀请二维码** or leave the menu and run `awaconnect pair`. Follow either ② or ③ to finish pairing.
 
@@ -81,7 +83,13 @@ awaconnect use Alpha Moonlight
 - **Reconnect** with `use`. If the host disables and re-enables the same grant, previously enabled ports can recover automatically. A listener you paused requires confirmation or `awaconnect use Alpha Moonlight --resume`. Review any replacement grant separately.
 - **Withdraw access** on Alpha with `awaconnect unshare Moonlight`. To remove just the local entry, use `awaconnect close Moonlight` on Bravo.
 
+### Prefer the same port for a custom TCP or UDP service
+
+Select **Share an app → TCP / UDP → Prefer same port** or run `awaconnect share tcp://127.0.0.1:8123 --to Bravo --name Lab --same-port` on Alpha. On Bravo, run `awaconnect use Alpha Lab`. Bravo tries port 8123 first. If the port is busy, use the listening address printed by Bravo.
+
 ## ⑤ See which device is using the link
+
+**Connect to a device** and `awaconnect ls Alpha` show the route used for the catalog request. If an app is already sending data, **Active streams** shows its route separately. For example, a fresh catalog request can use direct QUIC while an existing stream continues over an HTTP/2 relay.
 
 ```bash
 awaconnect watch
@@ -112,6 +120,16 @@ Test with the peer's virtual IP. Use `awaconnect network down Home` to disconnec
 
 ### Use a remote LAN that overlaps your own
 
+**From the menu**
+
+1. On a Linux or OpenWrt gateway, choose **Virtual networks → Share a LAN host or subnet**. Pick a trusted device, enter an address and name, choose a duration and confirm. Entering `192.168.1.20` grants access to one NAS. Entering `192.168.1.0/24` grants access to the entire subnet.
+2. On the receiver, use **Connect to a device** to add the shared network. Open **Virtual networks**, select it and choose **Look up IP**. A single-host grant shows the local IP immediately. For a subnet, enter the remote host's real IP.
+3. Review and start the adapter at each end. To switch prefixes later, disconnect that network on the receiver, choose **Change prefix**, then review and start it again.
+
+**From the command line**
+
+For a single-host grant named `NAS`, run `awaconnect network lookup NAS` without an address.
+
 If `Gateway` already shares a subnet called `Servers`, run these commands on the receiver. The initial import avoids detected conflicts. Use v0.2.2 or later on the receiver.
 
 ```sh
@@ -121,7 +139,19 @@ awaconnect network plan Servers
 awaconnect network up Servers
 ```
 
-If `lookup` prints `10.230.1.20`, use it for the home device. The office device still uses `192.168.1.20`. Lookup is a local calculation and cannot confirm reachability. To pin a prefix, stop this link, run `awaconnect network alias Servers 10.240.1.0/24`, review and start again. Replace the prefix with `auto` to choose or keep a usable alias, `next` to pick another one or `off` to restore the original when free. See the [illustrated subnet guide](Advanced-mode.md).
+If `lookup` prints `10.230.1.20`, use it for the home device. The local device still uses `192.168.1.20`. Lookup is a local calculation and cannot confirm reachability. To pin a prefix, stop this link, run `awaconnect network alias Servers 10.240.1.0/24`, review and start again. Replace the prefix with `auto` to choose or keep a usable alias, `next` to pick another one or `off` to restore the original when free. See the [illustrated subnet guide](Advanced-mode.md).
+
+### Share multiple subnets
+
+Run `awaconnect` on the Linux or OpenWrt gateway. Choose **Virtual networks → Share a LAN host or subnet**, select the receiver and choose **Pick local routes**.
+
+![⑦ Toggle each required route. ⑧ Check the count and finish.](images/cli-subnets.png)
+
+1. ⑦ Move with ↑ and ↓. Press Enter to toggle a row. Both `[x]` marks here grant access to entire `/24` ranges. For a single host, choose **Enter addresses** and enter just its IP.
+2. ⑧ Press `1` to highlight **Done**. Check the count in parentheses, press Enter, give the network a name and set its expiry. Leave SNAT selected for everyday use. Review the device and destinations, then confirm.
+3. Add the share once under **Connect to a device** on the receiver. Review and start the network on both ends. Choose **Look up IP** and pick an original range. To change the grant on the gateway, select **Edit LAN access**. Add the updated network again on the receiver.
+
+On the gateway, use `awaconnect lan-routes` to list candidates and `publish-mesh --routes` to grant a list in one step. On the receiver use `network lookup` for each host. To change just one alias specify `network alias NAME next --subnet ORIGINAL_CIDR` while stopped. [Full commands, source preservation and editing a grant](Subnet-routing.md).
 
 ## Approve a computer from a phone
 

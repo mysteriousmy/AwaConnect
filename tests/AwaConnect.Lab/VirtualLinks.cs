@@ -10,6 +10,7 @@ internal static partial class Lab
         string? only = options.Get("--case");
         string? uid = options.Get("--exit-uid");
         string? legacy = options.Get("--legacy");
+        string? previous = options.Get("--pre-routing");
         void RunCase(string title, Action body)
         {
             if (only != null && only != title) return;
@@ -18,6 +19,7 @@ internal static partial class Lab
         }
         RunCase(nameof(IndependentHousehold), IndependentHousehold);
         RunCase(nameof(RoutedLan),RoutedLan);
+        RunCase(nameof(MultiSubnet),MultiSubnet);
         RunCase(nameof(SubnetAliases), SubnetAliases);
         RunCase(nameof(IndependentAliases), IndependentAliases);
         RunCase(nameof(TwoGateways), () => TwoGateways(legacy));
@@ -28,6 +30,7 @@ internal static partial class Lab
         RunCase(nameof(DirectedBroadcast), DirectedBroadcast);
         RunCase(nameof(BridgeGuests), BridgeGuests);
         if (uid != null) RunCase(nameof(ExitPolicy), () => ExitPolicy(uint.Parse(uid)));
+        if (previous != null) RunCase(nameof(PreRoutingCatalog), () => PreRoutingCatalog(previous));
         if (legacy != null) RunCase(nameof(LegacyCatalog), () => LegacyCatalog(legacy));
         Check(selected > 0, "No enabled virtual link case matched");
     }
@@ -438,6 +441,30 @@ internal static partial class Lab
             Check(!InNet(pid, ["ip", "-4", "route", "show", "table", "all"]).Text.Contains("throw "));
         }
         ConfirmSource(uid, "10.20.1.2");
+    }
+
+    // A pre-routing peer must never see the first subnet as if it represented
+    // the entire authorization. Ordinary grants on the same carrier still work.
+    private static void PreRoutingCatalog(string previous)
+    {
+        using var scope = new Scope();
+        var c = scope.Own(new Cluster(host: CenterIp));
+        var (pa, a) = VirtualNode(scope, c, 1, previous);
+        var (pb, b) = VirtualNode(scope, c, 2);
+        c.Trust(a, b);
+        var grant = b.Call("publishNetwork", new { name = "Ordinary", peer = a.Id });
+        b.Call("publishNetwork", new { name = "Routed", peer = a.Id, subnet = "172.24.10.0/24",
+            routing = new { routes = new[] { "172.24.30.25/32" } } });
+        b.Call("publishNetwork", new { name = "Native", peer = a.Id, subnet = "172.24.20.0/24",
+            routing = new { preserveSource = true } });
+        var visible = a.Discover(b).Single();
+        Check(visible.S("code") == grant.S("code"));
+        var route = a.Call("connect", new { code = visible["code"] });
+        Adapter(scope, pb, b, grant.Id());
+        Adapter(scope, pa, a, route.Id());
+        Until(() => a.Sessions.Any(s => s.S("protocol") == "ip"));
+        Ping(pa, grant["network"].S("host"), 2);
+        Check(a.Discover(b).Single().S("name") == "Ordinary");
     }
 
     private static void LegacyCatalog(string legacy)

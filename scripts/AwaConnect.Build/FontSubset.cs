@@ -48,7 +48,7 @@ internal static partial class FontSubset
         foreach (string file in Directory.EnumerateFiles(Combine(Root, "src", "UI"), "*.cs"))
             foreach (var rune in File.ReadAllText(file).EnumerateRunes())
                 if (rune.Value > 127) basic.Add(rune.Value);
-        foreach (char ch in "•●…−←→家工作站书房主机移动路由器临时节点实验服务器号卧室办公室笔记本电脑客厅客人文件台式网关设备")
+        foreach (char ch in "•●…−←→家工作站书房主机移动路由器临时节点实验服务器号卧室随身笔记本电脑客厅客人文件台式网关设备")
             basic.Add(ch);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var gb = Encoding.GetEncoding(936);

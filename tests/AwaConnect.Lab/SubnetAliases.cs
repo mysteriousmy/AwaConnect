@@ -12,8 +12,8 @@ internal static partial class Lab
         AddPhone(home, laptop, 7);
         AddPhone(home, phone, 7);
         var nas = Nas(scope, hp, false);
-        int office = Machine(scope);
-        Wire(ap, "office", office, "eth0", "192.168.77.100", "192.168.77.20");
+        int nearby = Machine(scope);
+        Wire(ap, "nearby", nearby, "eth0", "192.168.77.100", "192.168.77.20");
         var site = home.Call("publishMesh", new {
             name = "Servers", allow = new[] { laptop.Id, phone.Id }, subnet = "192.168.77.0/24"
         });
@@ -25,7 +25,7 @@ internal static partial class Lab
         var left = Adapter(scope, ap, laptop, a.Id());
         var right = Adapter(scope, bp, phone, b.Id());
         Until(() => home.Sessions.Count(s => s.S("protocol") == "ip") == 2);
-        Check(HasRoute(ap, "192.168.77.20", "office"));
+        Check(HasRoute(ap, "192.168.77.20", "nearby"));
         Ping(ap, "10.230.77.20");
         Ping(bp, "192.168.77.20");
         using (Inside(ap)) using (Tcp("10.230.77.20:" + IPEndPoint.Parse(nas.Address).Port)) { }
@@ -34,7 +34,7 @@ internal static partial class Lab
         laptop.Call("networkDown", new {id=a.Id()});
         Stopped(left);
         right.Alive();
-        Check(!HasRoute(ap, "10.230.77.20", Nic(a.Id())) && HasRoute(ap, "192.168.77.20", "office"));
+        Check(!HasRoute(ap, "10.230.77.20", Nic(a.Id())) && HasRoute(ap, "192.168.77.20", "nearby"));
         Ping(bp, "192.168.77.20");
         Console.WriteLine("Independent pairs reached the same NAS via separate receiver choices. Stopping one preserved the other.");
     }
@@ -125,10 +125,10 @@ internal static partial class Lab
         }
         var first = Server(20);
         var second = Server(21);
-        int office = Machine(scope);
-        Wire(ap, "office", office, "eth0", "192.168.1.100", "192.168.1.20");
+        int nearby = Machine(scope);
+        Wire(ap, "nearby", nearby, "eth0", "192.168.1.100", "192.168.1.20");
         Echo local;
-        using (Inside(office)) local = scope.Own(new Echo("tcp", "192.168.1.20", port:8080));
+        using (Inside(nearby)) local = scope.Own(new Echo("tcp", "192.168.1.20", port:8080));
         const string subnet = "192.168.1.0/24";
         var lan = gateway.Call("publishMesh", new { name="Servers", allow=new[]{laptop.Id}, subnet });
         var host = Adapter(scope, hp, gateway, lan.Id());
@@ -156,7 +156,7 @@ internal static partial class Lab
         var receiver = Adapter(scope, ap, laptop, id);
         Until(() => gateway.Sessions.Any(s => s.S("protocol") == "ip"));
         Check(laptop.Error("networkAlias", new { id, alias="next" }) == "adapter_busy");
-        Check(HasRoute(ap, "192.168.1.20", "office") && !HasRoute(ap, "10.231.2.20", Nic(id)));
+        Check(HasRoute(ap, "192.168.1.20", "nearby") && !HasRoute(ap, "10.231.2.20", Nic(id)));
         var translated = laptop.Run("network", "lookup", "Servers", "192.168.1.21", "--json");
         Check(translated.S("local") == "10.231.1.21" && translated.B("active"));
         using (Inside(ap)) using (Tcp(local.Address, "local")) { }
@@ -181,7 +181,7 @@ internal static partial class Lab
         Stopped(host);
         Check(laptop.Discover(gateway).Length == 0);
         Stopped(receiver);
-        Check(!HasRoute(ap, "10.231.1.20", Nic(id)) && HasRoute(ap, "192.168.1.20", "office"));
+        Check(!HasRoute(ap, "10.231.1.20", Nic(id)) && HasRoute(ap, "192.168.1.20", "nearby"));
         Check(!InNet(hp, ["nft","list","ruleset"]).Text.Contains("awaconnect-"));
         using (Inside(ap)) using (Tcp(local.Address, "local again")) { }
         Check(local.Hits == 2 && first.Tcp.Hits == 1);

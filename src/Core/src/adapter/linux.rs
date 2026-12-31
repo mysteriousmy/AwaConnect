@@ -9,7 +9,6 @@ pub use advanced::{Bridge, Policy};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
-    net::Ipv4Addr,
     os::fd::AsRawFd,
     process::{Command, Stdio},
 };
@@ -47,104 +46,12 @@ fn safe_device(name: &str) -> bool {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
 }
-#[derive(Debug, PartialEq, Eq)]
-struct Uplink {
-    dev: String,
-    via: Option<Ipv4Addr>,
-}
+mod routes;
+use routes::{Uplink, Uplinks};
+pub(super) use routes::{preview, suggestions};
 
 fn valid_lan(dev: &str) -> bool {
     safe_device(dev) && dev != "lo" && !dev.starts_with("awa") && !dev.starts_with("awb")
-}
-
-// Require an explicit unicast route in the main table. A default route,
-// tunnel owned by AwaConnect, policy table or ambiguous next hop cannot
-// establish that this machine is the gateway for an advertised private LAN.
-fn uplink(prefix: super::Prefix, routes: &str) -> Result<Uplink> {
-    let mut best: Option<(u8, Uplink)> = None;
-    let mut links = Vec::new();
-    for line in routes.lines() {
-        let row: Vec<_> = line.split_whitespace().collect();
-        let value = |key: &str| row.windows(2).find(|w| w[0] == key).map(|w| w[1]);
-        let Some(first) = row.first().copied() else {
-            continue;
-        };
-        if matches!(first, "local" | "broadcast" | "multicast" | "default")
-            || value("table") == Some("local")
-        {
-            continue;
-        }
-        let special = matches!(first, "unreachable" | "blackhole" | "throw" | "prohibit");
-        let dest = if special || first == "unicast" {
-            row.get(1).copied().unwrap_or("")
-        } else {
-            first
-        };
-        let (addr, mask) = dest.split_once('/').unwrap_or((dest, "32"));
-        let (Ok(base), Ok(bits)) = (addr.parse::<Ipv4Addr>(), mask.parse::<u8>()) else {
-            continue;
-        };
-        if !(1..=32).contains(&bits) {
-            continue;
-        }
-        let dev = value("dev").unwrap_or("");
-        let directly = value("scope") == Some("link") && value("via").is_none();
-        let main = value("table").is_none_or(|t| matches!(t, "main" | "254"));
-        let route = super::Prefix { base, bits };
-        if directly && main && !special && valid_lan(dev) && !row.contains(&"linkdown") {
-            links.push((route, dev));
-        }
-        if !route.contains(prefix.base) && !prefix.contains(base) {
-            continue;
-        }
-        ensure!(
-            bits <= prefix.bits
-                && main
-                && !special
-                && !row.contains(&"nexthop")
-                && !row.contains(&"linkdown")
-                && valid_lan(dev),
-            "subnet_overlap"
-        );
-        if best.as_ref().is_some_and(|(width, _)| *width > bits) {
-            continue;
-        }
-        let via = if directly {
-            None
-        } else {
-            let gateway = value("via")
-                .and_then(|s| s.parse::<Ipv4Addr>().ok())
-                .context("gateway_unavailable")?;
-            ensure!(
-                base.is_private()
-                    && route.last().is_private()
-                    && gateway.is_private()
-                    && !prefix.contains(gateway),
-                "gateway_unavailable"
-            );
-            Some(gateway)
-        };
-        let next = Uplink {
-            dev: dev.to_owned(),
-            via,
-        };
-        ensure!(
-            best.as_ref()
-                .is_none_or(|(width, previous)| bits > *width || next == *previous),
-            "subnet_overlap"
-        );
-        best = Some((bits, next));
-    }
-    let (_, uplink) = best.context("gateway_unavailable")?;
-    if let Some(gateway) = uplink.via {
-        ensure!(
-            links.iter().any(|(link, dev)| *dev == uplink.dev
-                && link.contains(gateway)
-                && (link.bits >= 31 || gateway != link.base && gateway != link.last())),
-            "gateway_unavailable"
-        );
-    }
-    Ok(uplink)
 }
 
 fn destinations(routes: &str) -> impl Iterator<Item = super::Prefix> + '_ {
@@ -169,26 +76,39 @@ pub(super) fn ipv4_routes() -> Result<Vec<super::Prefix>> {
     Ok(destinations(&rows).collect())
 }
 
-fn inspect(plan: &Plan, routes: &str) -> Result<Option<Uplink>> {
-    let mut lan = None;
-    let prefix = plan.network.subnet.filter(|_| plan.publish);
+fn inspect(plans: &[Plan], routes: &str, egress: Option<&str>) -> Result<Uplinks> {
     for route in destinations(routes) {
-        ensure!(!plan.overlaps(route.base, route.bits), "subnet_overlap");
+        ensure!(
+            plans
+                .iter()
+                .all(|plan| !plan.overlaps(route.base, route.bits)),
+            "subnet_overlap"
+        );
     }
-    if let Some(net) = prefix {
-        lan = Some(uplink(net, routes)?);
+    let mut lans = routes::resolve(plans, routes)?;
+    if !lans.is_empty() {
+        ensure!(egress == Some(&routes::pin(&lans)?), "uplink_changed");
         ensure!(
             fs::read_to_string("/proc/sys/net/ipv4/ip_forward")?.trim() == "1",
             "forwarding_disabled"
         );
+    } else {
+        ensure!(egress.is_none(), "uplink_changed");
     }
-    if plan.network.kind == Kind::Exit && plan.publish {
-        return Ok(Some(Uplink {
-            dev: advanced::outbound()?,
-            via: None,
-        }));
+    for plan in plans {
+        if plan.network.kind == Kind::Exit && plan.publish {
+            lans.insert(
+                plan.id.clone(),
+                vec![Uplink {
+                    dev: advanced::outbound()?,
+                    via: None,
+                    range: None,
+                    origin: None,
+                }],
+            );
+        }
     }
-    Ok(lan)
+    Ok(lans)
 }
 
 fn nft_apply(script: &str) -> Result<()> {
@@ -212,7 +132,7 @@ pub struct Rules {
     name: String,
     label: String,
     fw4: bool,
-    lans: std::collections::BTreeMap<String, Uplink>,
+    lans: Uplinks,
 }
 
 impl Rules {
@@ -251,11 +171,7 @@ impl Rules {
         }
         Ok(())
     }
-    fn install(
-        plans: &[Plan],
-        name: &str,
-        lans: std::collections::BTreeMap<String, Uplink>,
-    ) -> Result<Self> {
+    fn install(plans: &[Plan], name: &str, lans: Uplinks) -> Result<Self> {
         let mut rules = Self::for_plan(name, &plans[0].id);
         rules.fw4 = nft(&["list", "chain", "inet", "fw4", "forward"]).is_ok();
         rules.lans = lans;
@@ -294,6 +210,7 @@ impl Rules {
             r#"create table ip {table}
 add chain ip {table} guard {{ type filter hook forward priority -5; policy accept; }}
 add chain ip {table} source {{ type nat hook postrouting priority 99; policy accept; }}
+add chain ip {table} verify {{ type filter hook postrouting priority 310; policy accept; }}
 add chain ip {table} local {{ type filter hook input priority -5; policy accept; }}
 "#
         ));
@@ -317,39 +234,78 @@ add chain ip {table} local {{ type filter hook input priority -5; policy accept;
             if !p.publish || (!exit && p.network.subnet.is_none()) {
                 continue;
             }
-            let net = if exit {
-                let reserved = SPECIAL.lines().collect::<Vec<_>>().join(", ");
-                script.push_str(&format!("add rule ip {table} guard meta iif {index} iifname \"{name}\" ct status dnat drop\n"));
-                format!("!= {{ {reserved} }}")
-            } else {
-                p.network.subnet.context("invalid_network")?.to_string()
-            };
-            let uplink = self.lans.get(&p.id).context("gateway_unavailable")?;
-            let lan = &uplink.dev;
-            let next = uplink
-                .via
-                .map(|via| format!(" rt ip nexthop {via}"))
-                .unwrap_or_default();
             let client = p.network.client;
-            let forward = format!(
-                "meta iif {index} iifname \"{name}\" oifname \"{lan}\" ip saddr {client} ip daddr {net}{next}"
-            );
-            let reverse = format!(
-                "meta oif {index} oifname \"{name}\" iifname \"{lan}\" ip saddr {net} ip daddr {client} ct state established,related"
-            );
+            let enter = format!("meta iif {index} iifname \"{name}\"");
+            let leave = format!("meta oif {index} oifname \"{name}\"");
             script.push_str(&format!(
-                r#"add rule ip {table} guard {forward} accept
-add rule ip {table} guard {reverse} accept
-add rule ip {table} source {forward} masquerade
-"#
+                "add rule ip {table} guard {enter} ip saddr {client} ct status dnat drop\n"
             ));
-            if p.network.mesh {
-                script.push_str(&format!("add rule ip {table} local meta iif {index} iifname \"{name}\" ip saddr {client} ip daddr {net} drop\n"));
+            if p.network.routing.preserve_source {
+                // A stale conntrack mapping or another NAT chain must not
+                // silently change the source after we approve native routing.
+                script.push_str(&format!(
+                    "add rule ip {table} verify {enter} ct original ip saddr {client} ip saddr != {client} counter drop\n"
+                ));
             }
-            if self.fw4 {
-                for rule in [forward, reverse] {
+            for uplink in self.lans.get(&p.id).context("gateway_unavailable")? {
+                let net = if let Some(prefix) = uplink.range {
+                    prefix.to_string()
+                } else {
+                    ensure!(exit, "invalid_network");
+                    let reserved = SPECIAL.lines().collect::<Vec<_>>().join(", ");
+                    format!("!= {{ {reserved} }}")
+                };
+                let lan = &uplink.dev;
+                let next = match (uplink.via, uplink.origin) {
+                    (Some(via), _) => format!(" rt ip nexthop {via}"),
+                    (None, Some(origin)) => format!(" rt ip nexthop {origin}"),
+                    _ => String::new(),
+                };
+                let forward =
+                    format!("{enter} oifname \"{lan}\" ip saddr {client} ip daddr {net}{next}");
+                let back = format!("{leave} iifname \"{lan}\" ip daddr {client}");
+                let state = if p.network.routing.allow_inbound {
+                    ""
+                } else if exit {
+                    " ct state established,related"
+                } else {
+                    " ct direction reply ct state established"
+                };
+                let reverse = format!("{back} ip saddr {net}{state}");
+                if let Some(origin) = uplink.origin.filter(|x| x.bits < 31) {
+                    for edge in [origin.base, origin.last()] {
+                        if uplink.range.is_some_and(|r| r.contains(edge)) {
+                            script.push_str(&format!(
+                                "add rule ip {table} guard {enter} ip saddr {client} ip daddr {edge} drop\n\
+                                 add rule ip {table} guard {back} ip saddr {edge} drop\n"
+                            ));
+                        }
+                    }
+                }
+                let mut accept = vec![forward.clone(), reverse];
+                if !exit {
+                    // A path-MTU error can originate at an intermediate router.
+                    // Match the original granted flow, not a new router address.
+                    accept.push(format!(
+                        "{back} ct state related ip protocol icmp icmp type {{ destination-unreachable, time-exceeded }} ct original ip saddr {client} ct original ip daddr {net}"
+                    ));
+                }
+                for rule in &accept {
+                    script.push_str(&format!("add rule ip {table} guard {rule} accept\n"));
+                    if self.fw4 {
+                        script.push_str(&format!(
+                            "insert rule inet fw4 forward {rule} accept comment \"{label}\"\n"
+                        ));
+                    }
+                }
+                if !p.network.routing.preserve_source {
                     script.push_str(&format!(
-                        "insert rule inet fw4 forward {rule} accept comment \"{label}\"\n"
+                        "add rule ip {table} source {forward} masquerade\n"
+                    ));
+                }
+                if p.network.mesh {
+                    script.push_str(&format!(
+                        "add rule ip {table} local {enter} ip saddr {client} ip daddr {net} drop\n"
                     ));
                 }
             }
@@ -412,15 +368,10 @@ impl Device {
     }
 }
 
-pub fn create(plans: &[Plan]) -> Result<Device> {
+pub fn create(plans: &[Plan], egress: Option<&str>) -> Result<Device> {
     let plan = &plans[0];
-    let mut lans = std::collections::BTreeMap::new();
     let routes = ip(&["-o", "-4", "route", "show", "table", "all"])?;
-    for p in plans {
-        if let Some(lan) = inspect(p, &routes)? {
-            lans.insert(p.id.clone(), lan);
-        }
-    }
+    let lans = inspect(plans, &routes, egress)?;
     let local6 = plans.iter().find_map(Plan::local6);
     if local6.is_some() {
         advanced::inspect6(plans)?;

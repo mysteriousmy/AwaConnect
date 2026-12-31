@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     adapter,
-    mesh::{Kind, Plan},
+    mesh::{Kind, Plan, Prefix},
     store,
 };
 use std::process::Child;
@@ -16,7 +16,8 @@ pub(in crate::cli) enum Network {
     /// Translate an authorized LAN host to its local IP. Does not contact the host.
     Lookup {
         name: String,
-        address: std::net::Ipv4Addr,
+        /// Remote LAN IP. May be omitted for a single-host (/32) grant.
+        address: Option<std::net::Ipv4Addr>,
     },
     /// Set a private access prefix on this receiver, without starting the adapter.
     Alias {
@@ -24,6 +25,9 @@ pub(in crate::cli) enum Network {
         /// auto, next, off, or an unused private subnet with the same prefix length.
         #[arg(default_value = "auto")]
         prefix: String,
+        /// Select the original LAN within a multi-subnet entry.
+        #[arg(long)]
+        subnet: Option<Prefix>,
     },
     /// Print the complete plan and its approval digest without altering routes.
     Plan {
@@ -54,7 +58,7 @@ pub(super) fn entries(st: &Value) -> Vec<Value> {
                 continue;
             }
             entries.push(json!({"id":row["id"],"name":name(v),"network":v["network"],
-                "alias":row["alias"],"publish":publish,"enabled":row["enabled"],"active":rows(&st["adapters"]).contains(&row["id"])}));
+                "alias":row["alias"],"aliases":row["aliases"],"publish":publish,"enabled":row["enabled"],"active":rows(&st["adapters"]).contains(&row["id"])}));
         }
     }
     entries
@@ -88,7 +92,61 @@ fn select(entries: &[Value], q: &str) -> Result<Vec<String>> {
         .collect()
 }
 
+// The daemon can suggest a route but the reviewed table must reproduce the
+// worker's digest. "origin" can be a route broader than a grant, e.g. /12.
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct Uplink {
+    range: Prefix,
+    origin: String,
+    dev: String,
+    via: Option<std::net::Ipv4Addr>,
+}
+type Uplinks = std::collections::BTreeMap<String, Vec<Uplink>>;
+
+fn read_egress(plans: &[Plan], view: &Value, args: &mut Vec<String>) -> Result<Uplinks> {
+    let Some(pin) = view["egress"].as_str() else {
+        ensure!(
+            !plans.iter().any(Plan::gateway) || view["gatewayError"].is_string(),
+            "gateway_unavailable"
+        );
+        return Ok(Uplinks::new());
+    };
+    let paths: Uplinks =
+        serde_json::from_value(view["uplinks"].clone()).context("invalid_network")?;
+    ensure!(
+        !paths.is_empty()
+            && paths.len() == plans.iter().filter(|p| p.gateway()).count()
+            && plans
+                .iter()
+                .filter(|p| p.gateway())
+                .all(|p| paths.get(&p.id).is_some_and(|v| !v.is_empty()))
+            && paths.values().map(Vec::len).sum::<usize>() <= 256
+            && paths.values().flatten().all(|path| !path.dev.is_empty()
+                && path.dev.len() < 16
+                && path
+                    .dev
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+                && path.origin.len() <= 18
+                && path
+                    .origin
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || b"./".contains(&b)))
+            && model::digest(&serde_json::to_vec(&paths)?) == pin,
+        "uplink_changed"
+    );
+    args.extend(["--egress".into(), pin.to_owned()]);
+    Ok(paths)
+}
+
+#[cfg(target_os = "linux")]
+mod router;
+#[cfg(target_os = "linux")]
+pub(in crate::cli) use router::router_plan;
+
 struct Launch {
+    uplinks: Uplinks,
     args: Vec<String>,
     plans: Vec<Plan>,
     approval: String,
@@ -134,6 +192,7 @@ impl Launch {
             s.to_owned()
         };
         let mut args = adapter::worker_args(&socket, ipc.pid, &plans);
+        let uplinks = read_egress(&plans, view, &mut args)?;
         ensure!(view["args"] == json!(args), "config_changed");
         let needs_uid = plans[0].network.kind == Kind::Exit && !plans[0].publish;
         ensure!(
@@ -146,6 +205,7 @@ impl Launch {
         }
         let approval = model::digest(&serde_json::to_vec(&(&args, &view["configTag"]))?);
         Ok(Self {
+            uplinks,
             args,
             plans,
             approval,
@@ -168,10 +228,22 @@ impl Launch {
                 .unwrap_or_default();
             let n = &p.network;
             let mut details = vec![n.kind.name().to_string()];
-            if let Some(subnet) = n.subnet {
-                details.push(format!("LAN {subnet}"));
-                if let Some(alias) = p.alias {
-                    details.push(format!("Use local alias / 访问网段 {alias}"));
+            if n.subnet.is_some() {
+                details.push(format!(
+                    "LAN × {} · IP protocols / 协议 {}",
+                    n.subnets().count(),
+                    n.routing.protocols
+                ));
+                details.push(if n.routing.preserve_source {
+                    format!(
+                        "Preserve source / 保留源 IP · Return route / 回程 {}/32",
+                        n.client
+                    )
+                } else {
+                    "SNAT".into()
+                });
+                if n.routing.allow_inbound {
+                    details.push("LAN may initiate / 允许内网主动访问".into());
                 }
             }
             if let Some(peer6) = p.remote6() {
@@ -200,6 +272,26 @@ impl Launch {
                 },
                 details.join(" · ")
             );
+            for (subnet, local) in n.subnets().zip(p.local_subnets()) {
+                if subnet == local {
+                    println!("    LAN {subnet}");
+                } else {
+                    println!("    LAN {subnet} → Use locally / 本机访问 {local}");
+                }
+            }
+            if let Some(paths) = self.uplinks.get(&p.id) {
+                for row in paths {
+                    println!(
+                        "    {} → {} via {} ({})",
+                        row.range,
+                        safe(&row.dev),
+                        row.via
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "direct / 直连".into()),
+                        safe(&row.origin)
+                    );
+                }
+            }
             match n.kind {
                 Kind::Exit if p.publish => {
                     println!("  ! Forward public IPv4 / 通过本机转发对端的公网 IPv4")
@@ -215,6 +307,109 @@ impl Launch {
             }
         }
     }
+}
+
+// LuCI and the terminal accept a destination list, never a whole VPN config.
+#[cfg(target_os = "linux")]
+pub(super) fn parse_lans(raw: &str) -> Result<Vec<Prefix>> {
+    ensure!(raw.len() <= 4096, "invalid_subnet");
+    let mut routing = crate::mesh::Routing::default();
+    for line in raw.lines() {
+        let list = match line.trim().split_once('=') {
+            Some((k, v)) if k.trim().eq_ignore_ascii_case("AllowedIPs") => v,
+            Some(_) => bail!("invalid_subnet"),
+            None => line,
+        };
+        for item in list
+            .split([',', '，', ';', '；', ' ', '\t'])
+            .filter(|s| !s.is_empty())
+        {
+            let net = if item.contains('/') {
+                item.to_owned()
+            } else {
+                format!("{item}/32")
+            };
+            routing
+                .routes
+                .push(net.parse().map_err(anyhow::Error::msg)?);
+        }
+    }
+    let mut first = None;
+    routing.normalize(&mut first)?;
+    routing.routes.insert(0, first.context("invalid_subnet")?);
+    Ok(routing.routes)
+}
+
+pub(super) fn received_lans(entry: &Value) -> Result<Vec<Prefix>> {
+    ensure!(entry["publish"] == false, "invalid_alias");
+    let network: crate::mesh::Network =
+        serde_json::from_value(entry["network"].clone()).context("invalid_network")?;
+    ensure!(
+        network.subnet.is_some() && network.valid(),
+        "invalid_subnet"
+    );
+    Ok(network.subnets().collect())
+}
+
+pub(super) fn local_alias(entry: &Value, lan: Prefix) -> Option<&str> {
+    if entry["network"]["subnet"] == lan.to_string() {
+        entry["alias"].as_str()
+    } else {
+        entry["aliases"][lan.to_string()].as_str()
+    }
+}
+
+fn lookup(
+    entry: &Value,
+    address: Option<std::net::Ipv4Addr>,
+) -> Result<(std::net::Ipv4Addr, std::net::Ipv4Addr)> {
+    let lans = received_lans(entry)?;
+    let address = address
+        .or(match lans.as_slice() {
+            [lan] if lan.bits == 32 => Some(lan.base),
+            _ => None,
+        })
+        .context("invalid_subnet")?;
+    let lan = lans
+        .into_iter()
+        .find(|lan| lan.contains(address))
+        .context("invalid_subnet")?;
+    let prefix: Prefix = match local_alias(entry, lan) {
+        Some(text) => text.parse().ok().context("invalid_alias")?,
+        None => lan,
+    };
+    let local = lan.map_host(address, prefix).context("invalid_subnet")?;
+    Ok((address, local))
+}
+
+// Keep the tag of the profile the user reviewed, even when another UI
+// changes the network while the terminal is waiting for confirmation.
+pub(super) async fn set_alias(
+    root: &Path,
+    st: &Value,
+    id: &str,
+    prefix: String,
+    subnet: Option<Prefix>,
+    json: bool,
+) -> Result<Option<Value>> {
+    let data = call(
+        root,
+        &Action::NetworkAlias {
+            id: id.to_owned(),
+            alias: prefix,
+            subnet,
+            if_match: tag(st)?,
+        },
+    )
+    .await?;
+    present(data, json, |v| {
+        show_lan(v)?;
+        println!(
+            "Review & start / 核对并启动   awaconnect network up {}",
+            short(id)
+        );
+        Ok(())
+    })
 }
 
 pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<Value>> {
@@ -256,15 +451,7 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
                 .iter()
                 .find(|e| e["id"] == ids[0])
                 .context("no_match")?;
-            ensure!(entry["publish"] == false, "invalid_alias");
-            let lan: crate::mesh::Prefix =
-                serde_json::from_value(entry["network"]["subnet"].clone())
-                    .context("invalid_subnet")?;
-            let prefix: Option<crate::mesh::Prefix> =
-                serde_json::from_value(entry["alias"].clone()).context("invalid_alias")?;
-            let local = lan
-                .map_host(address, prefix.unwrap_or(lan))
-                .context("invalid_subnet")?;
+            let (address, local) = lookup(entry, address)?;
             let active = entry["active"] == true;
             let data = json!({"id":ids[0],"address":address,"local":local,"active":active});
             return present(data, json, |_| {
@@ -275,35 +462,14 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
                 Ok(())
             });
         }
-        Network::Alias { name, prefix } => {
+        Network::Alias {
+            name,
+            prefix,
+            subnet,
+        } => {
             let ids = select(&entries, &name)?;
             ensure!(ids.len() == 1, "ambiguous_name");
-            let data = call(
-                root,
-                &Action::NetworkAlias {
-                    id: ids[0].clone(),
-                    alias: prefix,
-                    if_match: tag(&st)?,
-                },
-            )
-            .await?;
-            return present(data, json, |v| {
-                let lan = field(v, "subnet")?;
-                if let Some(alias) = v["alias"].as_str() {
-                    println!(
-                        "LAN {}  →  Use locally / 本机访问网段 {}",
-                        safe(lan),
-                        safe(alias)
-                    );
-                } else {
-                    println!("Use original LAN / 使用原内网地址   {}", safe(lan));
-                }
-                println!(
-                    "Review & start / 核对并启动   awaconnect network up {}",
-                    short(&ids[0])
-                );
-                Ok(())
-            });
+            return set_alias(root, &st, &ids[0], prefix, subnet, json).await;
         }
         Network::Down { name } => {
             let ids = select(&entries, &name)?;
@@ -352,10 +518,24 @@ pub(super) async fn run(root: &Path, cmd: Network, json: bool) -> Result<Option<
         for p in &launch.plans {
             if rows(&view["conflicts"]).contains(&json!(p.id)) {
                 eprintln!(
-                    "Route conflict / 网段重叠，请先换用虚拟网段   awaconnect network alias {} auto",
+                    "Route conflict / 网段重叠，检查网段 {}   awaconnect network alias {} auto --subnet <CIDR>",
+                    rows(&view["overlaps"])
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(safe)
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     short(&p.id)
                 );
             }
+        }
+    }
+    if let Some(err) = view["gatewayError"].as_str() {
+        if !json {
+            eprintln!("{}", hint(err));
+        }
+        if up {
+            bail!("{}", safe(err));
         }
     }
     if !up {
@@ -532,6 +712,48 @@ fn launch_worker(args: &[String]) -> Result<Option<Child>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lookup_uses_the_alias_for_the_matching_remote_range() {
+        let mut n =
+            crate::mesh::Network::new(None, Some("172.24.10.7/32".parse().unwrap()), "123456")
+                .unwrap();
+        let row = |n: &crate::mesh::Network| {
+            json!({"network":n,"publish":false,
+            "alias":"10.230.10.7/32","aliases":{"172.24.30.0/24":"10.232.30.0/24"}})
+        };
+        assert_eq!(lookup(&row(&n), None).unwrap().1.to_string(), "10.230.10.7");
+        n.routing.routes.push("172.24.30.0/24".parse().unwrap());
+        let mut entry = row(&n);
+        assert!(lookup(&entry, None).is_err());
+        let query = |e: &Value, addr: &str| lookup(e, Some(addr.parse().unwrap()));
+        assert_eq!(
+            query(&entry, "172.24.30.25").unwrap().1.to_string(),
+            "10.232.30.25"
+        );
+        assert!(query(&entry, "172.24.10.8").is_err());
+        assert!(query(&entry, "172.24.30.255").is_err());
+        entry["publish"] = json!(true);
+        assert!(query(&entry, "172.24.30.25").is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn paste_normalizes_real_routes_and_rejects_embedded_configuration() {
+        let networks =
+            parse_lans("AllowedIPs = 172.24.30.25, 172.24.10.0/24, 172.24.30.25/32").unwrap();
+        assert_eq!(networks.len(), 2);
+        assert_eq!(networks[0].to_string(), "172.24.10.0/24");
+        for text in [
+            "172.24.10.0/24,172.24.10.1",
+            "0.0.0.0/0",
+            "PrivateKey=omitted\nAllowedIPs=172.24.30.25",
+            "[Peer]",
+            "",
+        ] {
+            assert!(parse_lans(text).is_err());
+        }
+    }
+
     #[test]
     fn refuses_ambiguous_names_but_accepts_a_published_mesh() {
         let a = json!({"name":"Home","id":"0123456789a","network":{"mesh":true},"publish":true});

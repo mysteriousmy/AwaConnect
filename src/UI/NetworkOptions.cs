@@ -37,6 +37,7 @@ public sealed partial class Dashboard
             "经本机协调打洞。成员会获知彼此的连接地址，虚拟 IP 不变。打洞失败仍经本机转发。",
             memberDirect,v=>memberDirect=v));
         if(Simple)return list;
+        if(lan && state.RoutedLans)list.Children.Add(LanOptions());
         if(!lan)
         {
             void Select(string next)=>networkKind=next;
@@ -70,6 +71,7 @@ public sealed partial class Dashboard
     private string? NetworkRestriction(NetworkSpec n,bool publish)
     {
         if(n.Kind is not ("classic" or "dual" or "discovery" or "bridge" or "exit"))return "当前版本不支持这种组网方式，请先更新设备服务和界面。";
+        if(n.Routing!=null&&!state.RoutedLans)return Labels.Event("routing_upgrade_required");
         if(!n.Special)return null;
         if(Simple)return "这是高级组网功能。请先在设置中切换至高级模式，再检查对端和授权范围。";
         if(!state.GatewayAvailable && !(n.Kind=="exit" && client.SystemVpn && !publish))
@@ -83,6 +85,7 @@ public sealed partial class Dashboard
 
     private void ApproveNetwork(AdapterRequest request,bool copy)
     {
+        if(request.GatewayError is { } reason){Error(Labels.Event(reason));return;}
         if(NetworkRestriction(request.Plan.Network,request.Plan.Publish) is { } restriction)
         {
             Error(restriction);

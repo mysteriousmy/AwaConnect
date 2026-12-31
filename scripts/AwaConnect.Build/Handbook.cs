@@ -18,6 +18,7 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
         ("Remote-access", "Streaming & remote apps", "串流与远程访问"),
         ("Android", "Android walkthrough", "安卓手机实操"),
         ("Advanced-mode", "Advanced networks", "高级模式与组网"),
+        ("Subnet-routing", "Subnet routing", "多网段与回程路由"),
         ("Command-line", "Command line", "命令行"),
         ("OpenWrt", "OpenWrt", "OpenWrt"),
         ("System-service", "Startup & firewall", "启动与防火墙"),
@@ -173,7 +174,8 @@ internal sealed partial class Handbook(bool chinese, string output, JsonObject? 
                 ["reply"] = [(3, 2.2, 73.1, 74.8, 5.7)],
                 ["moonlight"] = [(4, 2.4, 83.4, 62, 6.3)],
                 ["watch"] = [(5, 4.2, 67.2, 91.7, 13.6)],
-                ["network"] = [(6, 2.3, 46.4, 71.5, 8.1)]
+                ["network"] = [(6, 2.3, 46.4, 71.5, 8.1)],
+                ["subnets"] = [(7, 11.7, 32.2, 43.4, 18.2), (8, 2.3, 22.5, 31.1, 9.4)]
             };
         string prefix = slug == "Command-line" ? "cli" : mobile ? "android" : "startup";
         string pattern = """<figure>(<img src="images/DEVICE-([a-z]+)\.png"[^>]+>)</figure>""".Replace("DEVICE", prefix);

@@ -3,6 +3,7 @@ use super::*;
 fn link(kind: Kind) -> Plan {
     Plan {
         id: "11".repeat(16),
+        aliases: Default::default(),
         alias: None,
         device: "aa".repeat(32),
         peer: "bb".repeat(32),
@@ -155,4 +156,77 @@ fn exit_requires_public_destination_and_matching_outbound_flow() {
     recv[33] = 4;
     assert!(replies.returning(&recv));
     assert!(!replies.returning(&recv));
+}
+
+fn sum_at(bytes: &mut [u8], offset: usize) {
+    bytes[offset..offset + 2].fill(0);
+    let value = checksum(bytes);
+    bytes[offset..offset + 2].copy_from_slice(&value.to_be_bytes());
+}
+
+#[test]
+fn mtu_feedback_requires_a_valid_quote_and_an_actual_recent_outbound_flow() {
+    let mut plan = link(Kind::Classic);
+    plan.network.subnet = Some("172.24.10.0/24".parse().unwrap());
+    let filter = Filter::new(&plan);
+    let mut outer = [0u8; 56];
+    outer[0] = 0x45;
+    outer[3] = 56;
+    outer[8] = 48;
+    outer[9] = 1;
+    outer[12..16].copy_from_slice(&[172, 24, 11, 1]);
+    outer[16..20].copy_from_slice(&plan.network.client.octets());
+    outer[20] = 3;
+    outer[21] = 4;
+    outer[26..28].copy_from_slice(&1280u16.to_be_bytes());
+    let inner = &mut outer[28..];
+    inner[0] = 0x45;
+    inner[2..4].copy_from_slice(&1340u16.to_be_bytes());
+    inner[6] = 0x40;
+    inner[8] = 63;
+    inner[9] = 17;
+    inner[12..16].copy_from_slice(&plan.network.client.octets());
+    inner[16..20].copy_from_slice(&[172, 24, 10, 18]);
+    inner[20..26].copy_from_slice(&[0x31, 2, 0x80, 1, 5, 0x28]);
+    let seal = |p: &mut [u8]| {
+        sum_at(&mut p[..20], 10);
+        sum_at(&mut p[28..48], 10);
+        sum_at(&mut p[20..], 2);
+    };
+    seal(&mut outer);
+    assert_eq!(filter.classify(false, &outer), Some(Scope::Feedback));
+    assert_eq!(filter.classify(true, &outer), None);
+    let mut replies = Replies::default();
+    assert!(!replies.related(&outer));
+    assert!(replies.forward(&outer[28..]));
+    assert!(replies.related(&outer));
+    let mut other = outer;
+    other[49] ^= 1;
+    seal(&mut other);
+    assert_eq!(filter.classify(false, &other), Some(Scope::Feedback));
+    assert!(!replies.related(&other));
+    for (index, value) in [
+        (20, 5),
+        (21, 16),
+        (26, 8),
+        (28, 0x46),
+        (37, 47),
+        (40, 127),
+        (46, 15),
+        (47, 255),
+        (53, 0),
+    ] {
+        let mut wrong = outer;
+        wrong[index] = value;
+        seal(&mut wrong);
+        assert_eq!(filter.classify(false, &wrong), None, "byte {index}");
+    }
+    for i in [10, 22, 38, 48] {
+        let mut corrupt = outer;
+        corrupt[i] ^= 1;
+        assert_eq!(filter.classify(false, &corrupt), None);
+    }
+    for n in 0..56 {
+        assert_eq!(filter.classify(false, &outer[..n]), None);
+    }
 }

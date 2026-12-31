@@ -5,7 +5,7 @@ mod live;
 pub(super) mod luci;
 mod menu;
 #[cfg(not(target_os = "android"))]
-mod network;
+pub(super) mod network;
 mod open;
 mod pairing;
 mod upgrade;
@@ -31,6 +31,8 @@ pub(super) const GUIDE: &str = "AwaConnect   /   快速开始
   awaconnect                               Menu              交互菜单
   awaconnect watch                         Live dashboard    实时监测
   awaconnect network up Home               Review adapter    核对并启动网卡
+  awaconnect network lookup Home <IP>      Local IP          查询虚拟 IP
+  awaconnect network alias Home next       Change prefix     换一个本机访问网段
   awaconnect update                        Check release     检查更新
   awaconnect start --name Desk             Start the agent   启动后台
   awaconnect ls                            Show my devices   设备与入口
@@ -468,18 +470,46 @@ pub(super) async fn start(root: &Path, name: Option<String>) -> Result<Value> {
     bail!("start_failed")
 }
 
+#[derive(Default)]
+struct PeerSummary<'a> {
+    label: &'static str,
+    path: &'a str,
+    carrier: &'a str,
+    streams: usize,
+}
+
+fn transport(path: &str, carrier: &str) -> &'static str {
+    match (path, carrier) {
+        ("direct", "quic") => "QUIC 直连 / P2P",
+        ("direct", "tcp") => "TCP 直连 / P2P",
+        ("direct", _) => "直连 / P2P",
+        ("relay", "quic") => "QUIC 中继 / Relay",
+        ("relay", "h2") => "HTTP/2 中继 / Relay",
+        ("relay", "wss") => "WSS 中继 / Relay",
+        ("relay", "tcp") => "TLS 中继 / Relay",
+        ("relay", "helper") => "独立中继 / Helper",
+        ("relay", _) => "中继 / Relay",
+        ("mixed", _) => "直连和中继 / P2P + Relay",
+        _ => "",
+    }
+}
+
 // Keep this in sync with DescribePeer in the desktop. A pool entry can
 // outlive a transport change, and the last contact may be on another path.
-fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> (&'static str, &'a str) {
+fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> PeerSummary<'a> {
+    let idle = |label| PeerSummary {
+        label,
+        ..Default::default()
+    };
     if data["phase"] == "pair_expired"
         || peer["pairUntil"]
             .as_u64()
             .is_some_and(|until| until <= model::now())
     {
-        return ("expired / 配对已过期", "");
+        return idle("expired / 配对已过期");
     }
     if peer["trusted"] != true {
-        return ("verify / 待核验", "");
+        return idle("verify / 待核验");
     }
     let contact = &peer["contact"];
     let use_pool = !matches!(
@@ -488,7 +518,7 @@ fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> (&'static str, &'a str)
     );
     let mut opening = false;
     let mut interrupted = use_pool && contact["interrupted"] == true;
-    let mut carrier = None;
+    let mut active = idle("connected / 已连接");
     for s in rows(&data["sessions"])
         .iter()
         .filter(|s| s["peer"] == peer["id"] && s["protocol"] != "catalog")
@@ -499,36 +529,53 @@ fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> (&'static str, &'a str)
         }
         match s["path"].as_str() {
             Some("opening") => opening = true,
-            Some("direct" | "relay") => {
-                let current = s["carrier"].as_str().unwrap_or("");
-                carrier = Some(match carrier {
-                    Some(previous) if previous != current => "mixed",
-                    _ => current,
-                });
+            Some(path @ ("direct" | "relay")) => {
+                let carrier = s["carrier"].as_str().unwrap_or("");
+                if active.streams == 0 {
+                    active.path = path;
+                    active.carrier = carrier;
+                } else {
+                    if active.path != path {
+                        active.path = "mixed";
+                    }
+                    if active.carrier != carrier {
+                        active.carrier = "mixed";
+                    }
+                }
+                active.streams += 1;
             }
             _ => {}
         }
     }
-    if let Some(active) = carrier {
-        return ("connected / 已连接", active);
+    if active.streams > 0 {
+        return active;
     }
     if use_pool && contact["quicOpen"] == true && contact["at"].as_u64().unwrap_or(0) > 0 {
-        return ("connected / 已连接", "quic");
+        return PeerSummary {
+            path: "direct",
+            carrier: "quic",
+            ..active
+        };
     }
     if !opening
         && !interrupted
+        && data["phase"] == "online"
         && data["relay"] == true
         && peer["online"] == true
+        && contact["path"] == "relay"
+        && contact["at"].as_u64().unwrap_or(0) > 0
         && contact["relayVerified"] == true
         && contact["failure"].is_null()
         && !matches!(data["personal"]["transport"].as_str(), Some("tcp" | "quic"))
         && (matches!(data["personal"]["carrier"].as_str(), None | Some("auto"))
             || data["personal"]["carrier"] == contact["carrier"])
     {
-        return (
-            "verified / 中继已连通",
-            contact["carrier"].as_str().unwrap_or(""),
-        );
+        return PeerSummary {
+            label: "verified / 中继已连通",
+            path: "relay",
+            carrier: contact["carrier"].as_str().unwrap_or(""),
+            streams: 0,
+        };
     }
     let state = if opening {
         "connecting / 正在连接"
@@ -547,7 +594,7 @@ fn peer_summary<'a>(data: &'a Value, peer: &'a Value) -> (&'static str, &'a str)
     } else {
         "offline / 离线"
     };
-    (state, "")
+    idle(state)
 }
 
 fn summary(data: &Value) -> Result<()> {
@@ -624,13 +671,13 @@ fn summary(data: &Value) -> Result<()> {
         );
     }
     for d in rows(&data["devices"]) {
-        let (state, carrier) = peer_summary(data, d);
+        let link = peer_summary(data, d);
         println!(
             "  {}   {:<16}  {}   {}",
             short(field(d, "id")?),
             name(d),
-            state,
-            carrier
+            link.label,
+            transport(link.path, link.carrier)
         );
         if let Some(kind) = v4["peers"][field(d, "id")?].as_str() {
             let label = match kind {
@@ -669,7 +716,7 @@ fn summary(data: &Value) -> Result<()> {
             "Local / 入口   {}   {}  {}   {}",
             short(field(a, "id")?),
             name(&a["share"]),
-            scope(&a["share"]),
+            scope(a),
             a["bound"].as_str().unwrap_or(if a["enabled"] != true {
                 "paused"
             } else if a["share"]["network"].is_object() {
@@ -742,7 +789,34 @@ fn emit(
     })
 }
 
-async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -> Result<Value> {
+fn catalog_paths(catalog: &Value, link: Option<&PeerSummary<'_>>) -> String {
+    let path = catalog["path"].as_str().unwrap_or_default();
+    let carrier = catalog["carrier"].as_str().unwrap_or_default();
+    let mut text = String::new();
+    let business = link.filter(|s| s.streams > 0);
+    if let Some(s) = business {
+        text.push_str(&format!(
+            "  业务连接 / Active streams ({})  ·  {}\n",
+            s.streams,
+            transport(s.path, s.carrier)
+        ));
+    }
+    let route = transport(path, carrier);
+    text.push_str(&format!(
+        "  本次读取共享列表 / Catalog  ·  {}",
+        if route.is_empty() {
+            "已读取 / Read"
+        } else {
+            route
+        }
+    ));
+    if business.is_some_and(|s| !route.is_empty() && (s.path != path || s.carrier != carrier)) {
+        text.push_str("\n  现有连接保持原路径 / Existing streams keep their current path.");
+    }
+    text
+}
+
+async fn list(root: &Path, status: &Value, id: &str, mode: Mode, json: bool) -> Result<Value> {
     let retry = mode == Mode::Auto
         && (status["nat"]["profile"]["canRetry"] == true
             || (status["phase"] == "online"
@@ -752,11 +826,15 @@ async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -
                 && status["personal"]["helper"]["checks"] == true))
         && status["personal"]["transport"] == "auto";
     let managed = retry && status["personal"]["traversalRetries"].is_u64();
-    let action = Action::Discover { id, mode, retry };
+    let action = Action::Discover {
+        id: id.to_owned(),
+        mode,
+        retry,
+    };
     let mut round = 0;
     let started = std::time::Instant::now();
     let live = !json && interactive() && std::io::stderr().is_terminal();
-    timeout(Duration::from_secs(30), async {
+    let catalog = timeout(Duration::from_secs(30), async {
         loop {
             round += 1;
             if !json {
@@ -801,10 +879,27 @@ async fn list(root: &Path, status: &Value, id: String, mode: Mode, json: bool) -
         }
     })
     .await
-    .context("path_timeout")?
+    .context("path_timeout")??;
+    if !json {
+        // A lookup can spend several seconds trying direct paths. Only the
+        // post-lookup snapshot can tell us which streams are still running.
+        let current = self::status(root).await.ok();
+        let link = current
+            .as_ref()
+            .filter(|st| st["id"] == status["id"])
+            .and_then(|st| {
+                rows(&st["devices"])
+                    .iter()
+                    .find(|p| p["id"] == id)
+                    .map(|p| peer_summary(st, p))
+            });
+        println!("{}", catalog_paths(&catalog, link.as_ref()));
+    }
+    Ok(catalog)
 }
 
-fn scope(offer: &Value) -> String {
+fn scope(row: &Value) -> String {
+    let offer = row.get("share").filter(|s| s.is_object()).unwrap_or(row);
     if !offer["network"].is_object() {
         let protocol = safe(
             offer["preset"]
@@ -814,6 +909,9 @@ fn scope(offer: &Value) -> String {
         );
         return match offer["preferredPort"].as_u64() {
             Some(port) => format!("{protocol} · preferred / 优先端口 {port}"),
+            None if offer["samePort"] == true => {
+                format!("{protocol} · prefer same port / 两端端口一致")
+            }
             None => protocol,
         };
     }
@@ -828,8 +926,26 @@ fn scope(offer: &Value) -> String {
         _ => "Unknown / 未知网络",
     };
     let mut range = n["subnet"].as_str().map(safe).unwrap_or_default();
-    if let Some(alias) = offer["alias"].as_str() {
+    if let Some(alias) = row["alias"].as_str() {
         range = format!("{range} → Local / 本机 {}", safe(alias));
+    }
+    for subnet in rows(&n["routing"]["routes"])
+        .iter()
+        .filter_map(Value::as_str)
+    {
+        range.push_str(&format!(", {}", safe(subnet)));
+        if let Some(alias) = row["aliases"][subnet].as_str() {
+            range.push_str(&format!(" → {}", safe(alias)));
+        }
+    }
+    if n["routing"]["preserveSource"] == true {
+        range.push_str(" · Preserve source / 保留源 IP");
+        if let Some(protocols) = n["routing"]["protocols"].as_str() {
+            range.push_str(&format!(" · IP {}", safe(protocols)));
+        }
+        if n["routing"]["allowInbound"] == true {
+            range.push_str(" · LAN may initiate / 内网可发起");
+        }
     }
     format!("{kind} {range} · MTU {}", n["mtu"].as_u64().unwrap_or(1420))
 }
@@ -849,21 +965,48 @@ fn show_offers(v: &Value) -> Result<()> {
     Ok(())
 }
 
+fn show_lan(v: &Value) -> Result<()> {
+    let lan = field(v, "subnet")?;
+    let alias = v["alias"].as_str();
+    if let Some(remote) = lan.strip_suffix("/32") {
+        let local = alias
+            .unwrap_or(lan)
+            .strip_suffix("/32")
+            .context("invalid_alias")?;
+        println!(
+            "LAN {}  →  Use this IP / 本机访问 IP   {}",
+            safe(remote),
+            safe(local)
+        );
+    } else if let Some(prefix) = alias {
+        println!(
+            "LAN {}  →  Use locally / 本机访问网段 {}",
+            safe(lan),
+            safe(prefix)
+        );
+        println!(
+            "Look up an IP / 查询虚拟 IP   awaconnect network lookup {} <IP>",
+            short(field(v, "id")?)
+        );
+    } else {
+        println!("Use original LAN / 使用原内网地址   {}", safe(lan));
+    }
+    Ok(())
+}
+
 fn connected(v: &Value) -> Result<()> {
-    if let Some(lan) = v["subnet"].as_str() {
-        if let Some(prefix) = v["alias"].as_str() {
-            println!(
-                "LAN {}  →  Use locally / 本机访问网段 {}",
-                safe(lan),
-                safe(prefix)
-            );
-            println!(
-                "Look up an IP / 查询虚拟 IP   awaconnect network lookup {} <IP>",
-                short(field(v, "id")?)
-            );
-        } else {
-            println!("Use original LAN / 使用原内网地址   {}", safe(lan));
-        }
+    if v["subnet"].is_string() {
+        show_lan(v)?;
+    }
+    for subnet in rows(&v["network"]["routing"]["routes"])
+        .iter()
+        .filter_map(Value::as_str)
+    {
+        println!(
+            "LAN {} → Use locally / 本机访问网段 {}",
+            safe(subnet),
+            safe(v["aliases"][subnet].as_str().unwrap_or(subnet))
+        );
     }
     if v["adapter"] == true && cfg!(feature = "router") {
         println!(
@@ -873,7 +1016,7 @@ fn connected(v: &Value) -> Result<()> {
     } else if v["adapter"] == true {
         println!(
             "Review & start / 核对并启动   awaconnect network up {}",
-            field(v, "id")?
+            short(field(v, "id")?)
         );
     } else {
         if v["reused"] == true {
@@ -1370,7 +1513,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
         Shortcut::Ls { device: None } => return present(st, json, summary),
         Shortcut::Ls { device: Some(q) } => {
             return present(
-                list(root, &st, peer(&st, &q)?, Mode::Auto, json).await?,
+                list(root, &st, &peer(&st, &q)?, Mode::Auto, json).await?,
                 json,
                 show_offers,
             );
@@ -1446,7 +1589,7 @@ pub(super) async fn run(root: &Path, cmd: Shortcut, json: bool) -> Result<Option
             };
             let discovery =
                 mode.unwrap_or_else(|| open::discovery_mode(&st, &id, service.as_deref()));
-            let catalog = list(root, &st, id.clone(), discovery, json).await?;
+            let catalog = list(root, &st, &id, discovery, json).await?;
             let selected = choose(&catalog["items"], "mapping", service.as_deref());
             if selected.is_err() && !json {
                 show_offers(&catalog)?;
@@ -1534,7 +1677,24 @@ pub(super) fn hint(code: &str) -> &'static str {
         "windows_update_required" => {
             "Install Windows updates and restart before using Wintun / 系统缺少安全加载 Wintun 所需的更新，请更新 Windows 并重启。应用映射仍可用"
         }
+        "gateway_unavailable" => "Check LAN routes / 请核对网关到每个内网的明确路由和下一跳",
+        "gateway_ambiguous" | "uplink_changed" => {
+            "Review next hops / 出口变化或有多条不同的下一跳，请重新核对"
+        }
+        "invalid_routing" | "invalid_protocols" => {
+            "Check LAN policy / 自定义协议和内网主动访问需要保留源 IP"
+        }
+        "too_many_subnets" => {
+            "Too many LAN routes / 每条授权最多 64 个网段，网卡最多 256 条出口规则"
+        }
+        "subnet_overlap" => "Overlapping routes / 请检查授权范围及本地网段冲突",
+        "routed_conflict" => "Native routing only / 扩展协议不支持地址别名，请避开网段冲突",
         "adapter_busy" => "Review active links / 部分链路正在运行，请先用 network ls 核对",
+        "invalid_subnet" => "Check the LAN address / 请使用授权网段内有效的内网 IP",
+        "invalid_alias" => {
+            "Use a private prefix of the same size / 请选择与原网段等长的其他私有网段"
+        }
+        "alias_unavailable" => "No free prefix found / 请手动指定空闲的私有网段",
         "not_ready" => "Not ready / 请运行 awaconnect ls 核对当前操作和设备状态",
         "exit_uid_required" => "Specify --exit-uid / 请选择与设备服务不同的非 root 用户 UID",
         "asset_unavailable" => "No matching package / 请使用 --target 指定对应平台的发行包",
@@ -1626,12 +1786,18 @@ mod tests {
             json!({"id":"p","trusted":true,"contact":{"at":10,"carrier":"tcp","quicOpen":true}});
         for pin in ["tcp", "relay"] {
             let data = json!({"personal":{"transport":pin}});
-            assert_eq!(peer_summary(&data, &peer), ("disconnected / 未连接", ""));
+            let link = peer_summary(&data, &peer);
+            assert_eq!(
+                (link.label, link.path, link.carrier),
+                ("disconnected / 未连接", "", "")
+            );
         }
+        let link = peer_summary(&Value::Null, &peer);
         assert_eq!(
-            peer_summary(&json!({}), &peer),
-            ("connected / 已连接", "quic")
+            (link.label, link.path, link.carrier),
+            ("connected / 已连接", "direct", "quic")
         );
+        assert_eq!(link.streams, 0);
     }
 
     #[test]
@@ -1639,15 +1805,52 @@ mod tests {
         let peer = json!({"id":"p","trusted":true,"contact":{"failure":"connection_lost"}});
         let mut data = json!({"sessions":[{"peer":"p","path":"opening"},
             {"peer":"other","path":"direct","carrier":"quic"}]});
-        assert_eq!(peer_summary(&data, &peer), ("connecting / 正在连接", ""));
+        let link = peer_summary(&data, &peer);
+        assert_eq!((link.label, link.carrier), ("connecting / 正在连接", ""));
         data["sessions"][0] = json!({"peer":"p","path":"direct","carrier":"tcp"});
-        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "tcp"));
+        let link = peer_summary(&data, &peer);
+        assert_eq!((link.label, link.carrier), ("connected / 已连接", "tcp"));
         data["sessions"][1]["peer"] = json!("p");
-        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "mixed"));
+        let link = peer_summary(&data, &peer);
+        assert_eq!((link.label, link.carrier), ("connected / 已连接", "mixed"));
         data["sessions"][0]["interrupted"] = json!(true);
-        assert_eq!(peer_summary(&data, &peer), ("connected / 已连接", "quic"));
+        let link = peer_summary(&data, &peer);
+        assert_eq!((link.label, link.carrier), ("connected / 已连接", "quic"));
         data["sessions"][1]["interrupted"] = json!(true);
-        assert_eq!(peer_summary(&data, &peer), ("interrupted / 连接中断", ""));
+        let link = peer_summary(&data, &peer);
+        assert_eq!((link.label, link.carrier), ("interrupted / 连接中断", ""));
+    }
+
+    #[test]
+    fn catalog_and_application_transports_are_independent() {
+        let peer = json!({"id":"pc","trusted":true,"contact":{"at":1,"quicOpen":true}});
+        let catalog = json!({"peer":"pc","protocol":"catalog","path":"direct","carrier":"quic"});
+        let mut st = json!({"sessions":[catalog,{"peer":"pc","path":"relay","carrier":"h2"}]});
+        let link = peer_summary(&st, &peer);
+        let message = catalog_paths(&catalog, Some(&link));
+        assert_eq!(link.streams, 1);
+        assert!(message.lines().next().unwrap().contains("HTTP/2 中继"));
+        assert!(message.lines().nth(1).unwrap().contains("QUIC 直连"));
+        assert!(message.contains("保持原路径"));
+        st["sessions"][1]["carrier"] = json!("quic");
+        let link = peer_summary(&st, &peer);
+        assert_eq!(transport(link.path, link.carrier), "QUIC 中继 / Relay");
+        assert!(catalog_paths(&catalog, Some(&link)).contains("保持原路径"));
+        st["sessions"][1]["interrupted"] = json!(true);
+        let link = peer_summary(&st, &peer);
+        assert_eq!(link.streams, 0);
+        assert!(!catalog_paths(&catalog, Some(&link)).contains("业务连接"));
+    }
+
+    #[test]
+    fn local_scope_keeps_the_receivers_prefix_and_preferred_port() {
+        let entry =
+            json!({"share":{"network":{"subnet":"192.168.1.0/24"}},"alias":"10.230.1.0/24"});
+        assert!(scope(&entry).contains("10.230.1.0/24"));
+        assert!(scope(&entry).contains("192.168.1.0/24"));
+        assert!(!scope(&entry["share"]).contains("10.230.1.0/24"));
+        assert!(scope(&json!({"share":{"protocol":"tcp","preferredPort":8000}})).contains("8000"));
+        assert!(scope(&json!({"samePort":true,"protocol":"udp"})).contains("两端端口一致"));
     }
 
     #[test]

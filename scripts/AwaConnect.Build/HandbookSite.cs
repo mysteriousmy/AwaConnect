@@ -26,6 +26,9 @@ internal sealed partial class Handbook
             "用 AwaConnect 共享 Sunshine 给 Moonlight 串流，配置远程桌面、SSH 和 NAS 访问，并找到客户端对应的本机入口。"),
         "Android" => Say("Set up AwaConnect on Android, scan an invitation, allow background activity and use the system VPN for a virtual network.",
             "在安卓手机上使用 AwaConnect，扫码配对、允许后台运行、连接共享应用，以及用系统 VPN 加入虚拟网络。"),
+        "Subnet-routing" => Say("Share several private subnets through one Linux or OpenWrt gateway. Check the return route and limit access by IPv4 protocol.",
+            "用 Linux 或 OpenWrt 网关一次共享多个私有网段，核对回程路由，按 IPv4 协议号管理访问。"),
+
         "Advanced-mode" => Say("Build a virtual network with AwaConnect. Set gateway routes and reach individual hosts even when two LANs use the same subnet.",
             "在 AwaConnect 高级模式设置虚拟组网和网关路由。两端网段重叠时，为远端主机分配独立虚拟 IP。"),
         "Command-line" => Say("Pair devices, share applications and monitor traffic with the AwaConnect CLI. Combine a headless computer with the mobile or desktop UI.",

@@ -33,6 +33,7 @@ The current UI is in Simplified Chinese. The English Wiki pairs the labels you'l
 | Host a private center | [One-step Docker Compose setup](docs/wiki/Docker.md) or [the Windows and Linux setup wizard](docs/wiki/Self-hosting.md) |
 | Use a headless Linux PC or router with an Android phone | [CLI recipes](docs/wiki/Command-line.md), [Android walkthrough](https://mysteriousmy.github.io/AwaConnect/android.html) and [OpenWrt installation](docs/wiki/OpenWrt.md) |
 | Share a home NAS or connect several peers | [Virtual networks, restricted subnets and separate grants](docs/wiki/Advanced-mode.md) |
+| Reach multiple routed networks through one gateway | [Choose subnets, preserve client IPs and restrict protocols](docs/wiki/Subnet-routing.md) |
 | Keep working during a center outage | [Set offline permissions before leaving home](docs/wiki/Personal-mode.md#when-the-center-is-offline) |
 
 ## Installation
@@ -59,9 +60,11 @@ Linux desktop and CLI target glibc 2.27, including Ubuntu 18.04. We tested the x
 
 ## Highlights in v0.2
 
-- **[v0.2.2](docs/releases/v0.2.2.md) · Reach a home NAS even when both LANs use the same addresses.** If both networks have a host at `192.168.1.20`, keep that address for the office device and use an address such as `10.230.1.20` for the NAS. One Linux or OpenWrt gateway can share several hosts. [Look up a host](docs/wiki/Advanced-mode.md#when-home-and-work-both-use-1921681024)
+- **[v0.2.3](docs/releases/v0.2.3.md) · Add several LANs in one step.** Select routes on a Linux or OpenWrt gateway or paste a list such as `172.24.10.0/24, 172.24.30.25/32`. The client adds one network. Keep SNAT for everyday use, or preserve the client's virtual IP with a return route and choose IPv4 protocols and direction. Both peers need v0.2.3 for the new options. [Illustrated steps](docs/wiki/Subnet-routing.md) · [LuCI](docs/wiki/OpenWrt.md) · [Test results](docs/verification/virtual-networks.en.md)
+- **Use the terminal in v0.2.3.** Alacritty arrow keys work in both cursor modes. Pick and edit multiple routes, look up a host or change one alias from the [keyboard menu](docs/wiki/Command-line.md). For a custom TCP or UDP share, try `--same-port`. The CLI also shows the path used by running applications separately from the path used to fetch shares.
+- **[v0.2.2](docs/releases/v0.2.2.md) · Reach a home NAS even when both LANs use the same addresses.** If both networks have a host at `192.168.1.20`, keep that address for the local device and use an address such as `10.230.1.20` for the NAS. One Linux or OpenWrt gateway can share several hosts. [Look up a host](docs/wiki/Advanced-mode.md#when-both-lans-use-1921681024)
 - **Reconnect and share ports.** Automatic mode checks for a direct QUIC path on reconnect and follows the initiating device’s retry setting. Custom TCP and UDP shares can try the same port on both ends and fall back to a free port. [Connection details](docs/wiki/Troubleshooting.md)
-- **[v0.2.1](docs/releases/v0.2.1.md) · Work from a terminal.** Start `awaconnect` for a keyboard menu or use one-shot commands. Pair with a phone, check Sunshine, watch traffic by device and start a saved virtual network by name. [Six illustrated steps](docs/wiki/Command-line.md)
+- **[v0.2.1](docs/releases/v0.2.1.md) · Work from a terminal.** Start `awaconnect` for a keyboard menu or use one-shot commands. Pair with a phone, check Sunshine, watch traffic by device and start a saved virtual network by name. [Illustrated CLI guide](docs/wiki/Command-line.md)
 - **Direct connections through changing IPv4 mappings.** In an [isolated test with two NAT layers on each side](docs/verification/ipv4-resilient.md), 597 of 640 center-coordinated trials connected directly with a 16,384-port pool per side. The other 43 used a relay. The test required TCP and UDP echo over authenticated QUIC. Public network results vary.
 - **Streaming and visibility.** The center can relay via QUIC or HTTP/2. The home page shows aggregate and per-device traffic. Check the path and the actual Moonlight listener before connecting.
 - **One PC and several phones.** Add independent peers without removing the previous phone. [Enable member access](docs/wiki/Advanced-mode.md) only for devices you want to reach each other. Forwarding and direct paths use the same virtual IPs.

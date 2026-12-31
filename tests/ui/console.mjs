@@ -59,6 +59,18 @@ async function exercise() {
     const saved = call("use", gateway, "家庭内网", "--alias", "10.230.1.0/24", "--json");
     assert.equal(saved.alias, "10.230.1.0/24");
   }
+  if (process.env.AWA_ROUTING_SMOKE === "1") {
+    const receiver = status().id;
+    data = info.publisher;
+    const gateway = status().id;
+    call("publish-mesh", "--name", "家庭内网", "--allow", receiver, "--routes", "172.24.10.0/24,172.24.30.25/32");
+    data = info.data;
+    const entry = call("use", gateway, "家庭内网", "--json");
+    call("network", "alias", entry.id, "10.230.30.25/32", "--subnet", "172.24.30.25/32", "--json");
+    assert.equal(call("network","lookup",entry.id,"172.24.30.25","--json").local, "10.230.30.25");
+    const primary = entry.alias ? entry.alias.replace(/0\/24$/, "25") : "172.24.10.25";
+    assert.equal(call("network","lookup",entry.id,"172.24.10.25","--json").local, primary);
+  }
   browser = await driver.launch(engine === "chromium" ? {args: [
     "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
   ]} : {});
@@ -226,6 +238,45 @@ async function exercise() {
     await ready("复制网卡参数");
     assert.equal(errors + escaped, 0);
     console.log("Subnet lookup, saved aliases, automatic and original routes passed");
+    return;
+  }
+  if (process.env.AWA_ROUTING_SMOKE === "1") {
+    await page.setViewportSize({width: 1120, height: 1190});
+    await wait(650);
+    await click("添加映射");
+    await click("点对网访问");
+    await fill("网络名称","Home LAN");
+    await fill("本机可路由的私有网段","172.24.10.0/24, 172.24.30.25/32");
+    await ready("移除 172.24.30.25/32");
+    await guide(page,"lan-routes",[
+      ["本机可路由的私有网段","textbox"], ["从本机路由选择","button","ne"], "高级选项"
+    ]);
+    await page.setViewportSize({width: 1120, height: 1600});
+    await wait(650);
+    await click("高级选项");
+    await click("保留源 IP");
+    await click("按协议号");
+    await fill("允许的协议号","1,6,17,47");
+    await guide(page,"lan-policy",[
+      ["保留源 IP","button","ne"],"按协议号",["允许的协议号","textbox","ne"],["允许内网主动访问","switch","se"]
+    ]);
+    await click("允许内网主动访问","switch");
+    await click("网关地址");
+    await gone("允许的协议号","textbox");
+    await click("关闭");
+    await page.setViewportSize({width: 1080, height: 1060});
+    await wait(650);
+    await click("服务映射");
+    await click("家庭内网");
+    await click("查询虚拟 IP");
+    await fill("对方内网 IP", "172.24.30.25");
+    await page.getByText("10.230.30.25",{exact:true}).first().waitFor({state:"attached"});
+    await guide(page,"lan-lookup",[["对方内网 IP","textbox","ne"],["复制使用此 IP 访问","button","se"],"检查并启动"]);
+    await click("检查并启动");
+    await ready("设置访问网段");
+    await ready("改用虚拟网段");
+    assert.equal(errors + escaped, 0);
+    console.log("Multiple subnets, custom routing controls, per-prefix aliases and lookup passed");
     return;
   }
   if (process.env.AWA_NETWORK_SMOKE === "1") {

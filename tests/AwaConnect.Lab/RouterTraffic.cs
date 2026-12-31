@@ -49,6 +49,26 @@ internal sealed partial class RouterVm
     private sealed record Times(double? procdOnlineSeconds, double? packageUpgradeSeconds,
         double? newAddressOnlineSeconds, Dictionary<string, List<double>> httpMs);
 
+    private void CheckGateway(Child vm, Agent pc, string key, Socket fixture)
+    {
+        Check(Entry(vm, "AWA-LAN-READY", 35) == "1");
+        var item = pc.Call("discover", new { id = key }).A("items").Single(i => i.S("name")=="LAN");
+        var access = pc.Call("connect", new { code = item.S("code") });
+        string id = access.Id(), alias = access.S("alias").Split('/')[0];
+        Check(alias.StartsWith("10.230.", StringComparison.Ordinal));
+        var plan = pc.Call("networkPlan", new { id });
+        using var adapter = new Child([pc.Exe, .. plan.A("args").Select(s => s.GetValue<string>())]);
+        Until(() => {
+            adapter.Alive();
+            return pc.Sessions.Any(s=>s.S("protocol")=="ip");
+        }, 12);
+        Run("ping", "-c", "1", "-W", "3", alias);
+        Reply(fixture, "checked-lan");
+        Until(() => !pc.Sessions.Any(s=>s.S("protocol")=="ip"), 12);
+        pc.Call("networkDown", new { id });
+        Run("ip", "addr", "del", "10.42.0.2/32", "dev", "awavm");
+    }
+
     private Times Traffic(Child vm, Agent pc, string key, Socket fixture, Func<bool> online)
     {
         string file = Entry(vm, "AWA-SHARE"), dns = Entry(vm, "AWA-DNS");
@@ -84,7 +104,14 @@ internal sealed partial class RouterVm
             }
             if (cycle == 3)
             {
+                if (gateway)
+                {
+                    // A service on the isolated host sits behind the guest. The receiver
+                    // must reach it by an alias, with requests returning via the gateway.
+                    Run("ip", "addr", "add", "10.42.0.2/32", "dev", "awavm");
+                }
                 Reply(fixture, "upgrade");
+                if (gateway) CheckGateway(vm, pc, key, fixture);
                 Stage(fixture, "update");
                 Reply(fixture, "staged");
                 double start = Now;
@@ -102,7 +129,12 @@ internal sealed partial class RouterVm
                 updated ??= Math.Round(Now - start, 3);
                 Check(tcp.Hits == 4 && udp.Hits == 4);
             }
-            int prior = 4 * (cycle - 1);
+            // The optional LAN check opens additional catalog/IP sessions.
+            // Compare each transport to its own baseline, not the other path.
+            var totals = pc.Status().At("totals");
+            var prior = Modes.ToDictionary(mode => mode, mode => totals.L(mode));
+            if (!gateway || cycle < 3) Check(prior.Values.All(n => n == 4 * (cycle - 1)));
+            else Check(prior["direct"] > 8 && prior["relay"] == 8);
             foreach (var (mode, (address, client)) in destinations)
             {
                 double start = Now;
@@ -111,16 +143,16 @@ internal sealed partial class RouterVm
                 Check(response.StatusCode == HttpStatusCode.OK &&
                     response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult().SequenceEqual(sample), "HTTP payload mismatch");
                 httpMs[mode].Add(Math.Round((Now - start) * 1000, 2));
-                Check(pc.Status()["totals"].L(mode) == prior + 1);
+                Check(pc.Status()["totals"].L(mode) == prior[mode] + 1);
                 RouterDns(client, cycle, mode, pc);
-                Check(pc.Status()["totals"].L(mode) == prior + 2);
+                Check(pc.Status()["totals"].L(mode) == prior[mode] + 2);
             }
             if (cycle == 1) Reply(fixture, "codes", Encoding.ASCII.GetBytes(string.Join('\n', codes) + "\n"));
             else Reply(fixture, "repeat", address: cycle == 3 && unplug ? "10.42.0.16" : Original);
             foreach (var mode in Modes)
             {
                 Check(Entry(vm, $"AWA-OUT-{cycle}-{mode}", 35) == "ok");
-                Check(pc.Status()["totals"].L(mode) == prior + 4);
+                Check(pc.Status()["totals"].L(mode) == prior[mode] + 4);
             }
             Check(tcp.Hits == 2 * cycle && tcp.Count == 2 * cycle * sample.Length && udp.Hits == 2 * cycle);
             Console.WriteLine($"Round {cycle}: bidirectional TCP and UDP over direct and relay passed");

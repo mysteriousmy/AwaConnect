@@ -30,6 +30,71 @@ public class SubnetAddressTests
     public void DoesNotSuggestAnUnroutableHost(string input) =>
         Assert.Null(SubnetAddress.LocalIp("192.168.1.0/24", "10.230.1.0/24", input));
 
+    [Fact]
+    public void LanListCanonicalizesEachHostWithoutExtendingTheGrant()
+    {
+        Assert.Null(SubnetAddress.ParseList("AllowedIPs = 172.24.30.25,172.24.10.0/24\n172.24.30.25/32", out var values));
+        Assert.Equal(["172.24.10.0/24", "172.24.30.25/32"], values);
+        var many = Enumerable.Range(0, 65).Select(i => $"172.19.{i}.0/24");
+        Assert.Null(SubnetAddress.ParseList(string.Join(',', many.Take(64)), out _));
+        Assert.Equal("too_many_subnets", SubnetAddress.ParseList(string.Join(',', many), out _));
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0/0")]
+    [InlineData("AllowedIPs = 172.24.5.1, ::/0")]
+    [InlineData("PrivateKey=sample\nAllowedIPs=172.24.10.0/24")]
+    [InlineData("172.24.10.0/24, 172.24.10.99")]
+    [InlineData("172.24.10.0/24, 172.24.10.0/25")]
+    [InlineData("172.24.0.0/15")]
+    [InlineData("172.24.1.1/24")]
+    public void RejectsUnreviewableRanges(string raw)
+    {
+        Assert.NotNull(SubnetAddress.ParseList(raw, out var values));
+        Assert.Empty(values);
+    }
+
+    [Fact]
+    public void GatewayApprovalMatchesTheWorkersCanonicalTable()
+    {
+        const string pin="9e111333da216f4b072c2f45fa632cbecd193d9fcc7513589ca73d4115e44a2e";
+        var net = new NetworkSpec("10.90.2.1","10.90.3.2","172.24.10.0/24",true,
+            Routing:new(["172.24.30.25/32"],true,"1,6,17,47"));
+        var plan = new NetworkPlan(new('1',32),new('a',64),new('b',64),1,true,net);
+        LanUplink[] exits = [
+            new("172.24.10.0/24","172.24.10.0/24","br-lan",null),
+            new("172.24.30.25/32","172.24.30.0/24","br-lan","172.24.10.2")];
+        string[] args = ["adapter","--socket","/tmp/net.sock","--pid","1","--id",plan.Id,
+            "--device",plan.Device,"--peer",plan.Peer,"--revision","1","--host",net.Host,
+            "--publish","--subnet",net.Subnet!,"--routing","1~1,6,17,47~172.24.30.25/32",
+            "--kind","classic","--mtu","1420","--client",net.Client,"--egress",pin];
+        var request = new AdapterRequest(plan,args,1420,net.Host,net.Client,false)
+            { Egress=pin, Uplinks=new() { [plan.Id]=exits } };
+        Assert.True(request.Valid());
+        var info=AgentJson.Default.AdapterRequest;
+        var copy=JsonSerializer.Deserialize(JsonSerializer.Serialize(request, info), info)!;
+        Assert.True(copy.Valid());
+        Assert.False((request with { Args=args[..^2],Egress=null,Uplinks=null }).Valid());
+        Assert.False((request with { Plan=plan with { Network=net with { Routing=net.Routing! with {AllowInbound=true} } } }).Valid());
+        Assert.False((request with { Uplinks=new() { [plan.Id]=[exits[0]] } }).Valid());
+        exits[1]=exits[1] with { Via="172.24.10.3" };
+        Assert.False(request.Valid());
+    }
+
+    [Fact]
+    public void ReceiverApprovalBindsEachAdditionalAliasAndProtocol()
+    {
+        var before=Request("10.230.1.0/24");
+        var net=before.Plan.Network with { Routing=new(["192.168.2.0/24"]) };
+        var plan=before.Plan with { Network=net,Aliases=new() { ["192.168.2.0/24"]="10.231.2.0/24" } };
+        var request=before with { Plan=plan, Args=[..before.Args[..^2],
+            "--routing","0~standard~192.168.2.0/24@10.231.2.0/24","--kind","classic","--mtu","1420","--client",net.Client] };
+        Assert.True(request.Valid());
+        Assert.False((request with { Plan=plan with {Aliases=null} }).Valid());
+        Assert.False((request with { Plan=plan with { Network=net with { Routing=new(["192.168.2.0/24"],true,"all") } } }).Valid());
+        Assert.False((request with { Plan=plan with { Network=net with { Routing=new(["192.168.1.20/32"]) } } }).Valid());
+    }
+
     private static AdapterRequest Request(string alias)
     {
         var net = new NetworkSpec("10.90.2.1","10.90.3.2","192.168.1.0/24",true);

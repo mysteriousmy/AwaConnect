@@ -23,9 +23,13 @@ use tokio_util::sync::CancellationToken;
 pub(crate) mod alias;
 mod members;
 pub use members::Members;
+mod fragments;
 mod packet;
+mod routing;
+pub use routing::Routing;
+pub type Aliases = std::collections::BTreeMap<Prefix, Prefix>;
 pub(crate) mod peering;
-pub(crate) use packet::{Budget, Filter, Replies, Scope, internet};
+pub(crate) use packet::{Budget, Filter, Replies, Scope, checksum, internet};
 #[cfg(target_os = "linux")]
 pub(crate) use packet::{SPECIAL, mac};
 
@@ -71,7 +75,7 @@ pub fn marker() -> SocketAddr {
     SocketAddr::from(([127, 0, 0, 1], 0))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Prefix {
     pub base: Ipv4Addr,
@@ -121,7 +125,7 @@ impl Prefix {
     pub fn contains(self, ip: Ipv4Addr) -> bool {
         u32::from(ip) & self.mask() == u32::from(self.base)
     }
-    fn usable(self, ip: Ipv4Addr) -> bool {
+    pub(crate) fn usable(self, ip: Ipv4Addr) -> bool {
         self.contains(ip) && (self.bits >= 31 || ip != self.base && ip != self.last())
     }
 }
@@ -135,6 +139,8 @@ pub struct Network {
     pub client: Ipv4Addr,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subnet: Option<Prefix>,
+    #[serde(default, skip_serializing_if = "Routing::empty")]
+    pub routing: Routing,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mesh: bool,
     #[serde(default, skip_serializing_if = "Kind::classic")]
@@ -170,6 +176,7 @@ impl Network {
             host,
             client,
             subnet,
+            routing: Routing::default(),
             mesh: false,
             kind: Kind::Classic,
             members: None,
@@ -187,6 +194,7 @@ impl Network {
             members: None,
             mtu: default_mtu(),
             subnet,
+            routing: Routing::default(),
         }
     }
     pub fn bound(&self, instance: &str, owner: &str, guest: &str) -> bool {
@@ -200,7 +208,10 @@ impl Network {
         Ok(self)
     }
     pub fn extended(&self) -> bool {
-        self.members.is_some() || !self.kind.classic() || !standard_mtu(&self.mtu)
+        !self.routing.empty()
+            || self.members.is_some()
+            || !self.kind.classic()
+            || !standard_mtu(&self.mtu)
     }
     // Only links that own the full segment have a directed broadcast.
     // Multi-peer links use disjoint /32 routes, never a synthetic LAN.
@@ -232,9 +243,10 @@ impl Network {
             } else {
                 host[3] % 4 == 1 && u32::from(self.client) == u32::from(self.host) + 1
             })
+            && self.routing.valid(self.subnet)
             && self
-                .subnet
-                .is_none_or(|s| !s.contains(self.host) && !s.contains(self.client))
+                .subnets()
+                .all(|s| !s.contains(self.host) && !s.contains(self.client))
     }
     /// The old 13-byte declaration is unchanged for a classic link. Bit 6
     /// commits both endpoints to the exact profile and MTU before activation.
@@ -254,7 +266,10 @@ impl Network {
             data[12] |= 64;
             data[13] = self.kind as u8;
             data[14..].copy_from_slice(&self.mtu.to_be_bytes());
-            if let Some(m) = &self.members {
+            if !self.routing.empty() {
+                data[13] |= 64;
+                data.extend_from_slice(&self.routing.commitment());
+            } else if let Some(m) = &self.members {
                 data[13] |= 128;
                 data.extend_from_slice(
                     &aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, m.wire().as_bytes())
@@ -284,8 +299,13 @@ pub struct Plan {
     /// Local-only. Pinned in the reviewed adapter plan, absent from peer traffic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alias: Option<Prefix>,
+    #[serde(default, skip_serializing_if = "Aliases::is_empty")]
+    pub aliases: Aliases,
 }
 impl Plan {
+    pub fn gateway(&self) -> bool {
+        self.publish && self.network.subnet.is_some()
+    }
     pub fn local(&self) -> Ipv4Addr {
         if self.publish {
             self.network.host
@@ -343,6 +363,7 @@ impl Plan {
                 peer: peer.clone(),
                 revision: s.revision,
                 publish: true,
+                aliases: Aliases::default(),
                 alias: None,
                 network,
             });
@@ -360,6 +381,7 @@ impl Plan {
             revision: a.share.revision,
             publish: false,
             alias: a.alias,
+            aliases: a.aliases.clone(),
             network,
         })
     }
@@ -396,10 +418,18 @@ impl Plan {
             !plans.is_empty() && plans.len() <= MAX_ROUTES,
             "invalid_network"
         );
+        ensure!(
+            plans
+                .iter()
+                .map(|p| p.network.subnets().count())
+                .sum::<usize>()
+                <= 256,
+            "too_many_subnets"
+        );
         for (i, a) in plans.iter().enumerate() {
             ensure!(
-                a.alias
-                    .is_none_or(|alias| !a.publish && a.network.valid_alias(alias)),
+                (!a.publish || a.alias.is_none() && a.aliases.is_empty())
+                    && a.network.valid_aliases(a.alias, &a.aliases),
                 "invalid_alias"
             );
             ensure!(
@@ -442,13 +472,13 @@ impl Plan {
                         ensure!(
                             ip != y.remote()
                                 && !y.member_routes().any(|(other, _)| ip == other)
-                                && y.local_subnet().is_none_or(|s| !s.contains(ip)),
+                                && y.local_subnets().all(|s| !s.contains(ip)),
                             "subnet_overlap"
                         );
                     }
-                    if let Some(s) = x.local_subnet() {
+                    for s in x.local_subnets() {
                         ensure!(!s.contains(y.remote()), "subnet_overlap");
-                        if let Some(t) = y.local_subnet() {
+                        for t in y.local_subnets() {
                             ensure!(
                                 x.publish && y.publish
                                     || (!s.contains(t.base) && !t.contains(s.base)),
@@ -489,18 +519,28 @@ impl Plan {
                 .any(|(ip, _)| (lo..=hi).contains(&ip.to_bits()))
             || !self.publish
                 && self
-                    .local_subnet()
-                    .is_some_and(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
+                    .local_subnets()
+                    .any(|s| lo <= u32::from(s.last()) && hi >= u32::from(s.base))
     }
 }
 
-type Packet = (Weak<Session>, Vec<u8>);
+// A complete IPv4 datagram may be much larger than a TUN frame. Keep an
+// independent byte bound for assembled traffic. Ordinary non-fragmented frames
+// use only the existing queue and never acquire the extra permit.
+const ASSEMBLED_BYTES: usize = 256 * 1024;
+type Packet = (
+    Weak<Session>,
+    Vec<u8>,
+    Option<tokio::sync::OwnedSemaphorePermit>,
+);
 pub struct Writer {
     session: Weak<Session>,
     filter: Filter,
     budget: Mutex<Budget>,
+    fragments: Mutex<fragments::Fragments>,
     publish: bool,
     tx: mpsc::Sender<Packet>,
+    assembled: Arc<tokio::sync::Semaphore>,
 }
 impl Writer {
     pub fn submit(&self, node: &Engine, s: &Session, p: &[u8]) -> Result<(), DatagramDrop> {
@@ -509,7 +549,24 @@ impl Writer {
         }
         match self.filter.classify(self.publish, p) {
             None => return Err(DatagramDrop::Closed),
-            Some(Scope::Group) if !self.budget.lock().unwrap().allow() => {
+            Some(Scope::Fragment) => {
+                let Some(data) = self.fragments.lock().unwrap().accept(p) else {
+                    return Ok(());
+                };
+                if !self.filter.assembled(self.publish, &data) {
+                    return Err(DatagramDrop::Closed);
+                }
+                let bytes = self
+                    .assembled
+                    .clone()
+                    .try_acquire_many_owned(data.len() as u32)
+                    .map_err(|_| DatagramDrop::Capacity)?;
+                self.tx
+                    .try_reserve()?
+                    .send((self.session.clone(), data, Some(bytes)));
+                return Ok(());
+            }
+            Some(Scope::Group | Scope::Feedback) if !self.budget.lock().unwrap().allow() => {
                 return Err(DatagramDrop::Capacity);
             }
             Some(Scope::Member(dst)) if self.publish => return self.forward(node, s, Some(dst), p),
@@ -521,7 +578,7 @@ impl Writer {
             _ => {}
         }
         let slot = self.tx.try_reserve()?;
-        slot.send((self.session.clone(), p.to_vec()));
+        slot.send((self.session.clone(), p.to_vec(), None));
         Ok(())
     }
 }
@@ -536,6 +593,7 @@ pub struct Adapter {
     ready: std::sync::atomic::AtomicBool,
     from_os: Mutex<Option<mpsc::Sender<PendingPacket>>>,
     to_os: mpsc::Sender<Packet>,
+    assembled: Arc<tokio::sync::Semaphore>,
 }
 impl Adapter {
     pub fn ready(&self) -> bool {
@@ -549,16 +607,18 @@ impl Adapter {
         );
         let (tx, recv) = mpsc::channel(DATAGRAM_QUEUE);
         *current = Some(tx);
-        Ok(Port::Ip(PacketPort {
+        Ok(Port::Ip(Box::new(PacketPort {
             recv,
             send: Writer {
                 session: Weak::new(),
                 filter: Filter::new(&self.plan),
                 budget: Mutex::new(Budget::new()),
+                fragments: Default::default(),
                 publish: self.plan.publish,
                 tx: self.to_os.clone(),
+                assembled: self.assembled.clone(),
             },
-        }))
+        })))
     }
 }
 impl PacketPort {
@@ -568,6 +628,9 @@ impl PacketPort {
     pub fn extended(&self) -> bool {
         self.send.filter.network.extended()
     }
+    pub fn routed(&self) -> bool {
+        !self.send.filter.network.routing.empty()
+    }
     pub fn bind(&mut self, session: &Arc<Session>) {
         self.send.session = Arc::downgrade(session);
         if !self.send.publish && self.send.filter.network.kind == Kind::Exit {
@@ -576,7 +639,7 @@ impl PacketPort {
             if self
                 .send
                 .tx
-                .try_send((self.send.session.clone(), Vec::new()))
+                .try_send((self.send.session.clone(), Vec::new(), None))
                 .is_err()
             {
                 session.stop.cancel();
@@ -646,6 +709,7 @@ pub async fn register(
         ready: std::sync::atomic::AtomicBool::new(plan.publish || plan.network.kind != Kind::Exit),
         from_os: Mutex::new(None),
         to_os: tx,
+        assembled: Arc::new(tokio::sync::Semaphore::new(ASSEMBLED_BYTES)),
     });
     {
         let mut st = node.state();
@@ -680,7 +744,7 @@ pub async fn register(
                             .fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
                         continue;
                     }
-                    Some(Scope::Group) if !budget.allow() => continue,
+                    Some(Scope::Group | Scope::Feedback) if !budget.allow() => continue,
                     _ => {}
                 }
                 let current = adapter.from_os.lock().unwrap();
@@ -692,7 +756,7 @@ pub async fn register(
             }
         };
         let write = async {
-            while let Some((session, packet)) = output.recv().await {
+            while let Some((session, packet, _bytes)) = output.recv().await {
                 if !session.upgrade().is_some_and(|s| s.valid()) {
                     continue;
                 }
@@ -808,6 +872,7 @@ mod tests {
         let plan = Plan {
             id: id(16),
             alias: None,
+            aliases: Default::default(),
             peer: id(32),
             device: id(32),
             network,

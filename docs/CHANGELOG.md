@@ -1,5 +1,18 @@
 # Changelog · 变更记录
 
+## 0.2.3 · 2026-12-31
+
+[Release notes](releases/v0.2.3.md) · [Subnet routing](wiki/Subnet-routing.md) · [多网段与回程路由](wiki/Subnet-routing-zh-CN.md) · [验证记录](verification/0.2.3.md)
+
+- Select multiple IPv4 destinations per device on a Linux or OpenWrt gateway. Review each interface and next hop. Aliases stay attached to the original subnet.
+- Keep SNAT or preserve the virtual client IP. Choose protocol numbers and inbound initiation separately. Both endpoints must support extended grants.
+- Use Alacritty arrow keys in either cursor mode. Select routes, look up hosts and change per-subnet aliases in the terminal. Use `--same-port` for custom services and check the path of active traffic independently of the catalog.
+- Manage and review LAN shares in LuCI, the client or the CLI. Restore a reviewed router adapter at startup. Routed LANs handle bounded IPv4 reassembly and related ICMP feedback.
+
+网关可一次授权多段内网，接收端只添加一次。默认保留熟悉的访问方式。高级模式可选择保留来源、协议号和访问方向，LuCI 支持核准网卡与开机启动。改进地址冲突处理、分片和路径 MTU 反馈。升级后请重新核准网关启动计划。
+
+终端修复 Alacritty 方向键。支持勾选多个网段、按网段查询及更换别名、优先使用相同端口，并区分读取列表和业务连接的路径。
+
 ## 0.2.2 · 2026-12-30
 
 [Download and upgrade](releases/v0.2.2.md) · [Subnet walkthrough](wiki/Advanced-mode.md) · [同网段图解](wiki/Advanced-mode-zh-CN.md) · [验证记录](verification/0.2.2.md)

@@ -8,9 +8,9 @@ fn summary(st: &Value) -> Value {
     let devices = rows(&st["devices"])
         .iter()
         .map(|d| {
-            let (state, carrier) = peer_summary(st, d);
+            let link = peer_summary(st, d);
             json!({"id":d["id"],"name":d["name"],"trusted":d["trusted"],
-            "state":state.split(' ').next(),"carrier":carrier})
+            "state":link.label.split(' ').next(),"carrier":link.carrier})
         })
         .collect::<Vec<_>>();
     let network = |row: &Value, offer: &Value| {
@@ -19,6 +19,9 @@ fn summary(st: &Value) -> Value {
                 "kind":offer["network"]["kind"].as_str().unwrap_or("classic"),
                 "mtu":offer["network"]["mtu"].as_u64().unwrap_or(1420),
                 "subnet":offer["network"]["subnet"],"alias":row["alias"],
+                "aliases":row["aliases"],"routing":offer["network"]["routing"],
+                "mesh":offer["network"]["mesh"]==true,"client":offer["network"]["client"],
+                "revision":row["revision"],
                 "running":rows(&st["adapters"]).contains(&row["id"])
             })
         })
@@ -91,6 +94,71 @@ fn share(input: &Value) -> Result<Shortcut> {
     })
 }
 
+// No arbitrary IPC command, peer wildcard or route from a web request.
+// In particular, importing a default route, credentials or a whole config
+// pasted by mistake must fail before any grant is made.
+fn lan(input: &Value, st: &Value, edit: bool) -> Result<Action> {
+    use crate::mesh::{Kind, Routing, default_mtu};
+    let raw = field(input, "routes")?;
+    let mut routing = Routing {
+        preserve_source: input["preserve"].as_bool().context("invalid_request")?,
+        protocols: field(input, "protocols")?
+            .parse()
+            .map_err(anyhow::Error::msg)?,
+        allow_inbound: input["inbound"].as_bool().context("invalid_request")?,
+        ..Default::default()
+    };
+    routing.routes = network::parse_lans(raw)?;
+    let mut subnet = None;
+    routing.normalize(&mut subnet)?;
+    ensure!(subnet.is_some(), "invalid_subnet");
+    let if_match = tag(st)?;
+    if edit {
+        let id = field(input, "id")?;
+        let revision = number(input, "revision")?;
+        ensure!(
+            model::is_hex(id, 32)
+                && rows(&st["services"]).iter().any(|row| row["id"] == id
+                    && row["revision"] == revision
+                    && row["network"]["mesh"] == true
+                    && row["network"]["subnet"].is_string()),
+            "config_changed"
+        );
+        return Ok(Action::UpdateLan {
+            id: id.to_owned(),
+            subnet,
+            routing,
+            if_match,
+        });
+    }
+    let peer = field(input, "peer")?;
+    let name = field(input, "name")?;
+    ensure!(
+        model::is_hex(peer, 64) && model::name_ok(name),
+        "invalid_request"
+    );
+    let days = number(input, "days")?;
+    ensure!(matches!(days, 0 | 1 | 7 | 30), "invalid_request");
+    let expires = if days == 0 {
+        0
+    } else {
+        model::now() + days * 86400
+    };
+    Ok(Action::PublishMesh {
+        name: name.to_owned(),
+        allow: vec![peer.to_owned()],
+        subnet,
+        routing,
+        if_match,
+        kind: Kind::Classic,
+        mtu: default_mtu(),
+        interconnect: false,
+        member_direct: false,
+        days: None,
+        expires,
+    })
+}
+
 pub(in crate::cli) async fn invoke(root: &Path, method: &str) -> Result<Value> {
     let mut bytes = zeroize::Zeroizing::new(Vec::new());
     std::io::stdin().take(4097).read_to_end(&mut bytes)?;
@@ -99,6 +167,12 @@ pub(in crate::cli) async fn invoke(root: &Path, method: &str) -> Result<Value> {
     ensure!(input.is_object(), "invalid_request");
     let action = match method {
         "status" => return Ok(ok(summary(&status(root).await?))),
+        "lan_routes" => return request(root, &Action::LanRoutes).await,
+        "lan_share" | "lan_edit" => {
+            let action = lan(&input, &status(root).await?, method == "lan_edit")?;
+            let data = call(root, &action).await?;
+            return Ok(ok(json!({"id":field(&data,"id")?})));
+        }
         "invite" => {
             let days = u8::try_from(number(&input, "days")?).context("invalid_request")?;
             ensure!(matches!(days, 1 | 7 | 30), "invalid_request");
@@ -155,6 +229,42 @@ mod tests {
         assert!(!view.to_string().contains("secret"));
         assert_eq!(view["pair"]["name"], "Phone");
         assert!(rows(&view["accesses"]).is_empty());
+    }
+    #[test]
+    fn lan_grant_includes_only_reviewed_subnets_and_modes() {
+        let st = json!({"configTag":"tag"});
+        let input = json!({"name":"LAN","peer":"e".repeat(64),
+            "routes":"AllowedIPs = 172.19.6.0/24, 172.19.4.25, 172.19.4.25/32",
+            "preserve":true,"protocols":"1,6,17,47","inbound":false,"days":7});
+        let Action::PublishMesh {
+            subnet,
+            routing,
+            allow,
+            interconnect,
+            ..
+        } = lan(&input, &st, false).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(subnet.unwrap().to_string(), "172.19.4.25/32");
+        assert_eq!(routing.routes.len(), 1);
+        assert_eq!(allow.len(), 1);
+        assert!(routing.preserve_source && !interconnect && !routing.allow_inbound);
+        for (field, value) in [
+            ("routes", json!("0.0.0.0/0")),
+            ("routes", json!("PrivateKey=test")),
+            ("routes", json!("172.19.4.0/24,172.19.4.1")),
+            ("preserve", json!(false)),
+            ("protocols", json!("256")),
+            ("inbound", json!(1)),
+            ("peer", json!("all")),
+            ("days", json!(2)),
+        ] {
+            let mut wrong = input.clone();
+            wrong[field] = value;
+            assert!(lan(&wrong, &st, false).is_err(), "{field}");
+        }
+        assert!(lan(&input, &st, true).is_err());
     }
     #[test]
     fn router_grants_are_bounded_and_scoped_to_one_device() {

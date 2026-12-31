@@ -594,7 +594,7 @@ impl Group<'_> {
                     match self.adapter.to_os.try_reserve(){
                         Ok(permit)=>{
                             self.node.totals.received.fetch_add(data.len() as u64,Relaxed);
-                            permit.send((weak.clone(),data.to_vec()));
+                            permit.send((weak.clone(),data.to_vec(),None));
                         }
                         Err(reason)=>self.node.totals.udp_drops.record(reason.into())
                     }

@@ -1,8 +1,8 @@
-# 从公司串流、远程桌面、SSH 和访问 NAS
+# 从外地串流、远程桌面、SSH 和访问 NAS
 
 [English](Remote-access.md) · [使用手册](Home-zh-CN.md) · [下载](https://github.com/mysteriousmy/AwaConnect/releases/latest)
 
-以下把家中运行目标程序的电脑称为 **Desk**，公司电脑称为 **Laptop**，手机称为 **Phone**。先完成[扫码配对](First-connection-zh-CN.md)或[账号加入](Personal-mode-zh-CN.md)。AwaConnect 负责传输，每个应用自己的密码、密钥或 PIN 仍需核对。
+以下把家中运行目标程序的电脑称为 **Desk**，笔记本电脑称为 **Laptop**，手机称为 **Phone**。先完成[扫码配对](First-connection-zh-CN.md)或[账号加入](Personal-mode-zh-CN.md)。AwaConnect 负责传输，每个应用自己的密码、密钥或 PIN 仍需核对。
 
 ## Android 用 Moonlight 串流
 
@@ -27,7 +27,7 @@
 
 ## 其他常见场景
 
-| 场景 | 家中电脑 | 办公室电脑 |
+| 场景 | 家中电脑 | 外地电脑 |
 | --- | --- | --- |
 | 远程桌面 | 主机系统已开启远程桌面，选「远程桌面」预设 | 在远程桌面客户端输入 `127.0.0.1:23389` |
 | SSH | 「SSH」预设，或 `awaconnect share ssh --to Laptop --for 2h` | `awaconnect use Desk ssh`，再执行 `ssh -p 24022 alice@127.0.0.1` |

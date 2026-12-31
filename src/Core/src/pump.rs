@@ -101,7 +101,7 @@ async fn send_unreliable(
 
 pub enum Port {
     Tcp(TcpStream),
-    Ip(crate::mesh::PacketPort),
+    Ip(Box<crate::mesh::PacketPort>),
     Catalog(Option<crate::catalog::Response>),
     Source {
         socket: Arc<UdpSocket>,
@@ -288,7 +288,8 @@ pub async fn begin(
 ) -> io::Result<()> {
     let count = Counter { node, session };
     count.check()?;
-    if matches!(port,Port::Ip(ip) if ip.extended()) && !link.supports_networks() {
+    if matches!(port, Port::Ip(ip) if (ip.extended() && !link.supports_networks()) || (ip.routed() && !link.negotiated().routed()))
+    {
         return Err(io::Error::from(io::ErrorKind::Unsupported));
     }
     let sample = matches!(port, Port::Source { .. }) && measure_video(session, link);

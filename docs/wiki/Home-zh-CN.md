@@ -15,6 +15,7 @@
 | 新电脑登录后不想手输确认码 | [把手机设为管理设备，扫码批准电脑](Personal-mode-zh-CN.md) | 设备账号和自己掌管的手机 |
 | 有 Docker 主机或 NAS | [Docker 与 Compose 一键部署](Docker-zh-CN.md) | Linux x64 或 ARM64 和可直达的域名或 IP |
 | 临时让朋友接入、指定端口或精细授权 | [高级模式](Advanced-mode-zh-CN.md) | 逐台批准、互认身份并明确授权 |
+| 一台网关共享多个内网或按来源记录访问 | [多网段与回程路由](Subnet-routing-zh-CN.md) | 能到达目标地址的 Linux 或 OpenWrt 网关 |
 | 电脑没有桌面，想和手机配对或排查串流 | [终端菜单、扫码、流量和组网图解](Command-line-zh-CN.md) | CLI 包或桌面版自带的命令行 |
 | 家里的路由器 | [OpenWrt](OpenWrt-zh-CN.md) | 准确的软件包架构和恢复路由器的方法 |
 

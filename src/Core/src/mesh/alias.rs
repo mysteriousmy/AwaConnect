@@ -1,6 +1,6 @@
 //! A subnet alias belongs to one receiving device. On the wire the approved
 //! LAN, peer identity and packet policy always retain their original values.
-use super::{Kind, Network, Plan, Prefix};
+use super::{Aliases, Kind, Network, Plan, Prefix};
 use crate::model::Profile;
 use anyhow::{Context, Result, ensure};
 use std::net::Ipv4Addr;
@@ -37,12 +37,12 @@ impl Prefix {
 }
 
 impl Network {
-    pub(crate) fn valid_alias(&self, alias: Prefix) -> bool {
+    pub(crate) fn valid_alias_for(&self, lan: Prefix, alias: Prefix) -> bool {
         self.kind == Kind::Classic
             && self.members.is_none()
-            && self
-                .subnet
-                .is_some_and(|lan| lan.bits == alias.bits && lan.base != alias.base)
+            && self.routing.protocols.standard()
+            && lan.bits == alias.bits
+            && self.subnets().all(|net| !net.overlaps(alias))
             && (16..=32).contains(&alias.bits)
             && alias.base.is_private()
             && alias.last().is_private()
@@ -50,13 +50,46 @@ impl Network {
             && !alias.contains(self.host)
             && !alias.contains(self.client)
     }
+
+    pub(crate) fn valid_aliases(&self, first: Option<Prefix>, others: &Aliases) -> bool {
+        if first.is_none() && others.is_empty() {
+            return true;
+        }
+        if let Some(alias) = first
+            && !self
+                .subnet
+                .is_some_and(|lan| self.valid_alias_for(lan, alias))
+        {
+            return false;
+        }
+        others.len() <= self.routing.routes.len()
+            && others.iter().all(|(&lan, &alias)| {
+                self.routing.routes.binary_search(&lan).is_ok()
+                    && self.valid_alias_for(lan, alias)
+                    && first.is_none_or(|p| !p.overlaps(alias))
+                    && others.range(..lan).all(|(_, p)| !p.overlaps(alias))
+            })
+    }
+
+    pub(crate) fn local_views<'a>(
+        &'a self,
+        first: Option<Prefix>,
+        others: &'a Aliases,
+    ) -> impl Iterator<Item = Prefix> + 'a {
+        first.or(self.subnet).into_iter().chain(
+            self.routing
+                .routes
+                .iter()
+                .map(|p| others.get(p).copied().unwrap_or(*p)),
+        )
+    }
 }
 
 impl Plan {
     /// The local gateway still forwards the original LAN. On a receiver
     /// exactly one prefix is routed, never both the alias and the original.
-    pub(crate) fn local_subnet(&self) -> Option<Prefix> {
-        self.alias.or(self.network.subnet)
+    pub fn local_subnets(&self) -> impl Iterator<Item = Prefix> + '_ {
+        self.network.local_views(self.alias, &self.aliases)
     }
 }
 
@@ -69,9 +102,9 @@ pub(crate) fn reserved(profile: &Profile, except: &str, mut routes: Vec<Prefix>)
         if !a.enabled
             && a.id != except
             && !profile.personal.withdrawn.contains(&a.id)
-            && let Some(lan) = a.share.network.as_ref().and_then(|net| net.subnet)
+            && let Some(net) = a.share.network.as_ref()
         {
-            routes.push(a.alias.unwrap_or(lan));
+            routes.extend(net.local_views(a.alias, &a.aliases));
         }
     }
     for id in profile
@@ -95,7 +128,7 @@ pub(crate) fn reserved(profile: &Profile, except: &str, mut routes: Vec<Prefix>)
             routes.push(Prefix::host(p.remote()));
             routes.extend(p.member_routes().map(|(ip, _)| Prefix::host(ip)));
             routes.extend(p.network.segment());
-            routes.extend(p.local_subnet());
+            routes.extend(p.local_subnets());
         }
     }
     routes
@@ -130,13 +163,13 @@ fn candidates(lan: Prefix) -> impl Iterator<Item = Prefix> {
 
 /// None means automatic conflict handling when adding a new grant. "auto"
 /// explicitly requests a stable alias even when there is no conflict.
-pub(crate) fn choose(
+fn choose(
     network: &Network,
+    lan: Prefix,
     routes: &[Prefix],
     request: Option<&str>,
     saved: Option<Prefix>,
 ) -> Result<Option<Prefix>> {
-    let lan = network.subnet.context("invalid_alias")?;
     let free = |p: Prefix| !routes.iter().any(|r| p.overlaps(*r));
     match request {
         None if saved.is_some() => return Ok(saved),
@@ -151,13 +184,52 @@ pub(crate) fn choose(
             let alias = text
                 .parse::<Prefix>()
                 .map_err(|_| anyhow::anyhow!("invalid_alias"))?;
-            ensure!(network.valid_alias(alias), "invalid_alias");
+            ensure!(network.valid_alias_for(lan, alias), "invalid_alias");
             ensure!(free(alias), "subnet_overlap");
             return Ok(Some(alias));
         }
     }
+    ensure!(network.routing.protocols.standard(), "routed_conflict");
     candidates(lan)
-        .find(|p| Some(*p) != saved && network.valid_alias(*p) && free(*p))
+        .find(|p| Some(*p) != saved && network.valid_alias_for(lan, *p) && free(*p))
         .map(Some)
         .context("alias_unavailable")
+}
+
+/// Reserve saved views first so newly added prefixes never move another
+/// alias. A change to one prefix cannot force aliases on unrelated LANs.
+pub(crate) fn assign(
+    network: &Network,
+    mut occupied: Vec<Prefix>,
+    selected: Option<Prefix>,
+    request: Option<&str>,
+    first: Option<Prefix>,
+    previous: &Aliases,
+) -> Result<(Option<Prefix>, Aliases)> {
+    let base = network.subnet.context("invalid_alias")?;
+    let target = selected.unwrap_or(base);
+    ensure!(network.subnets().any(|net| net == target), "invalid_alias");
+    let mut saved = previous.clone();
+    if let Some(value) = first {
+        saved.insert(base, value);
+    }
+    for (&net, &value) in &saved {
+        if net != target || request.is_none() {
+            occupied.push(value);
+        }
+    }
+    let mut chosen = Aliases::default();
+    for net in network.subnets() {
+        let manual = request.filter(|_| net == target);
+        let old = saved.get(&net).copied();
+        if let Some(value) = choose(network, net, &occupied, manual, old)? {
+            chosen.insert(net, value);
+            if manual.is_some() || old.is_none() {
+                occupied.push(value);
+            }
+        }
+    }
+    let first = chosen.remove(&base);
+    ensure!(network.valid_aliases(first, &chosen), "invalid_alias");
+    Ok((first, chosen))
 }

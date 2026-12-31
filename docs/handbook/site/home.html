@@ -10,7 +10,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AwaConnect">
   <meta property="og:title" content="AwaConnect — {{Remote access for your devices|跨平台内网穿透与虚拟组网}}">
-  <meta property="og:description" content="{{Stream games, work remotely and access your NAS. Pair two devices or host your own center.|串流游戏、远程办公、访问 NAS。两台设备可以独立配对，也可以自建中心。}}">
+  <meta property="og:description" content="{{Stream games, work remotely and access your NAS. Pair two devices or host your own center.|串流游戏、远程桌面、访问 NAS。两台设备可以独立配对，也可以自建中心。}}">
   <meta property="og:locale" content="{{en_US|zh_CN}}">
   <meta property="og:image:alt" content="AwaConnect — Windows, macOS, Linux, Android, OpenWrt">
   <meta name="twitter:card" content="summary_large_image">
@@ -115,7 +115,7 @@
             <a class="news" href="@repo@/releases/tag/v@version@"><i></i><b>v@version@</b><span>{{What’s new|查看版本更新}}</span>@icon:next@</a>
             <h1 id="product">AwaConnect</h1>
             <p class="tagline">{{Remote access for your devices|跨平台内网穿透与虚拟组网}}</p>
-            <p class="lead">{{Stream games from your PC or access your home NAS.|在外用手机串流家里的电脑，或在公司访问家里的 NAS。}}<br> {{Pair two devices directly or host your own center.|两台设备可以独立配对，也可以自建中心管理多台设备。}}</p>
+            <p class="lead">{{Stream games from your PC or access your home NAS.|出门在外，用手机串流家里的电脑，或访问家里的 NAS。}}<br> {{Pair two devices directly or host your own center.|两台设备可以独立配对，也可以自建中心管理多台设备。}}</p>
             <div class="actions">
               <a class="button primary" href="@page:First-connection@">{{Get started|快速开始}} @icon:arrow@</a>
               <a class="button secondary" href="@page:Downloads@">@icon:download@ {{Download|下载客户端}}</a>
@@ -267,8 +267,9 @@
       <ol>
         <li><a href="@page:Remote-access@"><span>01</span><div><h3>{{Stream games from home|在外用手机串流家里的电脑}}</h3><p>{{Share Sunshine on your PC and add the local address to Moonlight.|电脑共享 Sunshine，手机连接后在 Moonlight 里添加本机入口。}}</p></div>@icon:open@</a></li>
         <li><a href="@page:Personal-mode@"><span>02</span><div><h3>{{Approve a new device with your phone|用管理手机批准新电脑}}</h3><p>{{Sign in on your computer and scan its QR code with your management phone.|电脑登录设备账号，用管理手机扫码确认加入，省去手输确认码。}}</p></div>@icon:open@</a></li>
-        <li><a href="@page:Advanced-mode@"><span>03</span><div><h3>{{Access a NAS on an overlapping subnet|家里和公司网段相同，怎么访问 NAS？}}</h3><p>{{Map your home NAS to a different local address and keep the original port.|通过 Linux 或 OpenWrt 网关给远端主机分配独立虚拟 IP，端口保持不变。}}</p></div>@icon:open@</a></li>
-        <li><a href="@page:System-service@"><span>04</span><div><h3>{{Connect after a reboot|电脑重启后也能远程访问}}</h3><p>{{Install the background service to make your PC reachable before sign-in.|安装系统服务，开机后无需登录桌面即可运行设备后台。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:Advanced-mode@"><span>03</span><div><h3>{{Access a NAS on an overlapping subnet|两地网段相同，怎么访问 NAS？}}</h3><p>{{Map your home NAS to a different local address and keep the original port.|通过 Linux 或 OpenWrt 网关给远端主机分配独立虚拟 IP，端口保持不变。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:Subnet-routing@"><span>04</span><div><h3>{{Reach several subnets through one gateway|通过一台网关访问多个网段}}</h3><p>{{Select private routes and decide which address the LAN sees.|批量选择私有网段，按需保留客户端虚拟 IP。}}</p></div>@icon:open@</a></li>
+        <li><a href="@page:System-service@"><span>05</span><div><h3>{{Connect after a reboot|电脑重启后也能远程访问}}</h3><p>{{Install the background service to make your PC reachable before sign-in.|安装系统服务，开机后无需登录桌面即可运行设备后台。}}</p></div>@icon:open@</a></li>
       </ol>
     </section>
 

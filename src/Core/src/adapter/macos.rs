@@ -206,11 +206,13 @@ pub fn create(plans: &[Plan]) -> Result<Device> {
                 ],
             )?;
         }
-    } else if let Some(net) = plan.local_subnet().filter(|_| !plan.publish) {
-        command(
-            "/sbin/route",
-            &["-n", "add", "-net", &net.to_string(), "-interface", &name],
-        )?;
+    } else if !plan.publish {
+        for net in plan.local_subnets() {
+            command(
+                "/sbin/route",
+                &["-n", "add", "-net", &net.to_string(), "-interface", &name],
+            )?;
+        }
     }
     if let Some(local) = plans.iter().find_map(Plan::local6) {
         command(

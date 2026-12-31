@@ -38,7 +38,7 @@ public sealed class RegistryTests : IDisposable
     public void PairApprovalRequiresTwoDistinctCurrentlyApprovedDevices()
     {
         var a = Assert.IsType<EnrollmentResponse>(registry.Enroll(Claim(registry.Invite(), "home"), authority));
-        var b = Assert.IsType<EnrollmentResponse>(registry.Enroll(Claim(registry.Invite(), "office"), authority));
+        var b = Assert.IsType<EnrollmentResponse>(registry.Enroll(Claim(registry.Invite(), "notebook"), authority));
         Assert.False(registry.BothApproved(a.Id, b.Id));
         Assert.True(registry.Transition(a.Id, "approved"));
         Assert.False(registry.BothApproved(a.Id, b.Id));
@@ -134,7 +134,7 @@ public sealed class RegistryTests : IDisposable
         var session = Assert.IsType<AdminSession>(registry.Login(registry.AdminCode()));
         Assert.True(registry.ChangeOwner(new("备份测试", "owner", "a long test password", "", false), session.Token));
         session = Assert.IsType<AdminSession>(registry.LoginPassword("owner", "a long test password"));
-        var label = new DeviceLabel(enrolled.Id, "家用", "办公室");
+        var label = new DeviceLabel(enrolled.Id, "家用", "书房");
         Assert.False(registry.Annotate(label with { Note = "bad\ninput" }));
         Assert.False(registry.Annotate(label with { Group = new string('x', 33) }));
         Assert.True(registry.Annotate(label));

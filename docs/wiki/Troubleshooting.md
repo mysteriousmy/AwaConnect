@@ -92,7 +92,7 @@ If both devices allow TCP and simultaneous open, a compatible independent helper
 2. If UDP is blocked before either side learns the address, exchange a current address update using **独立配对** or `awaconnect pair --peer Phone`. A helper or a public endpoint can assist. Even correct addresses can be unreachable behind restrictive NATs.
 3. To prefer availability, choose **自动选择** on both ends, permit TCP and allow an approved relay where appropriate. A pinned protocol refuses alternative data paths. A relay-only setting needs a relay both ends can use.
 
-## A subnet connection opens an office device instead of the home NAS
+## A subnet connection opens a local device instead of the home NAS
 
 When both sites use `192.168.1.0/24`, the original address stays local. Open the receiving entry, check **本机访问网段** and choose **查询虚拟 IP** to translate the remote IP. For a single-host grant use **本机访问 IP**. If a site redirects back to the original address, check its redirects and DNS.
 

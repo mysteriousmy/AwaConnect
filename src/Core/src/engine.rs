@@ -904,7 +904,7 @@ impl Engine {
         let accesses:Vec<_>=p.accesses.iter().map(|a|{
             let listener=state.listeners.get(&a.id);
             json!({"id":a.id,"share":a.share,"mode":a.mode,"enabled":a.enabled,"listen":a.listen,"source":a.source,
-                "alias":a.alias,"withdrawn":p.personal.withdrawn.contains(&a.id),
+                "alias":a.alias,"aliases":a.aliases,"withdrawn":p.personal.withdrawn.contains(&a.id),
                 "bound":listener.filter(|l|l.fault.is_none()).map(|l|l.addr),
                 "error":listener.and_then(|l|l.fault)})
         }).collect();
@@ -949,6 +949,7 @@ impl Engine {
         // remote candidates, NAT advertisements, or ports from a share offer.
         let mut udp_ports = self.direct.get().map(Direct::ports).unwrap_or_default();
         status["discoveryPort"] = json!(state.discovery_port);
+        status["routedLans"] = json!(true);
         status["subnetAliases"] = json!(true);
         if online && state.relay {
             status["relayQuicPort"] = json!(state.carriers.quic.map_or(0, |a| a.port()));
@@ -1089,6 +1090,13 @@ pub fn reason(err: &anyhow::Error) -> &'static str {
         "invalid_network",
         "invalid_subnet",
         "invalid_alias",
+        "invalid_routing",
+        "invalid_protocols",
+        "routing_upgrade_required",
+        "routed_conflict",
+        "too_many_subnets",
+        "uplink_changed",
+        "gateway_ambiguous",
         "alias_unavailable",
         "subnet_overlap",
         "adapter_busy",

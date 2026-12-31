@@ -18,6 +18,7 @@ use tokio::{
 };
 
 pub const ALPN: &[u8] = b"awaconnect-tcp/2";
+pub const ROUTES_ALPN: &[u8] = b"awaconnect-tcp/4";
 pub const PORTS_ALPN: &[u8] = b"awaconnect-tcp/3";
 const REQUEST: &str = "https://peer.awaconnect.invalid/stream";
 const WINDOW: u32 = 512 * 1024;
@@ -43,6 +44,7 @@ pub struct Path {
 pub fn advertise(protocols: &mut Vec<Vec<u8>>) {
     protocols.insert(0, ALPN.to_vec());
     protocols.insert(0, PORTS_ALPN.to_vec());
+    protocols.insert(0, ROUTES_ALPN.to_vec());
 }
 
 pub fn server(id: &identity::Identity, allow: bool) -> Arc<rustls::ServerConfig> {

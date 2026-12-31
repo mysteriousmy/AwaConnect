@@ -20,6 +20,7 @@ const GROUP_ALPN: &[u8] = b"awaconnect-data/4";
 const RECEIPT_ALPN: &[u8] = b"awaconnect-data/5";
 const STARTUP_ALPN: &[u8] = b"awaconnect-data/6";
 const PORTS_ALPN: &[u8] = b"awaconnect-data/7";
+const ROUTES_ALPN: &[u8] = b"awaconnect-data/8";
 
 /// A v2 peer rejects unknown fields even inside a single network offer. Only
 /// advertise those offers on a mutually negotiated v3 (or new mux) channel.
@@ -33,6 +34,8 @@ pub enum PeerProtocol {
     Ports,
     Multiplex,
     MultiplexPorts,
+    Routes,
+    MultiplexRoutes,
 }
 
 impl PeerProtocol {
@@ -43,6 +46,8 @@ impl PeerProtocol {
             Some(GROUP_ALPN) => Ok(Self::Groups),
             Some(RECEIPT_ALPN) => Ok(Self::Receipts),
             Some(STARTUP_ALPN) => Ok(Self::Startup),
+            Some(ROUTES_ALPN) => Ok(Self::Routes),
+            Some(crate::tcp::mux::ROUTES_ALPN) if mux => Ok(Self::MultiplexRoutes),
             Some(PORTS_ALPN) => Ok(Self::Ports),
             Some(crate::tcp::mux::PORTS_ALPN) if mux => Ok(Self::MultiplexPorts),
             Some(crate::tcp::mux::ALPN) if mux => Ok(Self::Multiplex),
@@ -58,19 +63,30 @@ impl PeerProtocol {
                 | Self::Ports
                 | Self::Multiplex
                 | Self::MultiplexPorts
+                | Self::Routes
+                | Self::MultiplexRoutes
         )
     }
     pub fn receipts(self) -> bool {
-        matches!(self, Self::Receipts | Self::Startup | Self::Ports)
+        matches!(
+            self,
+            Self::Receipts | Self::Startup | Self::Ports | Self::Routes
+        )
     }
     pub fn startup(self) -> bool {
-        matches!(self, Self::Startup | Self::Ports)
+        matches!(self, Self::Startup | Self::Ports | Self::Routes)
     }
     pub fn multiplex(self) -> bool {
-        matches!(self, Self::Multiplex | Self::MultiplexPorts)
+        matches!(
+            self,
+            Self::Multiplex | Self::MultiplexPorts | Self::MultiplexRoutes
+        )
     }
     pub fn port_hints(self) -> bool {
-        matches!(self, Self::Ports | Self::MultiplexPorts)
+        self.routed() || matches!(self, Self::Ports | Self::MultiplexPorts)
+    }
+    pub fn routed(self) -> bool {
+        matches!(self, Self::Routes | Self::MultiplexRoutes)
     }
     pub fn extended(self) -> bool {
         self != Self::Legacy
@@ -323,6 +339,7 @@ impl Identity {
             vec![b"awaconnect-members/1".to_vec()]
         } else {
             vec![
+                ROUTES_ALPN.to_vec(),
                 PORTS_ALPN.to_vec(),
                 STARTUP_ALPN.to_vec(),
                 RECEIPT_ALPN.to_vec(),

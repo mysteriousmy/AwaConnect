@@ -141,7 +141,7 @@ public sealed class FormatTests
     {
         const string json = """
             {"ok":true,"data":{"api":1,"phase":"online","networkKind":"independent","future":true,
-              "devices":[{"id":"peer","name":"办公室","online":true,"trusted":true,"approved":true}],
+              "devices":[{"id":"peer","name":"书房","online":true,"trusted":true,"approved":true}],
               "services":[{"id":"route","name":"串流","target":"127.0.0.1:9","protocol":"tcp",
                            "revision":1,"enabled":true,"allow":["peer"],"expires":0}]}}
             """;
@@ -150,7 +150,7 @@ public sealed class FormatTests
         Assert.True(response.Ok);
         var state = Assert.IsType<Client.Snapshot>(response.Data);
         Assert.True(state.Independent);
-        Assert.Equal("办公室", state.NameOf("peer"));
+        Assert.Equal("书房", state.NameOf("peer"));
         Assert.Equal("串流", state.RouteOf("route"));
         Assert.Equal("服务发现", state.RouteOf(new string('0', 32)));
         Assert.Equal("123456…234567", state.NameOf("12345678901234567"));

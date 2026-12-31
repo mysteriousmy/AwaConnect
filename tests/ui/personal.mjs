@@ -113,25 +113,25 @@ async function onboard(portNumber,call,setupImage) {
   return {...device,code:call('status').account.code}
 }
 
-async function quickShare(home,office) {
-  const first=home.device,second=office.device
-  await until(()=>home.call('status').devices.some(p=>p.id===office.id&&p.trusted&&p.online))
+async function quickShare(home,notebook) {
+  const first=home.device,second=notebook.device
+  await until(()=>home.call('status').devices.some(p=>p.id===notebook.id&&p.trusted&&p.online))
   await first.tab.bringToFront()
-  await first.tab.getByRole('button',{name:'办公室笔记本',exact:true}).first().waitFor({state:'attached'})
+  await first.tab.getByRole('button',{name:'随身笔记本',exact:true}).first().waitFor({state:'attached'})
   await pause(400)
   for(const label of ['实时流量','最近 60 秒','下载','上传'])
     await first.tab.getByText(label,{exact:true}).waitFor({state:'attached'})
-  await guide(first.tab,'personal-home',['共享此设备','办公室笔记本',['实时流量','caption']])
+  await guide(first.tab,'personal-home',['共享此设备','随身笔记本',['实时流量','caption']])
   await guide(first.tab,'home-hero')
   await first.press('共享此设备')
   await first.press('应用共享')
   await first.press('远程桌面')
   await pause(350)
-  await first.press(/^允许 办公室笔记本/,'switch')
-  await first.tab.getByRole('switch',{name:/^允许 办公室笔记本/,checked:true}).waitFor({state:'attached'})
+  await first.press(/^允许 随身笔记本/,'switch')
+  await first.tab.getByRole('switch',{name:/^允许 随身笔记本/,checked:true}).waitFor({state:'attached'})
   await first.press('7 天')
   await first.tab.getByText(/^远程桌面 · TCP/).first().waitFor({state:'attached'})
-  await guide(first.tab,'personal-share',['远程桌面',[/^允许 办公室笔记本/,'switch'],'7 天','开始共享'])
+  await guide(first.tab,'personal-share',['远程桌面',[/^允许 随身笔记本/,'switch'],'7 天','开始共享'])
   await first.press('开始共享')
   await until(()=>home.call('status').services.length===2)
   await first.press('共享详情')
@@ -139,19 +139,19 @@ async function quickShare(home,office) {
   const shareImage=await first.image('显示共享二维码')
   await second.tab.bringToFront()
   await second.tab.getByRole('dialog',{name:'可用服务'}).waitFor({state:'attached'})
-  assert.equal(office.call('status').accesses.length,0,'prompt created a listener')
+  assert.equal(notebook.call('status').accesses.length,0,'prompt created a listener')
   await guide(second.tab,'shared-device',['一键连接'])
   await second.press('关闭')
   await second.scan(shareImage,'建立映射')
-  assert.equal(office.call('status').accesses.length,0,'preview created a listener')
+  assert.equal(notebook.call('status').accesses.length,0,'preview created a listener')
   await second.press('取消')
   await second.tab.bringToFront()
   await second.press('查看共享')
   await second.press('一键连接')
-  await until(()=>office.call('status').accesses.length===2)
+  await until(()=>notebook.call('status').accesses.length===2)
   const rules=home.call('status').services
   assert.deepEqual(rules.map(s=>s.protocol).sort(),['tcp','udp'])
-  assert(rules.every(s=>s.allow.length===1&&s.allow[0]===office.id))
+  assert(rules.every(s=>s.allow.length===1&&s.allow[0]===notebook.id))
   home.call('remove','--id',rules[0].id)
   await first.tab.close()
   await second.tab.close()
@@ -214,7 +214,7 @@ try {
   const address='awacenter1.'+Buffer.from(JSON.stringify(card)).toString('base64url')
   const nodes=[]
   const other=join(dir,'another-approval.png')
-  for(const name of ['家中电脑','办公室笔记本','我的手机']){
+  for(const name of ['家中电脑','随身笔记本','我的手机']){
     const args=['--data',join(dir,'client'+nodes.length)]
     const call=(...cmd)=>JSON.parse(execFileSync(agent,[...args,...cmd],{input:cmd[0]==='login'?password+'\n':'',stdio:['pipe','pipe','pipe']})).data
     const id=call('init','--name',name).id
@@ -262,11 +262,11 @@ try {
     nodes.push({call,id,device,localPort})
     if(web&&nodes.length===2)await quickShare(...nodes)
   }
-  const [home,office,phone]=nodes
+  const [home,notebook,phone]=nodes
   await until(()=>home.call('status').devices.filter(p=>p.trusted).length===2)
-  const group=home.call('preset','--name','Moonlight 串流','--preset','moonlight','--host','127.0.0.1','--allow',office.id+','+phone.id)
-  home.call('offline','--id',group.id,'--peer',office.id,'--days','7')
-  home.call('preset','--name','远程桌面','--preset','rdp','--host','127.0.0.1','--allow',office.id)
+  const group=home.call('preset','--name','Moonlight 串流','--preset','moonlight','--host','127.0.0.1','--allow',notebook.id+','+phone.id)
+  home.call('offline','--id',group.id,'--peer',notebook.id,'--days','7')
+  home.call('preset','--name','远程桌面','--preset','rdp','--host','127.0.0.1','--allow',notebook.id)
   await page.getByText('Moonlight 串流',{exact:true}).waitFor()
   await page.getByText(/可离线至/).first().waitFor()
   await page.locator('.toast').waitFor({state:'hidden'})
@@ -283,12 +283,12 @@ try {
     const {tab,press}=await localConsole(home.localPort,home.call,1120)
     await press('共享此设备')
     await press('虚拟组网')
-    await press(/^允许 办公室笔记本/,'switch')
+    await press(/^允许 随身笔记本/,'switch')
     await press(/^允许 我的手机/,'switch')
     const members=tab.getByRole('switch',{name:/^允许成员互访/})
     await members.waitFor({state:'attached'})
     assert.equal(await members.getAttribute('aria-checked'),'false')
-    await guide(tab,'family-isolation',[[/^允许 办公室笔记本/,'switch'],[/^允许 我的手机/,'switch'],[members,'switch']])
+    await guide(tab,'family-isolation',[[/^允许 随身笔记本/,'switch'],[/^允许 我的手机/,'switch'],[members,'switch']])
     await press(/^允许成员互访/,'switch')
     await press('高级选项')
     const direct=tab.getByRole('switch',{name:/^优先直连/})

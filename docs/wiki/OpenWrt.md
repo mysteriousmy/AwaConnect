@@ -31,7 +31,7 @@ free
 
 Stop if the firmware only has `opkg` or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires `luci-base` and `rpcd`. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.
 
-1. [Verify](Updates.md) `AwaConnect-0.2.2-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.2-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
+1. [Verify](Updates.md) `AwaConnect-0.2.3-openwrt-apk.tar.gz` and extract it on your computer. Pick `awaconnect-0.2.3-r1.apk` from the matching ABI directory, the desired add-ons from `noarch`, and `awaconnect-openwrt.pub`. All packages must share the same version and revision.
 2. Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or `scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/` in another terminal.
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.
 
 ```sh
-set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
+set -- ./awaconnect-0.2.3-r1.apk ./luci-app-awaconnect-0.2.3-r1.apk ./awaconnect-web-0.2.3-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -111,6 +111,23 @@ awaconnect use OpenWrt NAS --port 18080
 ![Current connection, share controls and web login actions](images/luci-live.png)
 
 ① Check the live state and transport. Idle connections may be released and reopened on demand. ② Add another application. ③ **Remove share** revokes the grant. Once the recipient confirms withdrawal its local entry point closes. Try the address again to check. ④ Get a web login code. ⑤ Turn off the web console while keeping your shares available.
+
+### Share subnets in LuCI
+
+For a routed LAN, check TUN, `ip-full`, nftables, IPv4 forwarding and a specific route to each destination. Use v0.2.3 or later on the router, LuCI and the receiver. Single-port shares do not need these adapter steps. The LuCI screenshots below use demonstration data.
+
+![Add private destinations in LuCI and select a source policy](images/luci-subnets.png)
+
+1. In **Services → AwaConnect** select **Share subnets**. ① Enter private subnets or individual addresses or ② select known routes. Use `/32` for a single host.
+2. Check the recipient, duration and share name. ③ The LAN normally sees the router address. Before preserving the source, [check the return path](Subnet-routing.md) to the client's virtual IP. Select extra protocols and LAN initiation separately if needed.
+3. ④ Choose **Review**, verify the summary and select **Save and review adapter**. Saving a grant and starting its adapter are separate steps.
+
+![Check interfaces and next hops, optionally restore at boot and start the adapter](images/luci-route-review.png)
+
+1. ① Check all devices, real destinations, outgoing interfaces and next hops. For native source addresses, verify `returnRoute`. A missing route, a default route alone or a changed next hop requires a new review after correcting the route.
+2. ② For a one-time start leave the box clear. To restore it after reboot, first enable **Start on boot** for the device service, then **Start this approved adapter on boot**. Each has its own approval.
+3. ③ Select **Start adapter**. On the client, open the router's shares, add this network and start its adapter. Open the service at the displayed address. For conflicts see [address lookup](Subnet-routing.md).
+4. **Stop adapter** removes this startup approval and keeps the share. **Edit subnets** disconnects this grant and requires another review. Refresh the client and add the revised network again. Remove the share to revoke access.
 
 ## 6. Use the router's web console
 

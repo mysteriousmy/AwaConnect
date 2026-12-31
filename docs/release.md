@@ -1,6 +1,6 @@
 # 本地打包、签名和校验
 
-正式版从 [GitHub Releases](https://github.com/mysteriousmy/AwaConnect/releases/latest) 下载。v0.2.2 的正式渠道为 `stable`，清单序号为 `107`。先通过独立渠道核对[公开发行密钥](../assets/keys/awaconnect.pub)，该文件的 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。单文件验签见[更新指南](wiki/Updates-zh-CN.md)。不要从未经验证的下载包中执行脚本。
+正式版从 [GitHub Releases](https://github.com/mysteriousmy/AwaConnect/releases/latest) 下载。v0.2.3 的正式渠道为 `stable`，清单序号为 `108`。先通过独立渠道核对[公开发行密钥](../assets/keys/awaconnect.pub)，该文件的 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。单文件验签见[更新指南](wiki/Updates-zh-CN.md)。不要从未经验证的下载包中执行脚本。
 
 ## 校验收到的包
 
@@ -15,9 +15,9 @@ state="$HOME/.local/state/awaconnect-release/stable"
 mkdir -p "$(dirname "$state")"
 scripts/awa release trust --state "$state" --channel stable \
   --public assets/keys/awaconnect.pub --sha256 8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6 \
-  --minimum 107 --minimum-version 0.2.2
+  --minimum 108 --minimum-version 0.2.3
 scripts/awa release verify --state "$state" \
-  --bundle "$HOME/Downloads/AwaConnect" --version 0.2.2 --target desktop-linux-x64
+  --bundle "$HOME/Downloads/AwaConnect" --version 0.2.3 --target desktop-linux-x64
 ```
 
 ### 使用自己的签名渠道
@@ -30,7 +30,7 @@ set -euo pipefail
 umask 077
 state="$HOME/.local/state/awaconnect-release/home"
 mkdir -p "$(dirname "$state")"
-version=0.2.2
+version=0.2.3
 : "${RELEASE_PUBLIC:?指定独立核验的发行公钥文件}"
 : "${RELEASE_PIN:?指定该文件经独立核验的 64 位小写十六进制 SHA-256}"
 : "${RELEASE_BUNDLE:?指定待校验目录}"
@@ -78,9 +78,9 @@ scripts/awa package desktop linux-x64
 <!-- begin-verified-sign -->
 ```bash
 scripts/awa release sign --channel home --serial 10 \
-  --version 0.2.2 --days 21 \
+  --version 0.2.3 --days 21 \
   --public "$RELEASE_PUBLIC" --secret "$RELEASE_SECRET" --out "$SIGNED_OUT" \
-  artifacts/packages/AwaConnect-0.2.2-linux-x64.tar.gz
+  artifacts/packages/AwaConnect-0.2.3-linux-x64.tar.gz
 ```
 <!-- end-verified-sign -->
 
@@ -98,7 +98,7 @@ scripts/awa release sign --channel home --serial 10 \
 ```bash
 scripts/awa release rotate --state "$state" \
   --current-sha256 "$RELEASE_PIN" --public "$NEW_PUBLIC" --sha256 "$NEW_PIN" \
-  --minimum 11 --minimum-version 0.2.2
+  --minimum 11 --minimum-version 0.2.3
 ```
 
 此校验器支持本地信任和版本下限。界面可以自动检查 GitHub 新版，CLI 可以按 GitHub 摘要下载。两者都不会静默安装。请独立核对发行签名并保留安全下限。没有透明日志、多方签名或远程吊销服务。先在隔离环境演练[恢复](recovery.md)和升级。
@@ -125,6 +125,6 @@ scripts/awa maintain-release publish "${args[@]}"
 
 ### 草稿上传中断时
 
-先用 `gh release view v0.2.2 --json isDraft,targetCommitish,assets` 核对草稿、提交和已有附件。其他版本请替换标签。确认没有另一台维护机在上传、尚未发布且仍是这次构建后，保留本机原签名目录，以同一组参数重跑 `draft`。脚本先核对已上传文件的 SHA-256，只补传缺失的附件。若文件不符或远端上传尚未结束，先查清原因，避免覆盖已有附件。
+先用 `gh release view v0.2.3 --json isDraft,targetCommitish,assets` 核对草稿、提交和已有附件。其他版本请替换标签。确认没有另一台维护机在上传、尚未发布且仍是这次构建后，保留本机原签名目录，以同一组参数重跑 `draft`。脚本先核对已上传文件的 SHA-256，只补传缺失的附件。若文件不符或远端上传尚未结束，先查清原因，避免覆盖已有附件。
 
 创建和发布后 GitHub 的查询结果偶尔会滞后。新的维护脚本只重试读取，不会自动重复创建或发布。若发布命令返回后查询仍未同步，先检查正式版页面、标签指向和全部摘要，再决定如何处理。已公开的版本请保留原标签和附件。

@@ -31,7 +31,7 @@ free
 
 如果固件只有 `opkg` 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 `.apk` 只能在对应路由器上安装。LuCI 需要系统已有 `luci-base` 和 `rpcd`，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。
 
-1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.2-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.2-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
+1. 在管理电脑下载并[验签](Updates-zh-CN.md) `AwaConnect-0.2.3-openwrt-apk.tar.gz`，解压。选中匹配 ABI 目录里的 `awaconnect-0.2.3-r1.apk`、`noarch` 下需要的附加包和 `awaconnect-openwrt.pub`。三个包的版本与修订号必须一致。
 2. 在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 `scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/`。
 
 ```sh
@@ -52,7 +52,7 @@ sha256sum keys/awaconnect-openwrt.pub
 4. 下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。`--force-non-repository` 仅允许安装本地文件，验签仍然启用。
 
 ```sh
-set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
+set -- ./awaconnect-0.2.3-r1.apk ./luci-app-awaconnect-0.2.3-r1.apk ./awaconnect-web-0.2.3-r1.apk
 apk --keys-dir "$stage/keys" --no-network verify "$@" &&
   apk --keys-dir "$stage/keys" --no-network --force-non-repository add "$@"
 ```
@@ -111,6 +111,23 @@ awaconnect use OpenWrt NAS --port 18080
 ![直连状态、共享管理和 Web 控制台](images/luci-live-zh.png)
 
 ① 显示当前连接及传输协议。空闲通道可能释放，访问时会重新建立。② 可再添加一项共享。③ **取消共享** 会撤销这项授权，已确认撤回的访问端入口会关闭。可以用它验证访问确实已停止。④ 获取独立控制台登录码。⑤ 关闭控制台，已有共享仍运行。
+
+### 用 LuCI 共享多个网段
+
+如果要访问整段设备，先确认 TUN、`ip-full`、nftables 和 IPv4 转发可用，路由器具有到达各段的明确路由。使用 v0.2.3 或更高版本的核心、LuCI 和接收端。普通端口共享无需这些网卡步骤。以下截图使用 LuCI 演示数据。
+
+![在 LuCI 批量添加网段并选择来源策略](images/luci-subnets-zh.png)
+
+1. 在「服务 → AwaConnect」点「共享内网网段」。① 输入多个私有网段或主机，或 ② 从路由器已知的路由里选择。只需单台设备就填 `/32`。
+2. 核对授权设备、时长和服务名称。③ 默认内网看到路由器地址。选择保留源 IP 前，按[回程路由图解](Subnet-routing-zh-CN.md)检查客户端虚拟 IP 的返回路径。需要额外协议或内网主动发起时再单独打开。
+3. ④ 点「核对共享」，检查摘要后点「保存并核对网卡」。保存授权和启动网卡分两步进行。
+
+![核对每条网关出口、开机恢复和启动网卡](images/luci-route-review-zh.png)
+
+1. ① 核对全部设备、真实目标、出口接口和下一跳。保留来源时核对 `returnRoute`。路由不完整、仅有默认路由或批准后下一跳改变时，请先调整路由再核对。
+2. ② 默认只启动本次。需要重启后自动恢复时，先勾选设备服务的「开机自启」，再勾选「开机时启动此次核准的网卡」。这两项分别控制后台和网卡。
+3. ③ 点「启动网卡」。接收端点「查看共享」，添加网络后「检查并启动」。用显示的访问 IP 打开目标应用。遇到地址冲突时，先看[地址查询示例](Subnet-routing-zh-CN.md)。
+4. 「停止网卡」会移除这项开机批准，仍保留共享。「编辑网段」会中断这条授权并要求重新核对。接收端刷新后重新添加。取消共享会撤销此授权。
 
 ## 6. 打开路由器自己的 Web 控制台
 

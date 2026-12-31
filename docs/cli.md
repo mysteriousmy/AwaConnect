@@ -8,6 +8,8 @@
 
 [六张实拍图解](wiki/Command-line-zh-CN.md)演示配对、串流与网卡操作。v0.2.1 起，直接运行 `awaconnect` 或 `awaconnect menu` 打开菜单。用 ↑ ↓ 或 j / k 选择，按回车执行，Esc 或 q 返回。首次使用可按提示启动设备服务。只有输入和输出都连接交互终端才会自动进入菜单。重定向、管道、`TERM=dumb` 或 `--json` 保持原来的 `ls` 行为。脚本建议显式写命令。
 
+菜单支持 Alacritty 的普通和应用光标模式。Tab / Shift+Tab 向下或向上移动，Home / End 定位首尾，Page Up / Page Down 翻页。数字键只移动选中行，`0` 对应第 10 项，仍需按回车确认。
+
 | 我要做什么 | 用什么 |
 | --- | --- |
 | 给手机出一张码、继续等待确认 | `pair`、`pair-wait` |
@@ -15,6 +17,7 @@
 | 打开或恢复应用入口 | `use Desk Moonlight`、`use Desk Moonlight --resume` |
 | 观察流量、当前通道与通知 | `watch` 或 `watch Desk` |
 | 启动已添加的虚拟网络 | `network ls`、`network up Home`、`network down Home` |
+| 查 NAS 的虚拟 IP、换一个访问网段 | `network lookup Home 192.168.1.20`、`network alias Home next` |
 | 看正式版更新说明并选择下载 | `update` 或 `update --check` |
 
 ## 找到正确的程序
@@ -23,7 +26,7 @@
 | --- | --- |
 | CLI 独立包 | 解压后的 `./awaconnect`，Windows 为 `.\awaconnect.exe` |
 | Linux deb、pacman 安装 | `awaconnect`，图形界面用 `awaconnect-ui` |
-| AppImage | `./AwaConnect-0.2.2-linux-x64.AppImage cli`，ARM64 选择对应文件 |
+| AppImage | `./AwaConnect-0.2.3-linux-x64.AppImage cli`，ARM64 选择对应文件 |
 | Linux 桌面归档 | `./agent/awaconnect` |
 | Windows 桌面归档 | `.\agent\awaconnect.exe` |
 | macOS | `/Applications/AwaConnect.app/Contents/Helpers/awaconnect` |
@@ -112,7 +115,7 @@ awaconnect share rdp --to Laptop,Phone --name Work
 awaconnect share tcp://127.0.0.1:8080 --to Laptop --name Notes
 awaconnect share https --host 192.168.10.20 --to Laptop --name NAS
 
-# 办公室 Laptop
+# 外地 Laptop
 awaconnect ls Desk
 awaconnect use Desk ssh
 ssh -p 24022 alice@127.0.0.1
@@ -145,15 +148,27 @@ awaconnect watch Desk --count 6 --interval 2 --json
 
 默认每秒一次，`--interval` 支持 1 到 60 秒。`--count` 包含首次采样。交互监测按回车退出，也可 Ctrl+C。一次最多保留最近 60 次有效速率采样，按窗口宽度展示，图形各自按峰值缩放，比较大小请看速率数字。未得到两次连续读数时显示横线。设备筛选不改变总量。监测读取本机状态，不创建新的应用连接。
 
+`awaconnect ls Desk` 和菜单「连接设备」会显示「本次读取共享列表」的路径。有应用正在传输时，另列「业务连接」及条数。例如列表走 QUIC 直连，原有串流仍可走 HTTP/2 中继。判断串流走哪条路时看「业务连接」。同一台设备同时使用两种路径时，监测显示「直连和中继」，对应 `data.devices[].path` 的 `mixed`。要逐条核对可运行 `awaconnect status`。
+
 JSON 每行一份快照，首次和计数回退时相应速率为空。所有速率均为字节每秒。`data.sampleMs` 为实际采样间隔，`data.totals` 和 `data.devices[].traffic` 中的 `received`、`sent` 是累计字节，`downBps` 和 `upBps` 是速率。`data.devices[]` 含路径、协议、地址族、`rttUs` 和业务连接数。没有可测的活动会话时部分字段为空。
 
 `data.events` 中 `share` 表示共享新增、撤回或变化，`videoDrops` 表示本次采样内已观察到的同设备视频会话新增至少 12 个队列丢弃。它们是采样间的状态变化，短时间多次变更可能合并。对端共享变更后用 `awaconnect ls Desk` 核对实际列表。
+
+## 一条授权共享多个网段
+
+在网关打开 `awaconnect`，选「虚拟组网 → 共享内网 IP 或网段」，指定设备后选「从本机路由选择」。按回车勾选或取消，按 `1` 定位到「完成选择」，核对数量并回车。已有共享可选「编辑内网授权」。更改后接收端重新添加。详见[菜单图解](wiki/Command-line-zh-CN.md#一次共享多个网段)。
+
+使用 `awaconnect lan-routes` 查看候选，`publish-mesh` 或 `publish-network` 用 `--routes 172.24.10.0/24,172.24.30.25/32` 一次传入。`update-lan --id` 只改一条授权，需传完整范围与策略。`--preserve-source` 保留客户端虚拟 IP，先准备回程，`--protocols 1,6,17,47` 指定协议，`--allow-inbound` 允许内网主动发起。接收端停用后可用 `network alias 名称 next --subnet 原网段`。详见[两端完整命令](wiki/Subnet-routing-zh-CN.md)。
 
 ## 按名称控制虚拟网卡
 
 在已有网络上使用 `network plan Home` 查看计划，`network up Home` 核对并启动，`network down Home` 断开且保留配置。重名用唯一 ID 前缀。同一发布端同名多成员网络会展示其关联链路。脚本取 `network plan Home --json` 中的 `data.approval`，审阅同一结果中的计划、所有成员及路由，再执行 `network up Home --approve "$reviewed_digest" --json`。配置或进程变化后需要重新审阅。该摘要不能替代系统权限。Linux 出口使用者计划和启动时都需传同一个 `--exit-uid`。OpenWrt 使用[路由器管理员流程](network.md#openwrt-上一次启动和开机恢复)。
 
 ### 两端内网相同时怎样访问 NAS
+
+在 Linux 或 OpenWrt 网关的「虚拟组网」里选「共享内网 IP 或网段」，选择已信任设备、输入地址和名称、设置期限并确认。单填 `192.168.1.20` 只授权这一台主机。输入 `192.168.1.0/24` 会授权整个网段。接收端通过「连接设备」添加共享，双方分别核对并启动网卡。
+
+接收端可从「虚拟组网」选择已接入的网络，进入「查询虚拟 IP」或「更改访问网段」。单主机授权直接显示访问 IP，命令行可省略地址，例如 `awaconnect network lookup NAS`。切换网段前先断开该网卡，保存后重新核对并启动。
 
 下面用 `Gateway` 表示已信任的 Linux 网关，`Servers` 表示网络名。网关要能访问目标，并已配置 [TUN、转发和防火墙](network.md#通过-linux-或-openwrt-访问家庭网段)。在网关上把 `laptop_id` 设为已核验的接收设备完整 ID。只访问 NAS 时，可把授权改成 `192.168.1.20/32`。
 
@@ -289,7 +304,7 @@ awaconnect paths --stun off
 
 ## 给独立 CLI 包补充本机 Web 控制台
 
-如果只在终端使用，可以省略 Web 资源。需要浏览器管理时，用 `awaconnect update --target web.zip --out AwaConnect-0.2.2-web.zip` 获取独立资源包。先用 `update --check` 确认正式版仍是 0.2.2。后续版本请使用匹配的后台与资源，并替换文件名。按[发行说明](release.md)验签，解压，将其中包含 `index.html` 的 `wwwroot` 目录放在设备服务可执行文件旁，保持权限只允许受信用户修改。安排空闲时段重启后台后，执行以下命令。
+如果只在终端使用，可以省略 Web 资源。需要浏览器管理时，用 `awaconnect update --target web.zip --out AwaConnect-0.2.3-web.zip` 获取独立资源包。先用 `update --check` 确认正式版仍是 0.2.3。后续版本请使用匹配的后台与资源，并替换文件名。按[发行说明](release.md)验签，解压，将其中包含 `index.html` 的 `wwwroot` 目录放在设备服务可执行文件旁，保持权限只允许受信用户修改。安排空闲时段重启后台后，执行以下命令。
 
 ```bash
 awaconnect web-enable --port 18562

@@ -68,6 +68,36 @@ test_new_address() {
     [ "$(jsonfilter -i /etc/awaconnect/ipc.json -e '@.pid')" = "$before" ]
     echo AWA-AFTER-MOVE=online
 }
+gateway_test() {
+    mkdir -p /dev/net
+    [ -c /dev/net/tun ] || mknod -m 600 /dev/net/tun c 10 200
+    echo AWA-LAN-TUN=1
+    for name in tun libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_nat nf_tables nft_ct nft_chain_nat nft_masq; do
+        [ -e "/sys/module/$name" ] || insmod "/lib/modules/$(uname -r)/$name.ko"
+    done
+    echo AWA-LAN-FILTER=1
+    echo 1 >/proc/sys/net/ipv4/ip_forward
+    nft add table inet fw4
+    nft 'add chain inet fw4 forward { type filter hook forward priority 0; policy drop; }'
+    echo AWA-LAN-KERNEL=1
+    request=$(printf '{"id":"%s","hash":"%s","boot":true}' "$share" "$digest")
+    echo "$request" | "$rpc" call lan_start | jsonfilter -e '@.ok' | grep -q true
+    echo AWA-LAN-RUNNING=1
+    [ "$(cat "/etc/awaconnect-net.d/$share")" = "$digest" ]
+    /etc/init.d/awaconnect-net enabled
+    nft list chain inet fw4 forward | grep -q 'awaconnect-'
+    echo AWA-LAN-READY=1
+    [ "$(printf 'checked-lan\n' | nc 10.42.0.1 18650)" = ready ]
+    echo "$arg" | "$rpc" call lan_stop | jsonfilter -e '@.ok' | grep -q true
+    [ ! -e "/etc/awaconnect-net.d/$share" ]
+    for _ in 1 2 3; do
+        nft list chain inet fw4 forward | grep -q 'awaconnect-' || break
+        sleep 1
+    done
+    if nft list chain inet fw4 forward | grep -q 'awaconnect-'; then return 1; fi
+    nft delete table inet fw4
+    echo APK-LAN-TRAFFIC=ok
+}
 package_test() {
     set -e
     mkdir -p /var/lock /var/run/ubus /app/empty
@@ -112,6 +142,8 @@ package_test() {
         [ -s /usr/share/rpcd/acl.d/luci-app-awaconnect.json ]
         [ -s /usr/share/luci/menu.d/luci-app-awaconnect.json ]
         "$rpc" list | jsonfilter -e '@.firewall_allow' | grep -q 'zone'
+        "$rpc" list | jsonfilter -e '@.lan_share' | grep -q 'routes'
+        [ "$(echo '{"id":"invalid"}' | "$rpc" call lan_start | jsonfilter -e '@.ok')" = false ]
         for action in enable disable enable; do
             [ "$(echo '{}' | "$rpc" call "$action" | jsonfilter -e '@.ok')" = true ]
             expected=true
@@ -158,6 +190,31 @@ package_test() {
     fi
     start-stop-daemon -S -c awaconnect:awaconnect -d /app -x /app/run.sh
     if [ -d /app/update ]; then
+        if [ -f /app/with-luci ]; then
+            # Test the live packaged rpcd facade, dropped UID and privileged
+            # digest check. The optional x86_64 fixture also starts the TUN.
+            peer=$(cat /app/peer)
+            ip route add 172.24.10.0/24 via 10.42.0.1
+            echo '{}' | "$rpc" call lan_routes | jsonfilter -e '@.data.routes[*].range' | grep -q '172.24.10.0/24'
+            share=$(printf '{"peer":"%s","name":"LAN","routes":"172.24.10.0/24,10.42.0.2","preserve":false,"inbound":false,"protocols":"standard","days":7}' "$peer" |
+                "$rpc" call lan_share | jsonfilter -e '@.data.id')
+            [ "${#share}" = 32 ]
+            arg=$(printf '{"id":"%s"}' "$share")
+            digest=$(echo "$arg" | "$rpc" call lan_plan | jsonfilter -e '@.data.hash')
+            [ "${#digest}" = 64 ]
+            if [ -f /app/with-gateway ]; then gateway_test; fi
+            awa-network pin-lan "$share" "$digest"
+            [ "$(cat "/etc/awaconnect-net.d/$share")" = "$digest" ]
+            ip route replace 172.24.10.0/24 via 10.42.0.3
+            if awa-network pin-lan "$share" "$digest" 2>/dev/null; then return 1; fi
+            printf '{"id":"%s","revision":1,"routes":"10.42.0.2","preserve":true,"inbound":false,"protocols":"1,6,17,47"}' "$share" |
+                "$rpc" call lan_edit | jsonfilter -e '@.ok' | grep -q true
+            awa-network show "$share" | grep -q 'returnRoute='
+            echo "$arg" | "$rpc" call unshare | jsonfilter -e '@.ok' | grep -q true
+            [ ! -f "/etc/awaconnect-net.d/$share" ]
+            ip route del 172.24.10.0/24
+            echo APK-LAN-REVIEW=ok
+        fi
         # Transfer signed local files over the isolated test link, then
         # verify both before stopping the installed revision.
         stage_packages update

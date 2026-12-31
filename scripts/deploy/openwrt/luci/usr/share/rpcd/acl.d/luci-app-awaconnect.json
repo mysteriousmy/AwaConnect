@@ -4,6 +4,7 @@
         "read": { "ubus": { "awaconnect": [ "status" ] } },
         "write": { "ubus": { "awaconnect": [
             "start", "stop", "enable", "disable", "invite", "cancel", "accept",
+            "lan_routes", "lan_share", "lan_edit", "lan_plan", "lan_start", "lan_stop",
             "share", "unshare", "web_enable", "web_code", "web_disable", "firewall_allow", "firewall_remove"
         ] } }
     }

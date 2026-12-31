@@ -35,6 +35,12 @@ A Linux or OpenWrt publisher such as `192.168.10.20` can reach `192.168.5.0/24` 
 
 Use a /32 for one NAS. The target's firewall still applies. The gateway's own services are excluded. A default route alone is insufficient. Ambiguous routes and mismatched next hops are rejected. This grant is separate from inter-member access.
 
+### Share several private prefixes
+
+Upgrade both peers to v0.2.3 for multiple subnets in one IP session. Use the gateway address by default, or make the client's virtual IP routable on the return path. Choose extra protocols only with original destinations and native sources. Inbound initiation needs its own approval. See [the subnet guide](../wiki/Subnet-routing.md).
+
+The [isolated Linux test](../../tests/AwaConnect.Lab/MultiSubnet.cs) verifies split gateway routes, individual aliases, SNAT and preserved source at the destination, return routing, selective protocol delivery, fragmentation and path MTU feedback. A separate compatibility test uses a v0.2.2 peer. The Windows and Android results below cover the earlier single-subnet feature. [Detailed test record](0.2.3.md).
+
 ## Pick the smallest grant
 
 Personal mode keeps the existing steps. For Moonlight, share the app and leave the virtual adapter off. In advanced mode, open the family or two-device network form and expand **高级选项**. Verify the peer, addresses and routes on each device before starting. Older peers can still discover ordinary apps and default IPv4 offers.

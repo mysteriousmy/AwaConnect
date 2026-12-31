@@ -17,6 +17,8 @@ awaconnect
 
 首次启动可以直接打开菜单，按提示启动后台。`--name` 只在首次初始化时命名。按上下键选择，回车确认，Esc 或 `q` 返回。退出主菜单或关闭桌面窗口后，后台继续运行。`awaconnect stop` 会中断连接。要混用界面和 CLI，请使用同一个系统账号和数据目录。
 
+在 Alacritty 里可以直接用 ↑ ↓。也可以用 `j` / `k`、Tab / Shift+Tab 上下移动，Home / End 定位首尾，Page Up / Page Down 翻页。数字键用于定位，按 `0` 可选中第 10 项。
+
 - **已有中心账号**可直接跳到下方「用管理手机批准电脑」。
 - **独立配对**按菜单的「配对与账号 → 生成邀请二维码」操作，或退出菜单执行 `awaconnect pair`。② 和 ③ 是两种可选路径，完成任意一种即可。
 
@@ -81,7 +83,13 @@ awaconnect use Alpha Moonlight
 - **重复连接**可再次执行 `use`。对方停用再恢复同一授权后，原来启用的应用入口可以自动恢复。自己手动暂停过的入口需要确认，或显式执行 `awaconnect use Alpha Moonlight --resume`。重新创建或变更的授权要重新检查。
 - **结束共享**在 Alpha 上执行 `awaconnect unshare Moonlight`。若只想移除本机入口，在 Bravo 上执行 `awaconnect close Moonlight`。
 
+### 自定义 TCP 或 UDP 服务使用相同端口
+
+在「共享应用 → TCP / UDP」选择「两端端口一致」，或在 Alpha 执行 `awaconnect share tcp://127.0.0.1:8123 --to Bravo --name Lab --same-port`。Bravo 运行 `awaconnect use Alpha Lab` 后优先使用 8123。端口占用时请查看实际分配的本机地址。
+
 ## ⑤ 查看哪台设备正在传输
+
+在「连接设备」里或运行 `awaconnect ls Alpha` 时，「业务连接」显示应用正在使用的路径，「本次读取共享列表」显示刚才查询的路径。两者可能不同。串流是否经过中继，以「业务连接」为准。
 
 ```bash
 awaconnect watch
@@ -112,6 +120,16 @@ awaconnect network ls
 
 ### 本地和远端网段重叠
 
+**用菜单操作**
+
+1. 在 Linux 或 OpenWrt 网关打开「虚拟组网 → 共享内网 IP 或网段」。选择接收设备，填写地址、名称和期限，确认授权。单填 `192.168.1.20` 只共享这一台 NAS，填 `192.168.1.0/24` 会共享整个网段。
+2. 接收端在「连接设备」选择网关并添加共享。进入「虚拟组网」，选中该网络，打开「查询虚拟 IP」。单台主机会直接显示本机访问 IP。整个网段需输入目标的原始内网 IP。
+3. 双方核对并启动网卡。要换地址，在接收端先断开该网络，再选「更改访问网段」。保存后重新核对并启动。
+
+**用命令操作**
+
+如果对方只共享了一台名为 `NAS` 的主机，执行 `awaconnect network lookup NAS` 就能查到本机访问 IP，无需再输入原地址。
+
 网关 `Gateway` 已共享家庭内网 `Servers` 时，在接收设备运行下列命令。第一次添加会自动避开检测到的重叠网段。接收端需要 v0.2.2 或更高版本。
 
 ```sh
@@ -121,7 +139,19 @@ awaconnect network plan Servers
 awaconnect network up Servers
 ```
 
-例如 `lookup` 显示 `10.230.1.20` 时，用它访问家里的设备。`192.168.1.20` 仍可访问公司设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 `awaconnect network alias Servers 10.240.1.0/24`，然后重新检查并启动。末项也可以用 `auto` 自动选择、`next` 换一段、`off` 在无冲突时还原。详见[命令示例](../cli.md)和[地址换算图解](Advanced-mode-zh-CN.md)。
+例如 `lookup` 显示 `10.230.1.20` 时，用它访问家里的设备。`192.168.1.20` 仍可访问本地设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 `awaconnect network alias Servers 10.240.1.0/24`，然后重新检查并启动。末项也可以用 `auto` 自动选择、`next` 换一段、`off` 在无冲突时还原。详见[命令示例](../cli.md)和[地址换算图解](Advanced-mode-zh-CN.md)。
+
+### 一次共享多个网段
+
+打开 `awaconnect`，在 Linux 或 OpenWrt 网关选择「虚拟组网 → 共享内网 IP 或网段 → 接收设备 → 从本机路由选择」。
+
+![⑦ 逐行勾选需要开放的路由，⑧ 核对数量后完成选择](images/cli-subnets.png)
+
+1. ⑦ 用 ↑ ↓ 定位，回车勾选或取消。图中两个 `[x]` 表示会开放两个完整的 `/24`。只需一台设备时，改选「输入地址或粘贴清单」，输入它的 IP。
+2. ⑧ 按 `1` 定位「完成选择」，核对括号内的数量，按回车。输入名称并选期限。一般保留「网关地址」，核对设备和全部目标，确认后再启动。
+3. 在接收端「连接设备」添加一次，再到「虚拟组网」核对并启动。用「查询虚拟 IP」选原网段查看访问地址。在网关选已有共享的「编辑内网授权」可修改范围，变更后重新添加。
+
+在网关上用 `awaconnect lan-routes` 查看可选项，`publish-mesh --routes` 批量授权。接收端用 `network lookup` 查询每台主机的地址。停用后执行 `network alias NAME next --subnet 原网段`，可只调整一个网段的别名。[完整命令、保留来源和修改授权](Subnet-routing-zh-CN.md)。
 
 ## 用管理手机批准电脑
 

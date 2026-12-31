@@ -58,10 +58,17 @@ public sealed record Share(int Version, string Instance, string Peer, string Map
     }
 }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false, string Kind="classic", int Mtu=1420, string? Members=null)
+public sealed record NetworkSpec(string Host, string Client, string? Subnet, bool Mesh=false, string Kind="classic", int Mtu=1420, string? Members=null, LanRouting? Routing=null)
 {
     [JsonIgnore] public bool Dual=>Kind is "dual" or "discovery";
-    [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420 || Members!=null;
+    [JsonIgnore] public bool Extended=>Kind!="classic" || Mtu!=1420 || Members!=null || Routing!=null;
+    [JsonIgnore] public int SubnetCount=>Subnet==null?0:1+(Routing?.Routes?.Length??0);
+    public IEnumerable<string> Subnets()
+    {
+        if(Subnet==null)yield break;
+        yield return Subnet;
+        if(Routing?.Routes!=null)foreach(var subnet in Routing.Routes)yield return subnet;
+    }
     [JsonIgnore] public bool PreferMemberDirect=>Members is ['d',..];
     internal bool ValidMembers(string guest)
     {
@@ -124,21 +131,32 @@ public sealed record Offering(string Name, string Mapping, int Revision, string 
     string? Preset, int[] Ports, string Code, int? PreferredPort=null);
 public sealed record Catalog(Offering[] Items,string? Path=null,string? Carrier=null);
 public sealed record NetworkPlan(string Id, string Device, string Peer, int Revision, bool Publish, NetworkSpec Network,
-    string? Alias=null)
+    string? Alias=null, Dictionary<string,string>? Aliases=null)
 {
-    [JsonIgnore] public string? LocalSubnet=>Alias??Network.Subnet;
+    public string? AliasFor(string prefix)=>prefix==Network.Subnet?Alias:Aliases?.GetValueOrDefault(prefix);
+    public IEnumerable<string> LocalSubnets()=>Network.Subnets().Select(net=>AliasFor(net)??net);
+    internal string RoutingArgument(LanRouting settings)
+    {
+        string Path(string prefix)=>AliasFor(prefix) is { } alias?prefix+"@"+alias:prefix;
+        var extra=string.Join(",", (settings.Routes??[]).Select(Path));
+        return FormattableString.Invariant($"{settings.Flags}~{settings.Protocols??"standard"}~{extra}");
+    }
     [JsonIgnore] public bool RoutesPeer=>Publish || Network.Kind!="exit" && (!Network.Mesh||Network.Subnet==null);
 }
 public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, string Local, string Remote, bool Active)
 {
     public NetworkPlan[] Links { get; init; }=[];
     public bool RequiresExitUid { get; init; }
+    public string? Egress { get; init; }
+    public string? GatewayError { get; init; }
+    public Dictionary<string,LanUplink[]>? Uplinks { get; init; }
     public bool RequiresWindowsUpdate { get; init; }
     [JsonIgnore] public uint? ExitUid { get; init; }
     public static string Local6(NetworkPlan p)=>NetworkSpec.Virtual6(p.Device,p.Publish?p.Network.Host:p.Network.Client);
     public static string Destination6(NetworkPlan p)=>NetworkSpec.Virtual6(p.Peer,Destination(p));
     public string[] Running { get; init; }=[];
     public string[] Conflicts { get; init; }=[];
+    public string[] Overlaps { get; init; }=[];
     public IEnumerable<NetworkPlan> Plans()=>Links.Prepend(Plan);
     public static string Destination(NetworkPlan p)=>p.Publish?p.Network.Client:p.Network.Host;
 
@@ -158,10 +176,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
             if(high is <64 or >=160 || high!=group || last is 0 or 255 || end is 0 or 255 || net.Host==net.Client)return false;
         }
         else if(last%4!=1 || net.Client!=net.Host[..(net.Host.LastIndexOf('.')+1)]+(last+1)) return false;
-        if(net.Subnet==null)return p.Alias==null;
-        if(!SubnetAddress.TryPrefix(net.Subnet,out var prefix) || prefix.Contains(host) || prefix.Contains(client))return false;
-        return p.Alias==null || !p.Publish && SubnetAddress.TryPrefix(p.Alias,out var local) &&
-            local.PrefixLength==prefix.PrefixLength && p.Alias!=net.Subnet && !local.Contains(host) && !local.Contains(client);
+        return SubnetAddress.Valid(p, host, client);
     }
 
     public bool Valid()
@@ -180,6 +195,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
         if(Plan.Publish)expected.Add("--publish");
         if(net.Subnet is { } subnet)expected.AddRange(["--subnet",subnet]);
         if(Plan.Alias is { } alias)expected.AddRange(["--alias",alias]);
+        if(net.Routing is { } routing)expected.AddRange(["--routing",Plan.RoutingArgument(routing)]);
         if(net.Extended)expected.AddRange(["--kind",net.Kind,"--mtu",net.Mtu.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if(net.Mesh)expected.AddRange(["--client",net.Client]);
         if(net.Members!=null)expected.AddRange(["--members",net.Members]);
@@ -190,10 +206,15 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
                 (p.Publish?p.Network.Host:p.Network.Client)!=Local)return false;
             string spec=FormattableString.Invariant($"{p.Id}:{p.Peer}:{p.Revision}:{(p.Publish?"P":"C")}:{p.Network.Host}:{p.Network.Client}:{p.Network.Subnet??"-"}");
             if(p.Alias!=null)spec+="@"+p.Alias;
+            if(p.Network.Routing is { } extra)spec+="+"+p.RoutingArgument(extra);
             if(p.Network.Extended)spec+=FormattableString.Invariant($":{p.Network.Kind}:{p.Network.Mtu}");
             if(p.Network.Members!=null)spec+=":"+p.Network.Members;
             expected.AddRange(["--link",spec]);
         }
+        if(Egress!=null){
+            if(!WireFormat.IsHex(Egress,64)||!SubnetAddress.ValidUplinks(Plans(),Egress,Uplinks))return false;
+            expected.AddRange(["--egress",Egress]);
+        } else if(Uplinks!=null || GatewayError==null && Plans().Any(p=>p.Publish&&p.Network.Routing!=null))return false;
         return Mtu==Plans().Min(p=>p.Network.Mtu) && Running.All(ids.Contains) && Conflicts.All(ids.Contains)
             && Args.SequenceEqual(expected) && SubnetAddress.Disjoint(Plans());
     }
@@ -201,7 +222,7 @@ public sealed record AdapterRequest(NetworkPlan Plan, string[] Args, int Mtu, st
 public sealed record Service(string Id, string Name, string Target, string Protocol, int Revision, bool Enabled,
     string[] Allow, long Expires, NetworkSpec? Network=null, Bundle? Bundle=null, bool SamePort=false);
 public sealed record Access(string Id, Share Share, string Listen, string? Bound, bool Enabled, string Mode, string? Error,
-    string? Source=null, bool Withdrawn=false, string? Alias=null);
+    string? Source=null, bool Withdrawn=false, string? Alias=null, Dictionary<string,string>? Aliases=null);
 public sealed record AccessAttempt(string Route, long At, long? GrantUs, string? Path, long? ChannelUs,
     long? TargetUs, long? ReplyUs, bool Finished, string? Error, string? Carrier=null);
 public sealed record QuicPath(long MinRttUs, long Cwnd, int Mtu, long PacketsSent, long PacketsLost, long CongestionEvents);
@@ -309,6 +330,7 @@ public sealed class Snapshot
     public bool AdapterAvailable { get; init; }
     public bool GatewayAvailable { get; init; }
     public bool SubnetAliases { get; init; }
+    public bool RoutedLans { get; init; }
     public string[] Adapters { get; init; } = [];
     public Device[] Devices { get; init; } = [];
     public Service[] Services { get; init; } = [];
@@ -477,6 +499,7 @@ public sealed record Request(string? Op = null)
     public bool? SamePort { get; init; }
     public string? Host { get; init; }
     public string? Subnet { get; init; }
+    public LanRouting? Routing { get; init; }
     public string? Alias { get; init; }
     public string? Kind { get; init; }
     public int? Mtu { get; init; }
@@ -515,6 +538,8 @@ public sealed record Reply(bool Ok, JsonElement Data, string? Error) : ControlRe
 [JsonSerializable(typeof(Catalog))]
 [JsonSerializable(typeof(Offering))]
 [JsonSerializable(typeof(AdapterRequest))]
+[JsonSerializable(typeof(LanChoices))]
+[JsonSerializable(typeof(Dictionary<string,LanUplink[]>),TypeInfoPropertyName="UplinkTable")]
 [JsonSerializable(typeof(Snapshot))]
 [JsonSerializable(typeof(StatusReply))]
 [JsonSerializable(typeof(Reply))]

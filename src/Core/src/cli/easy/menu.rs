@@ -10,12 +10,61 @@ fn input(prompt: &str) -> Result<String> {
     Ok(text.trim().to_owned())
 }
 
+// The NativeAOT host can enable application cursor mode (DECCKM).
+// console decodes CSI arrows, but reports SS3 as Esc O and a separate
+// character. Join those events without changing the parent terminal's mode.
+fn menu_key(mut read: impl FnMut() -> std::io::Result<Key>) -> std::io::Result<Key> {
+    let first = read()?;
+    let Key::UnknownEscSeq(ref seq) = first else {
+        return Ok(first);
+    };
+    match seq.as_slice() {
+        ['O'] | ['['] => {}
+        // e.g. Ctrl+Down is CSI 1;5B. The modifier is not a menu number.
+        ['[', '1', ';'] => match read()? {
+            Key::Char('2'..='8') => {}
+            other => return Ok(other),
+        },
+        _ => return Ok(first),
+    }
+    Ok(match read()? {
+        Key::Char('A') => Key::ArrowUp,
+        Key::Char('B') => Key::ArrowDown,
+        Key::Char('C') => Key::ArrowRight,
+        Key::Char('D') => Key::ArrowLeft,
+        Key::Char('H') => Key::Home,
+        Key::Char('F') => Key::End,
+        Key::Char('M') if seq == &['O'] => Key::Enter,
+        Key::Char(digit @ 'p'..='y') if seq == &['O'] => {
+            Key::Char((b'0' + digit as u8 - b'p') as char)
+        }
+        other => other,
+    })
+}
+
+fn heading(title: &str, columns: usize) -> String {
+    let full = format!(
+        "  AwaConnect   /   {}    ·    {title}",
+        env!("CARGO_PKG_VERSION")
+    );
+    if console::truncate_str(&full, columns, "").len() == full.len() {
+        full
+    } else {
+        // Preserve the destination address on an 80-column terminal.
+        format!("  AwaConnect  ·  {title}")
+    }
+}
+
 fn select<T: AsRef<str>>(title: &str, items: &[T]) -> Result<usize> {
-    ensure!(!items.is_empty(), "no_match");
+    select_from(title, items, 0)
+}
+
+fn select_from<T: AsRef<str>>(title: &str, items: &[T], mut index: usize) -> Result<usize> {
+    ensure!(index < items.len(), "no_match");
     let term = Term::stdout();
     ensure!(term.is_term() && interactive(), "confirmation_required");
     let color = term.features().colors_supported();
-    let mut index = 0;
+    let title = safe(title);
     let mut clear = 0;
     loop {
         let (height, width) = term.size();
@@ -28,14 +77,7 @@ fn select<T: AsRef<str>>(title: &str, items: &[T]) -> Result<usize> {
         let mut lines = vec![];
         let layout = TerminalRows::new(columns, color);
         let paint = |text, code: &str| layout.line(text, code);
-        lines.push(paint(
-            format!(
-                "  AwaConnect   /   {}    ·    {}",
-                env!("CARGO_PKG_VERSION"),
-                safe(title)
-            ),
-            "1;36",
-        ));
+        lines.push(paint(heading(&title, columns), "1;36"));
         lines.push(paint(layout.rule(columns - 4), "2"));
         for (i, entry) in items.iter().enumerate().skip(first).take(count) {
             let prefix = if i != index {
@@ -64,11 +106,16 @@ fn select<T: AsRef<str>>(title: &str, items: &[T]) -> Result<usize> {
         }
         term.write_line(&lines.join("\n"))?;
         clear = lines.len();
-        match term.read_key_raw().context("cancelled")? {
-            Key::ArrowUp | Key::Char('k') => index = (index + items.len() - 1) % items.len(),
+        match menu_key(|| term.read_key_raw()).context("cancelled")? {
+            Key::ArrowUp | Key::Char('k') | Key::BackTab => {
+                index = (index + items.len() - 1) % items.len()
+            }
             Key::ArrowDown | Key::Char('j') | Key::Tab => index = (index + 1) % items.len(),
             Key::Home => index = 0,
             Key::End => index = items.len() - 1,
+            Key::PageUp => index = index.saturating_sub(count),
+            Key::PageDown => index = (index + count).min(items.len() - 1),
+            Key::Char('0') if items.len() >= 10 => index = 9,
             Key::Char(c @ '1'..='9') if (c as usize - '0' as usize) <= items.len() => {
                 index = c as usize - '1' as usize
             }
@@ -96,10 +143,12 @@ fn device(st: &Value) -> Result<String> {
     }
     let mut labels = Vec::new();
     for v in &devices {
-        let (state, carrier) = peer_summary(st, v);
+        let link = peer_summary(st, v);
         labels.push(format!(
-            "{}  ·  {state}  {carrier}   [{}]",
+            "{}  ·  {}  {}   [{}]",
             name(v),
+            link.label,
+            transport(link.path, link.carrier),
             short(field(v, "id")?)
         ));
     }
@@ -117,10 +166,10 @@ async fn shortcut(root: &Path, op: Shortcut) -> Result<()> {
 
 async fn connect(root: &Path, st: &Value) -> Result<()> {
     let peer = device(st)?;
-    let catalog = list(root, st, peer.clone(), Mode::Auto, false).await?;
+    let catalog = list(root, st, &peer, Mode::Auto, false).await?;
     let items = rows(&catalog["items"]);
     if items.is_empty() {
-        println!("  已连通，暂无共享 / Connected, no shares");
+        println!("  对方暂无可用共享 / No shares available");
         return Ok(());
     }
     let labels = items
@@ -137,6 +186,19 @@ async fn connect(root: &Path, st: &Value) -> Result<()> {
     super::super::host::after_change(root, false).await;
     Ok(())
 }
+fn access_duration() -> Result<(&'static str, Option<u64>)> {
+    let limits = [
+        ("1 小时 / 1 hour", Some(3600)),
+        ("24 小时 / 24 hours", Some(86400)),
+        ("7 天 / 7 days", Some(7 * 86400)),
+        ("长期 / No scheduled expiry", None),
+    ];
+    Ok(limits[select(
+        "有效期  ·  Access duration",
+        &limits.map(|(label, _)| label),
+    )?])
+}
+
 async fn share(root: &Path, st: &Value) -> Result<()> {
     let id = device(st)?;
     let peer = choose(&st["devices"], "id", Some(&id))?;
@@ -164,16 +226,16 @@ async fn share(root: &Path, st: &Value) -> Result<()> {
                 "两端端口一致，占用时自动分配 / Prefer same port",
             ],
         )? == 1;
-    let duration = match select(
-        "有效期  ·  Access duration",
-        &["1 小时", "24 小时", "7 天", "长期 / No scheduled expiry"],
-    )? {
-        0 => Some(3600),
-        1 => Some(86400),
-        2 => Some(7 * 86400),
-        _ => None,
-    };
-    println!("  {}   →   {}   [{}]", safe(&app), name(peer), short(&id));
+    let (label, duration) = access_duration()?;
+    println!(
+        "  {}   →   {}   [{}]  ·  {label}",
+        safe(&app),
+        name(peer),
+        short(&id)
+    );
+    if same_port {
+        println!("  两端端口一致，占用时自动分配 / Prefer the same port when available");
+    }
     confirm("Share only with this device? / 确认只授权这台设备？")?;
     shortcut(
         root,
@@ -440,27 +502,194 @@ async fn settings(root: &Path, st: &Value) -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+mod lan;
+
+#[cfg(not(target_os = "android"))]
+fn select_lan(entry: &Value, lans: &[crate::mesh::Prefix]) -> Result<crate::mesh::Prefix> {
+    if let [one] = lans {
+        return Ok(*one);
+    }
+    let options = lans
+        .iter()
+        .map(|&net| match network::local_alias(entry, net) {
+            Some(local) => format!("{net} → {}", safe(local)),
+            None => format!("{net} · 原地址 / Original"),
+        })
+        .collect::<Vec<_>>();
+    Ok(lans[select("选择原网段  ·  Select a LAN", &options)?])
+}
+
+#[cfg(not(target_os = "android"))]
+async fn change_subnet(root: &Path, st: &Value, entry: &Value) -> Result<()> {
+    let id = field(entry, "id")?;
+    if entry["active"] == true {
+        println!("  请先断开此网络，再更改本机访问网段。 / Disconnect this network first.");
+        return Ok(());
+    }
+    ensure!(
+        entry["network"]["routing"]["protocols"]
+            .as_str()
+            .is_none_or(|v| v == "standard"),
+        "routed_conflict"
+    );
+    let lan = select_lan(entry, &network::received_lans(entry)?)?;
+    let options = [
+        "自动选择，保留可用网段 / Automatic",
+        "换一个空闲网段 / Next free prefix",
+        "手动指定 / Custom prefix",
+        "恢复原内网地址 / Use original addresses",
+    ];
+    let choice = select("本机访问网段  ·  Local prefix", &options)?;
+    let prefix = match choice {
+        0 => "auto".to_owned(),
+        1 => "next".to_owned(),
+        2 => {
+            let value = input(&format!(
+                "输入空闲私有网段，保留 /{}  ·  Private prefix",
+                lan.bits
+            ))?;
+            let prefix = value
+                .parse::<crate::mesh::Prefix>()
+                .ok()
+                .context("invalid_alias")?;
+            ensure!(prefix.bits == lan.bits, "invalid_alias");
+            value
+        }
+        _ => "off".to_owned(),
+    };
+    println!("  {}", network_label(entry));
+    println!("  {lan}  ·  {}  ·  {}", options[choice], prefix);
+    confirm("Save on this device only? / 仅在本机保存，确认更改？")?;
+    network::set_alias(root, st, id, prefix, Some(lan), false).await?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+fn network_label(entry: &Value) -> String {
+    let direction = if entry["publish"] == true {
+        "共享"
+    } else {
+        "接入"
+    };
+    let state = if entry["active"] == true {
+        "运行中"
+    } else if entry["enabled"] == false {
+        "已停用"
+    } else {
+        "未启动"
+    };
+    let mut range = if let Some(lan) = entry["network"]["subnet"].as_str() {
+        let host = |ip: &str| safe(ip.strip_suffix("/32").unwrap_or(ip));
+        match entry["alias"].as_str() {
+            Some(local) => format!("{} → {}", host(lan), host(local)),
+            None => host(lan),
+        }
+    } else {
+        scope(entry)
+    };
+    let extra = rows(&entry["network"]["routing"]["routes"]).len();
+    if extra > 0 {
+        range.push_str(&format!(" +{extra}"));
+    }
+    format!(
+        "{direction} {state}  {}  {range}  [{:.8}]",
+        console::truncate_str(&name(entry), 14, "…"),
+        safe(entry["id"].as_str().unwrap_or_default())
+    )
+}
+
 #[cfg(not(target_os = "android"))]
 async fn networks(root: &Path, st: &Value) -> Result<()> {
     let items = network::entries(st);
+    let mut labels = items.iter().map(network_label).collect::<Vec<_>>();
     if items.is_empty() {
-        println!("  请先添加或共享网络   ·   awaconnect publish-mesh --help");
-        return Ok(());
+        labels.push("从对方设备添加共享 / Connect to a device".into());
     }
-    let labels = items
-        .iter()
-        .map(|v| {
-            format!(
-                "{}  ·  {}  ·  [{}]",
-                name(v),
-                scope(v),
-                short(v["id"].as_str().unwrap_or_default())
-            )
-        })
-        .collect::<Vec<_>>();
-    let entry = &items[select("虚拟组网  ·  Networks", &labels)?];
+    #[cfg(target_os = "linux")]
+    labels.push("+ 共享内网 IP 或网段 / Share a LAN host or subnet".into());
+    let selected = select("虚拟组网  ·  Networks", &labels)?;
+    #[cfg(target_os = "linux")]
+    if selected == labels.len() - 1 {
+        return lan::share(root, st, None).await;
+    }
+    let Some(entry) = items.get(selected) else {
+        return connect(root, st).await;
+    };
     let id = field(entry, "id")?.to_owned();
-    let cmd = if entry["active"] == true {
+    let active = entry["active"] == true;
+    #[cfg(target_os = "linux")]
+    if entry["publish"] == true
+        && entry["network"]["subnet"].is_string()
+        && select(
+            &network_label(entry),
+            &[
+                if active {
+                    "断开此网络 / Disconnect"
+                } else {
+                    "核对并启动 / Review & start"
+                },
+                "编辑内网授权 / Edit LAN access",
+            ],
+        )? == 1
+    {
+        return lan::share(root, st, Some(entry)).await;
+    }
+    if entry["publish"] == false && entry["network"]["subnet"].is_string() {
+        let lans = network::received_lans(entry)?;
+        let title = if let [lan] = lans.as_slice() {
+            format!(
+                "对方 {lan} → 本机 {}",
+                entry["alias"]
+                    .as_str()
+                    .map(safe)
+                    .unwrap_or_else(|| "原地址".into())
+            )
+        } else {
+            format!("{} 个网段 · {} LANs", lans.len(), lans.len())
+        };
+        match select(
+            &title,
+            &[
+                if active {
+                    "断开此网络 / Disconnect"
+                } else {
+                    "核对并启动 / Review & start"
+                },
+                "查询虚拟 IP / Look up IP",
+                if active {
+                    "更改访问网段（需先断开） / Change prefix"
+                } else {
+                    "更改访问网段 / Change prefix"
+                },
+            ],
+        )? {
+            1 => {
+                let lan = select_lan(entry, &lans)?;
+                let address = if lan.bits == 32 {
+                    lan.base
+                } else {
+                    input(&format!("对方内网 IP  ·  Remote IP in {lan}"))?
+                        .parse()
+                        .context("invalid_subnet")?
+                };
+                ensure!(lan.usable(address), "invalid_subnet");
+                network::run(
+                    root,
+                    network::Network::Lookup {
+                        name: id,
+                        address: Some(address),
+                    },
+                    false,
+                )
+                .await?;
+                return Ok(());
+            }
+            2 => return change_subnet(root, st, entry).await,
+            _ => {}
+        }
+    }
+    let cmd = if active {
         confirm("Disconnect this link? / 确认断开此连接？")?;
         network::Network::Down { name: id }
     } else {
@@ -571,5 +800,99 @@ pub(super) async fn run(root: &Path) -> Result<()> {
         }
         println!("\n  Enter 返回菜单  ·  Return to menu");
         Term::stdout().read_line()?;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_heading_keeps_both_addresses_on_an_80_column_terminal() {
+        let title = "对方 192.168.200.200/32 → 本机 10.230.200.200/32";
+        let row = TerminalRows::new(78, false).line(heading(title, 78), "1;36");
+        assert!(row.ends_with(title));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_bare_lan_ip_never_grants_its_entire_subnet() {
+        let lan_prefix = |s: &str| network::parse_lans(s).map(|v| v[0]);
+        assert_eq!(
+            lan_prefix("192.168.1.20").unwrap().to_string(),
+            "192.168.1.20/32"
+        );
+        assert_eq!(lan_prefix("192.168.1.0/24").unwrap().bits, 24);
+        for invalid in [
+            "192.168.1.20/24",
+            "0.0.0.0/0",
+            "203.0.113.5",
+            "192.168.1.20/",
+        ] {
+            assert!(lan_prefix(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn application_cursor_keys_consume_one_complete_event_each() {
+        let mut keys = [
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('B'),
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('A'),
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('H'),
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('F'),
+            Key::UnknownEscSeq(vec!['[']),
+            Key::Char('B'),
+            Key::UnknownEscSeq(vec!['[', '1', ';']),
+            Key::Char('5'),
+            Key::Char('A'),
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('q'),
+            Key::UnknownEscSeq(vec!['O']),
+            Key::Char('M'),
+            Key::Enter,
+        ]
+        .into_iter();
+        for expected in [
+            Key::ArrowDown,
+            Key::ArrowUp,
+            Key::Home,
+            Key::End,
+            Key::ArrowDown,
+            Key::ArrowUp,
+            Key::Char('1'),
+            Key::Enter,
+            Key::Enter,
+        ] {
+            assert_eq!(menu_key(|| Ok(keys.next().unwrap())).unwrap(), expected);
+        }
+        assert_eq!(keys.next(), None);
+    }
+
+    #[test]
+    fn ordinary_keys_do_not_consume_the_next_key() {
+        for key in [
+            Key::ArrowUp,
+            Key::ArrowDown,
+            Key::Enter,
+            Key::Tab,
+            Key::Home,
+            Key::End,
+            Key::Escape,
+            Key::CtrlC,
+            Key::Char('A'),
+            Key::Char('B'),
+            Key::Char('7'),
+            Key::Char('j'),
+            Key::Char('k'),
+            Key::Char('q'),
+            Key::UnknownEscSeq(vec!['x']),
+        ] {
+            let mut next = Some(key.clone());
+            assert_eq!(menu_key(|| Ok(next.take().unwrap())).unwrap(), key);
+        }
     }
 }

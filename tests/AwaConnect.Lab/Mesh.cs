@@ -106,16 +106,30 @@ internal static partial class Lab
         Isolated();
         Case("Atomic presets, LAN ACL, fragmented UDP and TUN", NetworkSharing);
         NewNetwork();
-        Case("Reverse QUIC through a destination-dependent NAT", ReversePath);
+        Case("QUIC through a destination-dependent NAT", () => ReversePath(false));
+        NewNetwork();
+        Case("Reverse QUIC without peer address indications", () => ReversePath(true));
         NewNetwork();
         Case("Independent TCP withdrawal without reverse notifications", IndependentWithdrawal);
     }
 
-    private static void ReversePath()
+    private static void ReversePath(bool forceReverse)
     {
         using var scope = new Scope();
         var c = scope.Own(new Cluster(host: CenterIp));
         int pa = Network(scope, 1, "public", c.Port), pb = Network(scope, 2, "dependent", c.Port);
+        // A return indication may reveal a fresh endpoint before the
+        // scheduled reverse dial. Test that race in the ordinary case.
+        // In the second case remove only the peer's 20-byte indications.
+        // Keep the reverse handshake, data, and center signaling intact.
+        if (forceReverse) Nft(pa, """
+            table ip reverse_test {
+                chain input {
+                    type filter hook input priority 0; policy accept;
+                    ip saddr 198.51.100.2 udp length 28 drop
+                }
+            }
+            """);
         Agent a, b;
         Echo echo;
         using (Inside(pa)) a = c.Add("Laptop", exe: Native);
@@ -127,7 +141,13 @@ internal static partial class Lab
         c.Trust(a, b);
         using (Inside(pa))
         using (Tcp(echo.Link(a, b).Dest))
-            Check(a.Sessions[0].S("path") == "direct" && a.Event("reverse_direct"));
+        {
+            var stream=a.Sessions.Single(s=>s.S("protocol")=="tcp");
+            bool reverse=a.Event("reverse_direct");
+            Console.WriteLine(reverse ? "Reverse handshake won" : "Forward handshake won");
+            Check(stream.S("path")=="direct" && (!forceReverse || reverse),
+                $"TCP path {stream.S("path")}, reverse event {reverse}");
+        }
     }
 
     private static void NetworkSharing()

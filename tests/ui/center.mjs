@@ -78,20 +78,20 @@ try {
   await page.locator('.qr svg').waitFor()
   await click('收起二维码')
   assert.equal(await page.locator('.qr svg').count(),0)
-  const ticket = join(folder,'office.invite')
+  const ticket = join(folder,'notebook.invite')
   const downloading = page.waitForEvent('download')
   await click('下载邀请文件')
   await (await downloading).saveAs(ticket)
   await click('关闭')
   const fingerprint = JSON.parse(admin('info')).fingerprint
-  const id = peer('init','--name','办公室').id
+  const id = peer('init','--name','书房').id
   run(agent,['--data',local,'run'])
   await until(() => { execFileSync(agent,['--data',local,'status'],{stdio:'ignore'}); return true })
   assert.equal(peer('inspect','--file',ticket).instance, fingerprint)
   assert.equal(peer('join','--file',ticket,'--fingerprint',fingerprint).phase,'pending')
   await go('设备管理')
   await click('刷新数据')
-  const row = page.locator('.device-row').filter({hasText:'办公室'})
+  const row = page.locator('.device-row').filter({hasText:'书房'})
   await row.click()
   await click('批准')
   await page.getByText(id, {exact: true}).waitFor()

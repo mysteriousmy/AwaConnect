@@ -41,6 +41,17 @@ docs/verification/0.2.1.md
 docs/releases/v0.2.1.md
 docs/verification/0.2.2.md
 docs/releases/v0.2.2.md
+docs/verification/0.2.3.md
+docs/releases/v0.2.3.md
+docs/wiki/Subnet-routing.md
+docs/wiki/Subnet-routing-zh-CN.md
+docs/wiki/images/lan-routes.png
+docs/wiki/images/lan-policy.png
+docs/wiki/images/lan-lookup.png
+docs/wiki/images/luci-subnets.png
+docs/wiki/images/luci-subnets-zh.png
+docs/wiki/images/luci-route-review.png
+docs/wiki/images/luci-route-review-zh.png
 docs/wiki/images/same-port.png
 docs/wiki/Command-line.md
 docs/wiki/Command-line-zh-CN.md
@@ -49,6 +60,7 @@ docs/wiki/images/cli-pair.png
 docs/wiki/images/cli-reply.png
 docs/wiki/images/cli-moonlight.png
 docs/wiki/images/cli-watch.png
+docs/wiki/images/cli-subnets.png
 docs/wiki/images/cli-network.png
 docs/wiki/images/subnet-alias.png
 docs/wiki/images/subnet-lookup.png

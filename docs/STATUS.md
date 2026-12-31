@@ -1,6 +1,6 @@
 # AwaConnect 平台与验证范围
 
-**0.2.2** · [发行说明](releases/v0.2.2.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.2.2.md) · [复现方法](verification/README.md)
+**0.2.3** · [发行说明](releases/v0.2.3.md) · [使用手册](wiki/Home-zh-CN.md) · [本版验证](verification/0.2.3.md) · [复现方法](verification/README.md)
 
 ## 个人模式与高级模式
 
@@ -9,6 +9,10 @@
 连接优先尝试 QUIC，也能指定 TCP 或启用中继。没有中心时需要有可达的地址。缓存的候选地址可能失效，不能保证跨网络打洞成功。中心中断后，已有的离线许可在到期前仍可使用，撤销传播可能延迟。中继依赖对应服务可用。参阅[网络说明](network.md)与[安全边界](SECURITY.md)。
 
 0.2.0 阶段的实验结果见[双端随机映射、HTTP/2 起播与 Android 内存](verification/ipv4-resilient.md)。上次记录见[双端随机 IPv4 映射复测](verification/ipv4-expanded.md)和[中继串流对照](verification/relay-quality.md)。实验只在隔离网关和测试进程中进行。文中的直连率不能推算运营商实网表现，正式发布包仍以对应版本记录为准。
+
+### 多网段与回程路由（v0.2.3）
+
+Linux 和 OpenWrt 可为每台设备独立选择多个内网地址、来源、协议和方向。接收端按网段处理地址冲突。网关基于实际路由核准下一跳。默认仍用 SNAT 和标准协议。额外 IPv4 单播协议需要保留源 IP、可达的回程和无冲突的真实地址。详见[网关图解](wiki/Subnet-routing-zh-CN.md)和[本版测试范围](verification/0.2.3.md)。
 
 ### 同网段访问（v0.2.2）
 

@@ -61,7 +61,7 @@ public sealed partial class Dashboard
         var name=a?.Share.Name??b!.Name;
         var network=a?.Share.Network??b?.Network;
         var bundle=a?.Share.Bundle??b?.Bundle;
-        var addr=network!=null?a?.Alias??network.Subnet??network.Host:bundle!=null?AppName(bundle.App):a?.Bound??a?.Listen??b!.Target;
+        var addr=network is { SubnetCount:>1 }?$"{network.SubnetCount} 个内网网段":network!=null?a?.Alias??network.Subnet??network.Host:bundle!=null?AppName(bundle.App):a?.Bound??a?.Listen??b!.Target;
         string protocol=a?.Share.Protocol??b!.Protocol;
         if(bundle!=null)protocol="APP";
         if(network!=null)protocol=network.Kind switch{

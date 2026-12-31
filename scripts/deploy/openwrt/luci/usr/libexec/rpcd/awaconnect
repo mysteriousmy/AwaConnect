@@ -1,14 +1,17 @@
 #!/bin/sh
 # rpcd checks the ubus method against the session ACL. Only the service
-# lifecycle is handled here as root. All device operations run as awaconnect.
+# lifecycle, checked LAN worker and permanent firewall rules run as root.
+# Device operations always go through awactl as the awaconnect user.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 077
 if [ "$1" = list ]; then
-    echo '{"status":{},"start":{},"stop":{},"enable":{},"disable":{},"invite":{"days":0},"cancel":{},"accept":{"code":""},"share":{"app":"","name":"","host":"","port":0,"peer":"","minutes":0,"samePort":false},"unshare":{"id":""},"web_enable":{},"web_code":{},"web_disable":{},"firewall_allow":{"zone":"","ports":""},"firewall_remove":{"zone":""}}'
+    echo '{"status":{},"start":{},"stop":{},"enable":{},"disable":{},"invite":{"days":0},"cancel":{},"accept":{"code":""},"share":{"app":"","name":"","host":"","port":0,"peer":"","minutes":0,"samePort":false},"unshare":{"id":""},"lan_routes":{},"lan_share":{"peer":"","routes":"","preserve":false,"protocols":"","inbound":false,"name":"","days":0},"lan_edit":{"id":"","routes":"","preserve":false,"protocols":"","inbound":false,"revision":0},"lan_plan":{"id":""},"lan_start":{"id":"","hash":"","boot":false},"lan_stop":{"id":""},"web_enable":{},"web_code":{},"web_disable":{},"firewall_allow":{"zone":"","ports":""},"firewall_remove":{"zone":""}}'
     exit 0
 fi
 [ "$1" = call ] || exit 1
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
+hex() { [ "${#1}" = "$2" ] && case "$1" in *[!a-f0-9]*) return 1;; esac; }
 case "$2" in
     start|stop|enable|disable)
         if /etc/init.d/awaconnect "$2" </dev/null >/dev/null 2>&1; then
@@ -31,7 +34,70 @@ case "$2" in
     firewall_allow|firewall_remove)
         /usr/libexec/awa-firewall "rpc-${2#firewall_}" 2>/dev/null
         ;;
-    invite|accept|cancel|share|unshare|web_enable|web_code|web_disable)
+    lan_plan|lan_start|lan_stop)
+        payload=$(head -c 2049)
+        [ "${#payload}" -le 2048 ] || fail invalid_request
+        route=$(printf '%s' "$payload" | jsonfilter -e '@.id' 2>/dev/null)
+        hex "$route" 32 || fail invalid_request
+        if [ "$2" = lan_stop ]; then
+            /usr/sbin/awa-network forget "$route" </dev/null >/dev/null 2>&1 || fail service_failed
+            echo '{"ok":true}'
+            exit 0
+        fi
+        plan=$(/usr/sbin/awa-network review-lan "$route" </dev/null 2>/dev/null) || fail gateway_unavailable
+        if [ "$2" = lan_plan ]; then
+            printf '%s\n' "$plan"
+            exit 0
+        fi
+        hash=$(printf '%s' "$payload" | jsonfilter -e '@.hash' 2>/dev/null)
+        boot=$(printf '%s' "$payload" | jsonfilter -e '@.boot' 2>/dev/null)
+        hex "$hash" 64 || fail invalid_request
+        [ "$hash" = "$(printf '%s' "$plan" | jsonfilter -e '@.data.hash' 2>/dev/null)" ] || fail config_changed
+        case "$boot" in true|false) ;; *) fail invalid_request ;; esac
+        [ ! -L /etc/awaconnect-net.d ] || fail pin_failed
+        if [ -d /etc/awaconnect-net.d ]; then
+            # shellcheck disable=SC2012
+            [ "$(ls -ldn /etc/awaconnect-net.d | awk '{print $1,$3}')" = "drwx------ 0" ] || fail pin_failed
+        fi
+        # Enabling autostart must never reactivate someone else's saved pins.
+        if [ "$boot" = true ]; then
+            /etc/init.d/awaconnect enabled </dev/null >/dev/null 2>&1 || fail boot_disabled
+            if ! /etc/init.d/awaconnect-net enabled </dev/null >/dev/null 2>&1; then
+                for saved in /etc/awaconnect-net.d/*; do
+                    [ ! -f "$saved" ] || [ "${saved##*/}" = "$route" ] || fail boot_conflict
+                done
+            fi
+        fi
+        /sbin/start-stop-daemon -S -b -x /usr/sbin/awa-network -- start-lan "$route" "$hash" </dev/null >/dev/null 2>&1 || fail service_failed
+        for delay in 1 1 1; do
+            sleep "$delay"
+            active=$(/usr/sbin/awactl network-plan --id "$route" 2>/dev/null | jsonfilter -e '@.data.active' 2>/dev/null)
+            [ "$active" = true ] && break
+        done
+        [ "$active" = true ] || fail adapter_denied
+        if [ "$boot" = true ]; then
+            /usr/sbin/awa-network pin-lan "$route" "$hash" </dev/null >/dev/null 2>&1 || fail pin_failed
+            /etc/init.d/awaconnect-net enable </dev/null >/dev/null 2>&1 || fail pin_failed
+        else
+            # A reviewed one-time start supersedes an older saved approval
+            # for this adapter only. Leave unrelated routes untouched.
+            rm -f "/etc/awaconnect-net.d/$route" || fail pin_failed
+        fi
+        echo '{"ok":true}'
+        ;;
+    unshare|lan_edit)
+        # Never leave a stale startup pin after a successful revocation.
+        payload=$(head -c 4097)
+        route=$(printf '%s' "$payload" | jsonfilter -e '@.id' 2>/dev/null)
+        hex "$route" 32 || fail invalid_request
+        result=$(printf '%s' "$payload" | /usr/sbin/awactl luci "$2" 2>/dev/null) || fail config_changed
+        [ -n "$result" ] || fail agent_unavailable
+        if [ "$(printf '%s' "$result" | jsonfilter -e '@.ok' 2>/dev/null)" = true ] && [ ! -L /etc/awaconnect-net.d ]; then
+            rm -f "/etc/awaconnect-net.d/$route"
+        fi
+        printf '%s\n' "$result"
+        ;;
+    invite|accept|cancel|share|lan_routes|lan_share|web_enable|web_code|web_disable)
         result=$(/usr/sbin/awactl luci "$2" 2>/dev/null)
         [ -n "$result" ] || result='{"ok":false,"error":"agent_unavailable"}'
         printf '%s\n' "$result"

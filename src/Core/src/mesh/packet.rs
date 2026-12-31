@@ -9,6 +9,8 @@ use std::{
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scope {
     One,
+    Feedback,
+    Fragment,
     Group,
     Member(Ipv4Addr),
 }
@@ -72,6 +74,19 @@ pub(crate) fn internet(ip: Ipv4Addr) -> bool {
     !RESERVED
         .iter()
         .any(|(base, mask)| ip.to_bits() & mask == *base)
+}
+
+/// One's complement, including an odd final octet. Works for a full ICMP
+/// message as well as the fixed IPv4 header. A correct packet sums to zero.
+pub(crate) fn checksum(bytes: &[u8]) -> u16 {
+    let (words, tail) = bytes.as_chunks::<2>();
+    let sum = words
+        .iter()
+        .map(|w| u32::from(u16::from_be_bytes(*w)))
+        .sum::<u32>()
+        + (u32::from(tail.first().copied().unwrap_or(0)) << 8);
+    let sum = (sum >> 16) + (sum & 65535);
+    !(((sum >> 16) + (sum & 65535)) as u16)
 }
 
 fn payload(proto: u8, body: &[u8], v6: bool) -> bool {
@@ -138,11 +153,67 @@ impl Filter {
             _ => None,
         }
     }
+    /// Only used with an assembled datagram, never directly on the wire.
+    pub fn assembled(&self, from_client: bool, p: &[u8]) -> bool {
+        self.network.subnet.is_some()
+            && p.len() <= u16::MAX as usize
+            && self.v4(from_client, p) == Some(Scope::One)
+            && self
+                .network
+                .lan_host(ipv4(p, if from_client { 16 } else { 12 }))
+    }
+
+    // ICMP errors are linked to client-initiated packets in the return-flow
+    // table at the receiving TUN. First check the entire envelope and quote.
+    fn feedback(&self, p: &[u8]) -> bool {
+        let n = &self.network;
+        if n.subnet.is_none()
+            || p.len() < 56
+            || ipv4(p, 16) != n.client
+            || !matches!((p[20], p[21]), (3, 0..=15) | (11, 0..=1))
+            || checksum(&p[20..]) != 0
+        {
+            return false;
+        }
+        let src = ipv4(p, 12);
+        if src == n.client
+            || src.is_loopback()
+            || src.is_link_local()
+            || !(1..=223).contains(&src.octets()[0])
+        {
+            return false;
+        }
+        let quote = &p[28..];
+        let original = usize::from(word(quote, 2));
+        if quote[0] != 0x45
+            || original < 28
+            || word(quote, 6) & 0x9fff != 0
+            || checksum(&quote[..20]) != 0
+            || ipv4(quote, 12) != n.client
+            || !n.lan_host(ipv4(quote, 16))
+            || !n.routing.protocols.permits(quote[9])
+        {
+            return false;
+        }
+        if (p[20], p[21]) == (3, 4) {
+            let mtu = usize::from(word(p, 26));
+            if mtu != 0 && !(68..original).contains(&mtu) {
+                return false;
+            }
+        }
+        match quote[9] {
+            1 => quote[20] == 8 && quote[21] == 0,
+            6 => original >= 40,
+            17 => usize::from(word(quote, 24)) == original - 20,
+            _ => true,
+        }
+    }
+
     fn v4(&self, from_client: bool, p: &[u8]) -> Option<Scope> {
         if p.len() < 20
             || p[0] != 0x45
             || usize::from(word(p, 2)) != p.len()
-            || word(p, 6) & 0xbfff != 0
+            || word(p, 6) & 0x8000 != 0
             || p[8] == 0
         {
             return None;
@@ -152,6 +223,14 @@ impl Filter {
         let dst = ipv4(p, 16);
         let (client, server) = if from_client { (src, dst) } else { (dst, src) };
         let body = &p[20..];
+        let lan = client == n.client && n.lan_host(server);
+        let fragment = word(p, 6) & 0x3fff != 0;
+        if fragment && !lan {
+            return None;
+        }
+        if !from_client && !fragment && p[9] == 1 && matches!(body.first(), Some(3 | 11)) {
+            return (checksum(&p[..20]) == 0 && self.feedback(p)).then_some(Scope::Feedback);
+        }
         let broadcast = n.segment().map(|s| s.last());
         let scope = if matches!(n.kind, Kind::Discovery | Kind::Bridge)
             && p[9] == 17
@@ -183,8 +262,7 @@ impl Filter {
                 Kind::Exit => client == n.client && internet(server),
                 _ => {
                     client == n.client
-                        && ((server == n.host && (!n.mesh || n.subnet.is_none()))
-                            || n.subnet.is_some_and(|s| s.usable(server)))
+                        && ((server == n.host && (!n.mesh || n.subnet.is_none())) || lan)
                 }
             };
             if !authorized {
@@ -192,14 +270,31 @@ impl Filter {
             }
             Scope::One
         };
-        let sum = p[..20]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|w| u32::from(u16::from_be_bytes(*w)))
-            .sum::<u32>();
-        let sum = (sum >> 16) + (sum & 65535);
-        if (sum >> 16) + (sum & 65535) != 65535 || !payload(p[9], body, false) {
+        if checksum(&p[..20]) != 0 || lan && !n.routing.protocols.permits(p[9]) {
+            return None;
+        }
+        if fragment {
+            let flags = word(p, 6);
+            let start = usize::from(flags & 0x1fff) * 8;
+            if flags & 0x4000 != 0
+                || body.is_empty()
+                || start + p.len() > u16::MAX as usize
+                || flags & 0x2000 != 0 && !body.len().is_multiple_of(8)
+            {
+                return None;
+            }
+            if start == 0
+                && match p[9] {
+                    1 => !payload(1, body, false),
+                    17 => usize::from(word(body, 4)) <= body.len(),
+                    _ => false,
+                }
+            {
+                return None;
+            }
+            return Some(Scope::Fragment);
+        }
+        if !payload(p[9], body, false) && (!lan || matches!(p[9], 1 | 6 | 17) || body.is_empty()) {
             return None;
         }
         Some(scope)
@@ -298,7 +393,7 @@ impl Filter {
                 let ip = ipv4(p, 16);
                 let expected = match scope {
                     Scope::One => mac(ip),
-                    Scope::Member(_) => return None,
+                    Scope::Member(_) | Scope::Feedback | Scope::Fragment => return None,
                     Scope::Group if ip.is_multicast() => {
                         let [_, b, c, d] = ip.octets();
                         [1, 0, 0x5e, b & 127, c, d]
@@ -316,9 +411,8 @@ pub fn mac(ip: Ipv4Addr) -> [u8; 6] {
     [2, 0xac, a, b, c, d]
 }
 
-/// The exit is an outbound-only grant. VpnService does not give the TUN
-/// worker a platform firewall hook, so match return traffic locally too.
-/// This table exists only on the consuming side of an explicit exit.
+/// The exit and ordinary LAN access are outbound grants. A receiving
+/// VpnService has no firewall hook, so match replies at the TUN too.
 type Flow = (Ipv4Addr, u8, u16, u16);
 
 #[derive(Default)]
@@ -333,9 +427,14 @@ impl Replies {
         let (local, remote) = match p[9] {
             1 if p[20] == if outgoing { 8 } else { 0 } => (word(p, 24), word(p, 26)),
             6 if !outgoing && p[33] & 0x12 == 2 => return None,
-            6 | 17 if outgoing => (word(p, 20), word(p, 22)),
-            6 | 17 => (word(p, 22), word(p, 20)),
-            _ => return None,
+            132 if p.len() < 24 => return None,
+            6 | 17 | 132 if outgoing => (word(p, 20), word(p, 22)),
+            6 | 17 | 132 => (word(p, 22), word(p, 20)),
+            1 => return None,
+            // The native protocol grant has no universal port concept. Bind
+            // replies to the exact remote IP and protocol, in addition to
+            // the publishing gateway's conntrack and direction checks.
+            _ => (0, 0),
         };
         Some((peer, p[9], local, remote))
     }
@@ -367,6 +466,12 @@ impl Replies {
         self.allowed.insert(key, expiry);
         true
     }
+    pub fn related(&self, p: &[u8]) -> bool {
+        Self::key(&p[28..], true)
+            .and_then(|key| self.allowed.get(&key))
+            .is_some_and(|until| *until > Instant::now())
+    }
+
     pub fn returning(&mut self, p: &[u8]) -> bool {
         let Some(key) = Self::key(p, false) else {
             return false;

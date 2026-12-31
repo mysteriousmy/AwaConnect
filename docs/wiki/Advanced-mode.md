@@ -76,7 +76,11 @@ On a Linux or OpenWrt gateway choose **共享此设备 → 家庭内网** in per
 - **Another subnet.** If the PC has address `192.168.10.20`, first verify a specific route via `192.168.10.1` to `192.168.5.0/24`. Then share that subnet. A default route alone is insufficient. Destination firewalls still apply.
 - **Scope.** The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.
 
-### When home and work both use 192.168.1.0/24
+### More than one subnet or a different source policy
+
+Select one or more private destinations, including individual `/32` addresses. Check each egress interface and next hop on the gateway. To log virtual client IPs, prepare an explicit return route and select **保留源 IP**. Custom IPv4 protocols and inbound initiation have separate controls. See [subnet routing and return paths](Subnet-routing.md) before enabling them.
+
+### When both LANs use 192.168.1.0/24
 
 Update the receiving client to v0.2.2 or later to use **查询虚拟 IP** (look up a virtual IP). A gateway that already shares a subnet can stay on its existing version. The NAS and other LAN hosts need no AwaConnect installation. Back up the receiver's configuration before upgrading. Older clients may reject a saved alias.
 
@@ -89,9 +93,9 @@ Update the receiving client to v0.2.2 or later to use **查询虚拟 IP** (look 
 
 If this device shows `10.230.1.0/24`, all three destinations below can be used at once. Check the actual prefix on each receiving device.
 
-| Destination | Real address | Enter at work |
+| Destination | Real address | Enter on the client |
 | --- | --- | --- |
-| Office device | `192.168.1.20:8080` | `192.168.1.20:8080` |
+| Local device | `192.168.1.20:8080` | `192.168.1.20:8080` |
 | Home NAS | `192.168.1.20:8080` | `10.230.1.20:8080` |
 | Another home computer | `192.168.1.21:8080` | `10.230.1.21:8080` |
 

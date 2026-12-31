@@ -1095,6 +1095,10 @@ impl Session {
                         adapter.plan.network.members.is_none() || link.negotiated().groups(),
                         "invalid_network"
                     );
+                    ensure!(
+                        adapter.plan.network.routing.empty() || link.negotiated().routed(),
+                        "routing_upgrade_required"
+                    );
                     let mut network = [0u8; 32];
                     // Reject a legacy/extended mismatch at the common prefix
                     // without waiting for three bytes the other side won't send.

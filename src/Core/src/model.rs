@@ -250,7 +250,7 @@ impl Share {
         ))
     }
     pub fn decode(input: &str) -> Result<Self> {
-        ensure!(input.len() <= 2048, "invalid_share");
+        ensure!(input.len() <= 4096, "invalid_share");
         let blob = input
             .trim()
             .strip_prefix("awa1.")
@@ -289,6 +289,8 @@ pub struct Access {
     /// A receiving device's private view of a routed LAN. Never part of a share.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alias: Option<crate::mesh::Prefix>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub aliases: crate::mesh::Aliases,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<std::net::Ipv4Addr>,
     pub listen: SocketAddr,
@@ -408,11 +410,12 @@ impl Profile {
         for access in &self.accesses {
             access.share.validate_with(stored_name_ok)?;
             ensure!(
-                access.alias.is_none_or(|prefix| access
-                    .share
-                    .network
-                    .as_ref()
-                    .is_some_and(|n| n.valid_alias(prefix))),
+                access.alias.is_none() && access.aliases.is_empty()
+                    || access
+                        .share
+                        .network
+                        .as_ref()
+                        .is_some_and(|n| n.valid_aliases(access.alias, &access.aliases)),
                 "invalid_alias"
             );
             ensure!(

@@ -93,11 +93,13 @@ docs/releases/v0.1.2.md
 docs/releases/v0.2.0.md
 docs/releases/v0.2.1.md
 docs/releases/v0.2.2.md
+docs/releases/v0.2.3.md
 docs/verification/0.1.1.md
 docs/verification/0.1.2.md
 docs/verification/0.2.0.md
 docs/verification/0.2.1.md
 docs/verification/0.2.2.md
+docs/verification/0.2.3.md
 docs/verification/README.md
 docs/verification/android.md
 docs/verification/connectivity-lab.md
@@ -153,6 +155,8 @@ docs/wiki/Remote-access-zh-CN.md
 docs/wiki/Remote-access.md
 docs/wiki/Self-hosting-zh-CN.md
 docs/wiki/Self-hosting.md
+docs/wiki/Subnet-routing-zh-CN.md
+docs/wiki/Subnet-routing.md
 docs/wiki/System-service-zh-CN.md
 docs/wiki/System-service.md
 docs/wiki/Troubleshooting-zh-CN.md
@@ -194,6 +198,7 @@ docs/wiki/images/cli-moonlight.png
 docs/wiki/images/cli-network.png
 docs/wiki/images/cli-pair.png
 docs/wiki/images/cli-reply.png
+docs/wiki/images/cli-subnets.png
 docs/wiki/images/cli-watch.png
 docs/wiki/images/dashboard.png
 docs/wiki/images/daylight.png
@@ -209,6 +214,9 @@ docs/wiki/images/ipv4-options.png
 docs/wiki/images/ipv4-path.png
 docs/wiki/images/ipv4-relay.png
 docs/wiki/images/ipv4-reverse.png
+docs/wiki/images/lan-lookup.png
+docs/wiki/images/lan-policy.png
+docs/wiki/images/lan-routes.png
 docs/wiki/images/luci-code-zh.png
 docs/wiki/images/luci-code.png
 docs/wiki/images/luci-firewall-zh.png
@@ -221,12 +229,16 @@ docs/wiki/images/luci-live-zh.png
 docs/wiki/images/luci-live.png
 docs/wiki/images/luci-request-zh.png
 docs/wiki/images/luci-request.png
+docs/wiki/images/luci-route-review-zh.png
+docs/wiki/images/luci-route-review.png
 docs/wiki/images/luci-rules-zh.png
 docs/wiki/images/luci-rules.png
 docs/wiki/images/luci-share-zh.png
 docs/wiki/images/luci-share.png
 docs/wiki/images/luci-start-zh.png
 docs/wiki/images/luci-start.png
+docs/wiki/images/luci-subnets-zh.png
+docs/wiki/images/luci-subnets.png
 docs/wiki/images/manager-change.png
 docs/wiki/images/manager-done.png
 docs/wiki/images/manager-scan.png
@@ -457,6 +469,7 @@ src/Core/src/adapter.rs
 src/Core/src/adapter/alias.rs
 src/Core/src/adapter/linux.rs
 src/Core/src/adapter/linux/advanced.rs
+src/Core/src/adapter/linux/routes.rs
 src/Core/src/adapter/macos.rs
 src/Core/src/adapter/unix.rs
 src/Core/src/adapter/win.rs
@@ -471,7 +484,9 @@ src/Core/src/cli/easy.rs
 src/Core/src/cli/easy/live.rs
 src/Core/src/cli/easy/luci.rs
 src/Core/src/cli/easy/menu.rs
+src/Core/src/cli/easy/menu/lan.rs
 src/Core/src/cli/easy/network.rs
+src/Core/src/cli/easy/network/router.rs
 src/Core/src/cli/easy/open.rs
 src/Core/src/cli/easy/pairing.rs
 src/Core/src/cli/easy/upgrade.rs
@@ -512,10 +527,12 @@ src/Core/src/main.rs
 src/Core/src/mesh.rs
 src/Core/src/mesh/alias.rs
 src/Core/src/mesh/exit-exclusions.txt
+src/Core/src/mesh/fragments.rs
 src/Core/src/mesh/members.rs
 src/Core/src/mesh/packet.rs
 src/Core/src/mesh/packet/tests.rs
 src/Core/src/mesh/peering.rs
+src/Core/src/mesh/routing.rs
 src/Core/src/model.rs
 src/Core/src/offline.rs
 src/Core/src/pairing.rs
@@ -609,6 +626,7 @@ src/UI/HostControl.cs
 src/UI/HostIntegration.cs
 src/UI/Inspection.cs
 src/UI/Labels.cs
+src/UI/LanEditor.cs
 src/UI/NetworkArt.cs
 src/UI/NetworkOptions.cs
 src/UI/Networks.cs
@@ -679,6 +697,7 @@ tests/AwaConnect.Lab/LocalServers.cs
 tests/AwaConnect.Lab/LocalState.cs
 tests/AwaConnect.Lab/MappingReplay.cs
 tests/AwaConnect.Lab/Mesh.cs
+tests/AwaConnect.Lab/MultiSubnet.cs
 tests/AwaConnect.Lab/NetworkChecks.cs
 tests/AwaConnect.Lab/NetworkNamespaces.cs
 tests/AwaConnect.Lab/NoUdp.cs
@@ -731,6 +750,7 @@ tests/android/build-lab.sh
 tests/android/verify-emulator.sh
 tests/docker/verify.sh
 tests/openwrt/fetch.sh
+tests/openwrt/gateway.sha256
 tests/openwrt/guest.sh
 tests/openwrt/init.sh
 tests/ui/center.mjs
@@ -740,6 +760,7 @@ tests/ui/databases.sh
 tests/ui/desktop.sh
 tests/ui/docker.mjs
 tests/ui/guide.mjs
+tests/ui/luci.mjs
 tests/ui/package-lock.json
 tests/ui/package.json
 tests/ui/pairing.mjs

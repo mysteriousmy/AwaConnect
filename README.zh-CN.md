@@ -27,10 +27,11 @@ AwaConnect 是一款支持自托管的跨平台内网穿透与虚拟组网工具
 | 想做的事 | 建议读这篇 |
 | --- | --- |
 | 没有服务器，先试试电脑和手机 | [扫码邀请、确认与应答](docs/wiki/First-connection-zh-CN.md) |
-| 在公司连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
+| 在外连接家中电脑 | [个人模式](docs/wiki/Personal-mode-zh-CN.md) · [Sunshine、Moonlight、远程桌面和 SSH](docs/wiki/Remote-access-zh-CN.md) |
 | 自建服务，统一管理设备 | [Docker Compose 一键部署](docs/wiki/Docker-zh-CN.md) · [Windows 和 Linux 安装向导](docs/wiki/Self-hosting-zh-CN.md) |
 | 电脑没有桌面，手机用图形界面 | [纯 CLI 与混合使用](docs/wiki/Command-line-zh-CN.md) · [安卓手机实操](https://mysteriousmy.github.io/AwaConnect/android-zh-CN.html) · [OpenWrt 安装](docs/wiki/OpenWrt-zh-CN.md) |
 | 让多台设备互通，或只访问一台 NAS | [高级模式、虚拟网卡和点对网](docs/wiki/Advanced-mode-zh-CN.md) |
+| 一台网关共享多个网段 | [选择网段、保留客户端来源及按协议授权](docs/wiki/Subnet-routing-zh-CN.md) |
 | 担心临时连不上中心 | [提前设置离线授权](docs/personal.md#中心停机时保持连接) |
 
 离线阅读请解压手册 ZIP，打开 `index-zh-CN.html`，可以搜索和放大截图。也可以在仓库内阅读 [Markdown 版](docs/wiki/Home-zh-CN.md)。
@@ -59,9 +60,11 @@ Linux 桌面和 CLI 的目标基线为 glibc 2.27，覆盖 Ubuntu 18.04。Window
 
 ## v0.2 新变化
 
-- **[v0.2.2](docs/releases/v0.2.2.md) 家里和公司网段相同也能访问**。两边都有 `192.168.1.20` 时，公司设备保留原地址，家里 NAS 使用接收端分配的地址，例如 `10.230.1.20`。一台 Linux 或 OpenWrt 网关能共享多台设备。[查看虚拟 IP 图解](docs/wiki/Advanced-mode-zh-CN.md)
+- **[v0.2.3](docs/releases/v0.2.3.md) 一次添加多个网段**。在 Linux 或 OpenWrt 网关勾选路由，或粘贴 `172.24.10.0/24, 172.24.30.25/32` 这样的清单。接收端只添加一条网络。日常沿用默认的网关地址，需要区分来源时可配置回程路由、保留客户端虚拟 IP，再按 IPv4 协议号和方向授权。新功能需两端升级。[图文步骤](docs/wiki/Subnet-routing-zh-CN.md) · [LuCI 操作](docs/wiki/OpenWrt-zh-CN.md) · [验证记录](docs/verification/0.2.3.md)
+- **v0.2.3 终端操作**修复了 Alacritty 方向键选择。用[交互菜单](docs/wiki/Command-line-zh-CN.md)勾选多个网段、修改单台设备的授权、查询 IP 或更换一段别名。自定义 TCP 或 UDP 共享可用 `--same-port` 优先使用相同端口。查看共享时可分别确认列表读取和实际应用的连接路径。
+- **[v0.2.2](docs/releases/v0.2.2.md) 两地网段相同也能访问**。两边都有 `192.168.1.20` 时，本地设备保留原地址，家里 NAS 使用接收端分配的地址，例如 `10.230.1.20`。一台 Linux 或 OpenWrt 网关能共享多台设备。[查看虚拟 IP 图解](docs/wiki/Advanced-mode-zh-CN.md)
 - **重连与端口映射**。自动重连优先检查 QUIC 直连，遵循发起端的重试设置。自定义 TCP、UDP 共享可优先使用相同端口，占用时自动改用空闲端口。[查看实际连接路径](docs/wiki/Troubleshooting-zh-CN.md)
-- **[v0.2.1](docs/releases/v0.2.1.md) 命令行更新**。输入 `awaconnect` 打开交互菜单，也可以用单条命令和手机配对、检测 Sunshine、查看单台设备流量、按名称启动虚拟网卡。[六步图文教程](docs/wiki/Command-line-zh-CN.md)
+- **[v0.2.1](docs/releases/v0.2.1.md) 命令行更新**。输入 `awaconnect` 打开交互菜单，也可以用单条命令和手机配对、检测 Sunshine、查看单台设备流量、按名称启动虚拟网卡。[命令行图文教程](docs/wiki/Command-line-zh-CN.md)
 - **双端 IPv4 随机映射下的直连**。在[双端各两层网关的隔离实验](docs/verification/ipv4-resilient.md)中，每侧 16,384 个端口的映射池，中心协调 640 次，597 次完成 QUIC 直连和 TCP、UDP 应用回显，43 次使用中继。公网表现取决于实际网络。
 - **串流与流量**。中心提供 QUIC 和 HTTP/2 中继。首页能分别看总流量、每台设备的实时上下行，以及 Moonlight 本机入口。
 - **一台电脑连接多部手机**。独立配对可继续添加设备。虚拟组网默认隔离成员，按需开启[允许成员互访](docs/wiki/Advanced-mode-zh-CN.md)，转发和直连使用相同的虚拟 IP。

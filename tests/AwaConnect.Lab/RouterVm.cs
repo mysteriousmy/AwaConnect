@@ -21,7 +21,7 @@ internal sealed partial class RouterVm
     private readonly string target, source, binary, work, log;
     private readonly Machine model;
     private readonly int ram, kib;
-    private readonly bool package, web, luci, upgrade, unplug;
+    private readonly bool package, web, luci, upgrade, unplug, gateway;
     private readonly byte[] sample;
 
     private RouterVm(Options options, string dir)
@@ -37,6 +37,8 @@ internal sealed partial class RouterVm
         luci = options.Flag("--luci");
         upgrade = options.Flag("--upgrade");
         unplug = options.Flag("--unplug");
+        gateway = options.Flag("--gateway");
+        Check(!gateway || (target=="x86/64" && luci && upgrade), "--gateway requires x86/64 --luci --upgrade");
         Check(package || !web && !luci && !upgrade, "Package checks require --package");
         Check(!unplug || upgrade, "--unplug requires --upgrade");
         work = dir;
@@ -98,6 +100,19 @@ internal sealed partial class RouterVm
         var archive = Directory.GetFiles(source, "*-rootfs.tar.gz").Single();
         Command(["tar", "-xf", archive, "--no-same-owner", "-C", root]);
         string app = MakeDir(Combine(root, "app")), site = MakeDir(Combine(app, "site"));
+        if (gateway)
+        {
+            // Only copy the pinned TUN module, ip-full and its two dependencies
+            // into this disposable VM, never a supplied boot image or script.
+            string checks = Combine(Root, "tests/openwrt/gateway.sha256");
+            foreach (string line in File.ReadLines(checks))
+            {
+                string file = line.Split('*')[1];
+                File.Copy(Combine(source, "route-root", file), Combine(root, file));
+            }
+            Command(["sha256sum", "-c", "--quiet", checks], cwd: root);
+            File.WriteAllText(Combine(app, "with-gateway"), "");
+        }
         if (unplug) File.WriteAllText(Combine(app, "unplug"), "");
         if (package) Packages(app);
         else File.Copy(binary, Combine(app, "awaconnect"));
@@ -213,12 +228,15 @@ internal sealed partial class RouterVm
             if (package) Check(output.Contains("APK-LIFECYCLE=ok"));
             if (web) Check(output.Contains("APK-WEB=ok"));
             if (luci) Check(output.Contains("APK-LUCI=ok"));
+            if (luci && upgrade) Check(output.Contains("APK-LAN-REVIEW=ok"));
+            if (gateway) Check(output.Contains("APK-LAN-TRAFFIC=ok"));
             var files = package ? Directory.GetFiles(Combine(work, "install"), "*.apk") : [];
             Print(new
             {
                 target,
                 abi = model.Abi,
                 ramMiB = ram,
+                gateway,
                 elfBytes = new FileInfo(binary).Length,
                 apkBytes = files.ToDictionary(f => GetFileNameWithoutExtension(f), f => new FileInfo(f).Length),
                 rootFreeKiB = Regex.Matches(output, @"(?m)^FREE-([a-z]+)=(\d+)$").ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value)),
@@ -239,7 +257,7 @@ internal sealed partial class RouterVm
         }
         catch
         {
-            var safe = File.ReadLines(log).Where(line => Regex.IsMatch(line, @"^(?:AWA-[A-Z-]+|GUEST-RESULT|APK-[A-Z]+|FREE-[a-z]+)=(?:ok|online|[0-9]{1,9})$"));
+            var safe = File.ReadLines(log).Where(line => Regex.IsMatch(line, @"^(?:AWA-[A-Z-]+|GUEST-RESULT|APK-[A-Z-]+|FREE-[a-z]+)=(?:ok|online|[0-9]{1,9})$"));
             Console.Error.WriteLine("Last guest stages: " + string.Join(", ", safe.TakeLast(8)));
             Console.Error.WriteLine("Peer events: " + string.Join(", ", pc.Status().A("events").Take(8).Select(e => e.S("code"))));
             throw;

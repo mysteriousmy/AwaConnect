@@ -107,6 +107,21 @@ pub enum Action {
         #[arg(long)]
         id: String,
     },
+    /// List eligible private routes on this gateway. No peers are contacted.
+    LanRoutes,
+    /// Replace one LAN grant. Current sessions close, and both sides must review the new routes.
+    UpdateLan {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        subnet: Option<Prefix>,
+        #[command(flatten)]
+        #[serde(default, skip_serializing_if = "mesh::Routing::empty")]
+        routing: mesh::Routing,
+        #[arg(long)]
+        #[serde(rename = "ifMatch", skip_serializing_if = "Option::is_none")]
+        if_match: Option<String>,
+    },
     /// Set the receiver's local subnet alias. Stop the link before changing it.
     NetworkAlias {
         #[arg(long)]
@@ -114,6 +129,10 @@ pub enum Action {
         /// auto, next, off, or a private CIDR with the same prefix length.
         #[arg(long)]
         alias: String,
+        /// The original prefix to change. Defaults to the first subnet.
+        #[arg(long)]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        subnet: Option<Prefix>,
         #[arg(long)]
         #[serde(rename = "ifMatch", skip_serializing_if = "Option::is_none")]
         if_match: Option<String>,
@@ -139,6 +158,9 @@ pub enum Action {
         /// Linux or OpenWrt only. Canonical private IPv4 CIDR, /16 through /32.
         #[arg(long)]
         subnet: Option<Prefix>,
+        #[command(flatten)]
+        #[serde(default, skip_serializing_if = "mesh::Routing::empty")]
+        routing: mesh::Routing,
         /// Virtual network profile. Only classic permits --subnet. Bridge and exit are point-to-point.
         #[arg(long, value_enum, default_value = "classic")]
         #[serde(default, skip_serializing_if = "Kind::classic")]
@@ -180,6 +202,9 @@ pub enum Action {
         /// Expose only the specified LAN destination(s), never the gateway itself.
         #[arg(long)]
         subnet: Option<Prefix>,
+        #[command(flatten)]
+        #[serde(default, skip_serializing_if = "mesh::Routing::empty")]
+        routing: mesh::Routing,
         /// Virtual network profile. Only classic permits --subnet. Bridge and exit are point-to-point.
         #[arg(long, value_enum, default_value = "classic")]
         #[serde(default, skip_serializing_if = "Kind::classic")]
@@ -767,6 +792,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         Action::Preview { code } => {
             return catalog::describe(&catalog::decode(&node.state().profile, &code)?);
         }
+        Action::LanRoutes => return crate::adapter::lan_routes().await,
         Action::NetworkPlan { id } => return crate::adapter::preview(node, &id).await,
         Action::NetworkDown { id } => {
             let mut st = node.state();
@@ -855,6 +881,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
         | Action::Paths { if_match, .. }
         | Action::Preset { if_match, .. }
         | Action::Connect { if_match, .. }
+        | Action::UpdateLan { if_match, .. }
         | Action::NetworkAlias { if_match, .. }
         | Action::PublishMesh { if_match, .. }
         | Action::PublishNetwork { if_match, .. }
@@ -1301,13 +1328,15 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             member_direct,
             name,
             allow,
-            subnet,
+            mut subnet,
+            mut routing,
             kind,
             mtu,
             expires,
             ..
         } => {
             ensure!(name_ok(&name), "invalid_name");
+            routing.normalize(&mut subnet)?;
             ensure!(
                 subnet.is_none() || cfg!(target_os = "linux"),
                 "gateway_unavailable"
@@ -1335,7 +1364,8 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             for peer in peers {
                 let mut network =
                     Network::group(p.network_id().context("not_ready")?, &p.id, &peer, subnet)
-                        .with_options(kind, mtu)?;
+                        .with_options(kind, mtu)?
+                        .with_routing(routing.clone())?;
                 network.members = members.clone();
                 ensure!(network.valid(), "address_collision");
                 let b = Service {
@@ -1362,13 +1392,15 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             name,
             peer,
             host,
-            subnet,
+            mut subnet,
+            mut routing,
             kind,
             mtu,
             expires,
             ..
         } => {
             ensure!(name_ok(&name), "invalid_name");
+            routing.normalize(&mut subnet)?;
             ensure!(
                 subnet.is_none() || cfg!(target_os = "linux"),
                 "gateway_unavailable"
@@ -1389,7 +1421,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 network.host = (network.host.to_bits() & !15 | 1).into();
                 network.client = (network.host.to_bits() + 1).into();
             }
-            let network = network.with_options(kind, mtu)?;
+            let network = network.with_options(kind, mtu)?.with_routing(routing)?;
             let b = Service {
                 id: mapping.clone(),
                 name,
@@ -1449,7 +1481,38 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             output = json!({"id":b.id,"count":preset.ports().len(),"code":catalog::export(&p,b)?});
             "published"
         }
-        Action::NetworkAlias { id, alias, .. } => {
+        Action::UpdateLan {
+            id,
+            mut subnet,
+            mut routing,
+            ..
+        } => {
+            ensure!(cfg!(target_os = "linux"), "gateway_unavailable");
+            routing.normalize(&mut subnet)?;
+            let service = p
+                .services
+                .iter_mut()
+                .find(|s| s.id == id)
+                .context("unknown_route")?;
+            let network = service.network.as_mut().context("invalid_network")?;
+            ensure!(
+                network.subnet.is_some() && subnet.is_some(),
+                "invalid_subnet"
+            );
+            if network.subnet != subnet || network.routing != routing {
+                network.subnet = subnet;
+                network.routing = routing;
+                ensure!(network.valid(), "invalid_network");
+                service.revision = service.revision.checked_add(1).context("invalid_network")?;
+                close.push(id.clone());
+            }
+            output = json!({"id":id,"revision":service.revision,"network":network});
+            route_id = Some(id);
+            "routes_changed"
+        }
+        Action::NetworkAlias {
+            id, alias, subnet, ..
+        } => {
             let index = p
                 .accesses
                 .iter()
@@ -1460,9 +1523,24 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             let network = access.share.network.as_ref().context("invalid_alias")?;
             ensure!(network.subnet.is_some(), "invalid_alias");
             let routes = mesh::alias::reserved(&p, &id, crate::adapter::local_routes().await);
-            let chosen = mesh::alias::choose(network, &routes, Some(&alias), access.alias)?;
-            output = json!({"id":id,"subnet":network.subnet,"alias":chosen});
+            let (chosen, aliases) = mesh::alias::assign(
+                network,
+                routes,
+                subnet,
+                Some(&alias),
+                access.alias,
+                &access.aliases,
+            )?;
+            let target = subnet.or(network.subnet);
+            let result = if target == network.subnet {
+                chosen
+            } else {
+                target.and_then(|n| aliases.get(&n).copied())
+            };
+            output =
+                json!({"id":id,"subnet":target,"alias":result,"aliases":aliases,"network":network});
             p.accesses[index].alias = chosen;
+            p.accesses[index].aliases = aliases;
             route_id = Some(id);
             "alias_changed"
         }
@@ -1529,6 +1607,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 let mut item = Access {
                     id: id(16),
                     alias: None,
+                    aliases: Default::default(),
                     listen,
                     source,
                     mode,
@@ -1541,12 +1620,41 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     let old = &p.accesses[i];
                     ensure!(
                         old.share.protocol == item.share.protocol
-                            && old.share.network == item.share.network
+                            && (old.share.network == item.share.network
+                                || old.share.revision < item.share.revision
+                                    && old
+                                        .share
+                                        .network
+                                        .as_ref()
+                                        .zip(item.share.network.as_ref())
+                                        .is_some_and(|(a, b)| a.subnet.is_some()
+                                            && b.subnet.is_some()
+                                            && a.host == b.host
+                                            && a.client == b.client
+                                            && a.mesh == b.mesh
+                                            && a.kind == b.kind
+                                            && a.mtu == b.mtu))
                             && old.share.bundle == item.share.bundle,
                         "invalid_share"
                     );
                     item.id = old.id.clone();
-                    item.alias = old.alias;
+                    if let Some((before, next)) =
+                        old.share.network.as_ref().zip(item.share.network.as_ref())
+                    {
+                        for (net, local) in before
+                            .subnets()
+                            .zip(before.local_views(old.alias, &old.aliases))
+                        {
+                            if net == local || !next.valid_alias_for(net, local) {
+                                continue;
+                            }
+                            if next.subnet == Some(net) {
+                                item.alias = Some(local);
+                            } else if next.routing.routes.binary_search(&net).is_ok() {
+                                item.aliases.insert(net, local);
+                            }
+                        }
+                    }
                     if port.is_none() {
                         item.listen = old.listen;
                     }
@@ -1576,18 +1684,28 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                 }
                 if let Some(net) = item.share.network.as_ref().filter(|n| n.subnet.is_some()) {
                     let active = node.state().adapters.contains_key(&item.id);
-                    ensure!(!active || alias.is_none(), "adapter_busy");
-                    if !active && (alias.is_some() || item.alias.is_none()) {
+                    let changed =
+                        previous.is_some_and(|i| p.accesses[i].share.network.as_ref() != Some(net));
+                    ensure!(!active || (alias.is_none() && !changed), "adapter_busy");
+                    if !active {
                         let routes = mesh::alias::reserved(
                             &p,
                             &item.id,
                             crate::adapter::local_routes().await,
                         );
-                        item.alias =
-                            mesh::alias::choose(net, &routes, alias.as_deref(), item.alias)?;
+                        (item.alias, item.aliases) = mesh::alias::assign(
+                            net,
+                            routes,
+                            None,
+                            alias.as_deref(),
+                            item.alias,
+                            &item.aliases,
+                        )?;
                     }
                     output["subnet"] = json!(net.subnet);
                     output["alias"] = json!(item.alias);
+                    output["aliases"] = json!(item.aliases);
+                    output["network"] = json!(net);
                 }
                 if rebind {
                     let bound = reserve(node, &item).await?;
@@ -1687,6 +1805,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             let item = Access {
                 id: id(16),
                 alias: None,
+                aliases: Default::default(),
                 share: import(&p, &code)?,
                 source: None,
                 listen,
@@ -1758,10 +1877,7 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
             ensure!(!ids.is_empty(), "unknown_route");
             // Older profiles can contain a paused, unaliased LAN that now
             // overlaps a route added while it was off. Keep any saved choice.
-            if let Some(index) = p
-                .accesses
-                .iter()
-                .position(|a| a.id == id && !a.enabled && a.alias.is_none())
+            if let Some(index) = p.accesses.iter().position(|a| a.id == id && !a.enabled)
                 && let Some(net) = p.accesses[index]
                     .share
                     .network
@@ -1769,7 +1885,11 @@ pub async fn execute(node: &Arc<Engine>, action: Action) -> Result<Value> {
                     .filter(|net| net.subnet.is_some())
             {
                 let routes = mesh::alias::reserved(&p, &id, crate::adapter::local_routes().await);
-                p.accesses[index].alias = mesh::alias::choose(net, &routes, None, None)?;
+                let a = &p.accesses[index];
+                let (first, others) =
+                    mesh::alias::assign(net, routes, None, None, a.alias, &a.aliases)?;
+                p.accesses[index].alias = first;
+                p.accesses[index].aliases = others;
             }
             for b in p.services.iter_mut().filter(|s| ids.contains(&s.id)) {
                 ensure!(b.expires == 0 || b.expires > now(), "expired");

@@ -22,13 +22,13 @@ On Arch, set `--target linux-x64.pkg.tar.zst` or `--target linux-arm64.pkg.tar.z
 
 ## Verify a package
 
-Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.2 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
+Verify the signing key through a second trusted channel. A public key and digest obtained together from a compromised site cannot authenticate each other. The release public key file for v0.2.3 has SHA-256 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`. Download the archive, its matching `.minisig` and the verified `awaconnect.pub`.
 
 Use Minisign 2 with SLH-DSA support (tested with 2.0.1). Pass the downloaded signature explicitly with `-x`.
 
 ```bash
 sha256sum awaconnect.pub
-file=AwaConnect-0.2.2-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.3-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m "$file" -x "$file.minisig"
 ```
 
@@ -40,6 +40,10 @@ Check the trusted comment, exact filename and intended version. Use the [statefu
 2. Stop the agent using `awaconnect stop` or the relevant service manager. Closing only the desktop window leaves the background process running. Stop the center before replacing its executable.
 3. Install into a separate directory. Keep the old files until verification. Restart with the **original** data directory and service user. Reopen the UI, check the version and fingerprints, then use a real application.
 4. If startup fails, stop the new service and restore a matching pair of executable and backup. Never start two copies of the same device identity at once. A reset erases both local identities and does not revoke the old registration at the center.
+
+### Upgrading a subnet gateway to v0.2.3
+
+Upgrade the gateway agent, any installed LuCI or web add-ons, and the receiver before sharing several subnets or enabling source preservation. Review the gateway's interfaces and next hops again, including saved startup approvals. Existing ordinary single-subnet grants remain usable. Before downgrading restore a matching backup. See [the illustrated gateway checklist](Subnet-routing.md).
 
 ## Compatibility
 

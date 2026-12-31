@@ -255,7 +255,8 @@ public sealed partial class Dashboard
                 active=session;
                 if(!session.Interrupted)break;
             }
-        var addr=share.Network is { Special:true } special?NetworkName(special.Kind):
+        var addr=share.Network is { SubnetCount:>1 } multi?$"{multi.SubnetCount} 个内网网段":
+            share.Network is { Special:true } special?NetworkName(special.Kind):
             access.Alias??share.Network?.Subnet??share.Network?.Host??(share.Bundle?.App=="moonlight"?MoonlightAddress(access):access.Bound??access.Listen);
         var status=!access.Enabled?"已停用":broken||access.Error!=null?"入口异常":active!=null?Labels.Path(active):
             share.Network!=null&&!state.Adapters.Contains(access.Id)?client.SystemVpn?"待启动 VPN":"待启动网卡":access.Bound==null&&share.Network==null?"未监听":"入口就绪";

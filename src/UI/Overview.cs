@@ -48,7 +48,7 @@ public sealed partial class Dashboard
             "starting" => ("正在连接本机服务", "首次打开会自动启动后台并创建本机身份。"),
             "agent_missing" => ("找不到本机服务程序", "请完整解压到同一个文件夹，保留 agent 目录，再打开根目录的 AwaConnect。"),
             "agent_blocked" => ("系统阻止了后台启动", OperatingSystem.IsWindows()
-                ? "请检查安全软件或公司策略是否允许运行 agent\\awaconnect.exe。"
+                ? "请检查安全软件或系统策略是否允许运行 agent\\awaconnect.exe。"
                 : "请确认 agent/awaconnect 有执行权限，并且所在目录允许运行程序。"),
             "agent_start_timeout" => ("本机服务启动较慢", "正在等后台响应。如果一直没有就绪，可以重新尝试启动。"),
             "agent_start_failed" => ("本机服务未能启动", "请检查解压是否完整、当前用户能否写入数据目录，以及系统是否允许运行后台程序。"),

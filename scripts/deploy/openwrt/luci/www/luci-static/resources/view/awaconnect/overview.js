@@ -9,6 +9,9 @@ const methods = {
     invite: ['days'], accept: ['code'], cancel: [],
     share: ['app', 'name', 'host', 'port', 'peer', 'minutes', 'samePort'], unshare: ['id'],
     web_enable: [], web_code: [], web_disable: [],
+    lan_routes: [], lan_share: ['peer','routes','preserve','protocols','inbound','name','days'],
+    lan_edit: ['id','routes','preserve','protocols','inbound','revision'],
+    lan_plan: ['id'], lan_start: ['id','hash','boot'], lan_stop: ['id'],
     firewall_allow: ['zone','ports'], firewall_remove: ['zone']
 };
 const api = {};
@@ -52,6 +55,8 @@ const style = [
     '.awa .awa-hero .btn{background:#dfeeed;color:#13313d;border-color:#dfeeed;text-shadow:none}',
     '.awa img{width:320px;max-width:100%;height:auto;image-rendering:pixelated;justify-self:center}',
     '.awa code,.awa pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;font-size:1em;padding:.6em}',
+    '.awa textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:5em;font:inherit;line-height:1.5;padding:.45em}',
+    '.awa .awa-hops{max-height:34vh;overflow:auto}.awa summary{cursor:pointer;color:var(--awa-accent);font-weight:600}',
     '.awa .awa-modal-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.6em}',
     '.awa .awa-value{font-variant-numeric:tabular-nums;font-weight:600;font-size:1.08em}',
     '@media(max-width:600px){.awa .awa-card,.awa .awa-hero{padding:12px}.awa .awa-actions{flex-wrap:wrap}.awa .btn{padding:5px 9px}}'
@@ -59,6 +64,17 @@ const style = [
 
 const errors = {
     ports_changed: t('Listeners changed. Review the current list before approving.', '监听端口已变化，请重新核对后再放行。'),
+    invalid_subnet: t('Enter private IPv4 addresses or /16 to /32 networks.', '请填写私有 IPv4 地址或 /16 至 /32 网段。'),
+    too_many_subnets: t('Limit each grant to 64 networks and each adapter to 256 routes.', '每条授权最多 64 个网段，每张网卡最多 256 条出口规则。'),
+    subnet_overlap: t('Check for overlapping routes.', '请检查是否存在重叠的网段。'),
+    invalid_routing: t('Extra protocols and inbound access require a return route.', '扩展协议和内网主动访问需要保留源 IP 及回程路由。'),
+    invalid_protocols: t('Use up to 32 IP protocol numbers, 1–254.', '请填写 1 至 254 的 IP 协议号，最多 32 项。'),
+    gateway_unavailable: t('Check explicit LAN routes and next hops. Review mixed adapter types with awa-network show over SSH.', '检查明确的内网路由和下一跳。混合组网请通过 SSH 用 awa-network show 核对。'),
+    config_changed: t('The routes changed. Review them again.', '配置已变化，请重新核对。'),
+    boot_disabled: t('Enable Start on boot for the device service first.', '请先启用设备服务的开机启动。'),
+    boot_conflict: t('Check other saved startup approvals over SSH first.', '请先通过 SSH 核对其他保存的启动授权。'),
+    pin_failed: t('Running now. Could not save the startup approval.', '本次已启动，但开机启动授权保存失败。'),
+    adapter_denied: t('Check TUN, nftables, IPv4 forwarding and running adapters.', '请检查 TUN、nftables、IPv4 转发和已启动的网卡。'),
     firewall_inactive: t('The requested fw4 zone is unavailable.', '此 fw4 防火墙区域未运行。'),
     firewall_busy: t('Apply or discard pending firewall edits first.', '请先保存或撤销防火墙中尚未应用的更改。'),
     firewall_conflict: t('An unrelated firewall entry uses this name.', '防火墙中已有同名配置，未修改。'),
@@ -216,6 +232,94 @@ return view.extend({
                 this.act('share',app.value,name.value.trim(),addr,p,peer.value,Number(minutes.value),prefer));
         },'awa-primary')]);
     },
+    lan(devices, service) {
+        const net = service && service.net, policy = (net && net.routing) || {};
+        const name = input(service ? service.name : 'LAN',48);
+        const peer = select(devices.map(d => [d.id,d.name + ' · ' + d.id.slice(0,12)]),service && service.allow[0]);
+        const routes = el('textarea','cbi-input-text');
+        routes.rows = 3;
+        routes.maxLength = 1800;
+        routes.spellcheck = false;
+        routes.placeholder = '172.24.10.0/24, 172.24.30.25/32';
+        if (net) routes.value = [net.subnet,...(policy.routes || [])].join(', ');
+        const days = select([[1,t('1 day','1 天')],[7,t('7 days','7 天')],[30,t('30 days','30 天')],[0,t('Until revoked','直到撤销')]],7);
+        const choices = actions(button(t('Choose from router','从路由表选择'),async () => {
+            const list = (await this.act('lan_routes')).routes || [];
+            choices.replaceChildren(note(t('Tap to add an address range. Review each selection.', '点击添加所需网段，保存前请逐项核对。')));
+            for (const e of list) {
+                choices.append(button(e.range + ' · ' + e.dev + (e.via ? ' → ' + e.via : ''),() => {
+                    const value = routes.value.trim();
+                    if (!value.split(/[,，;；\s]+/).includes(e.range))
+                        routes.value = value ? value + ', ' + e.range : e.range;
+                }));
+            }
+            if (!list.length) choices.append(note(t('No eligible networks found. Enter the addresses manually.', '没有可选条目，请手动填写。')));
+        }));
+        const preserve = el('input',''), inbound = el('input','');
+        preserve.type = inbound.type = 'checkbox';
+        preserve.checked = !!policy.preserveSource;
+        inbound.checked = !!policy.allowInbound;
+        const mode = select([['standard',t('TCP, UDP and ping','TCP、UDP 和 Ping')],['select',t('Protocol numbers','按 IP 协议号')],['all',t('All supported IP protocols','所有支持的 IP 协议')]],
+            !policy.protocols || policy.protocols === 'standard' ? 'standard' : (policy.protocols === 'all' ? 'all' : 'select'));
+        const numbers = input(mode.value === 'select' ? policy.protocols : '1,6,17,47',127);
+        const custom = el('label','',t('IP protocol numbers, not ports','IP 协议号，非端口号'),numbers);
+        const advanced = el('div','awa-stack',
+            note(t('Route each client’s virtual /32 back through this gateway. Custom protocols require non-overlapping addresses.',
+                '请让内网经此网关返回每位客户端的虚拟 /32 地址。扩展协议要求网段不冲突。')),
+            el('label','',t('IP protocols','IP 协议'),mode),custom,
+            el('label','awa-boot',inbound,t('Allow these LAN hosts to initiate connections to this client','允许授权网段内的主机主动访问此客户端')));
+        const refresh = () => {
+            advanced.style.display = preserve.checked ? 'grid' : 'none';
+            custom.style.display = mode.value === 'select' ? 'grid' : 'none';
+        };
+        preserve.addEventListener('change',refresh); mode.addEventListener('change',refresh); refresh();
+        const more = el('details','',el('summary','',t('Advanced routing','高级路由')),
+            el('label','awa-boot',preserve,t('Preserve the client’s virtual IP','保留客户端源 IP')),advanced);
+        more.open = preserve.checked;
+        const heading = service ? t('Edit LAN access','编辑内网授权') : t('Share subnets','共享内网网段');
+        modal(heading,[
+            service ? el('strong','',service.name + ' · ' + service.allow[0].slice(0,12)) : el('label','',t('Name','名称'),name),
+            el('label','',t('Private IPv4 subnets or hosts','私有 IPv4 网段或主机'),routes),
+            note(t('Paste CIDRs or just the AllowedIPs line. Leave out keys. The gateway itself stays private.',
+                '可粘贴多个网段或单独一行 AllowedIPs，请勿粘贴密钥。此授权不含网关本身。')),
+            choices, service ? null : el('label','',t('Allow device','授权设备'),peer),
+            service ? note(t('The current session will stop. Both devices must review changes.', '修改将断开此授权的当前连接，双方需要重新核对。')) :
+                el('label','',t('Grant duration','有效期'),days),more
+        ], [button(t('Review','核对共享'),() => {
+            const list = routes.value.trim(), keep = preserve.checked;
+            if (!list || list.length > 1800 || list.split(/[\r\n]+/).some(s => s.includes('=') && !/^\s*AllowedIPs\s*=/i.test(s)))
+                throw new Error('invalid_subnet');
+            const protocols = !keep ? 'standard' : mode.value === 'select' ? numbers.value.replace(/\s*,\s*/g,',').trim() : mode.value;
+            if (!protocols || (keep && mode.value === 'select' && !/^\d+(,\d+)*$/.test(protocols))) throw new Error('invalid_protocols');
+            const reverse = keep && inbound.checked;
+            const summary = el('div','awa-stack',el('strong','',name.value.trim() + ' → ' +
+                (service ? service.allow[0].slice(0,12) : peer.options[peer.selectedIndex].text)),
+                el('code','',list),note((keep ? t('Preserve source','保留源 IP') : 'SNAT') + ' · ' + protocols +
+                    (reverse ? t(' · LAN can initiate',' · 内网可主动访问') : t(' · Client initiates',' · 仅客户端发起'))),
+                service ? null : note(days.options[days.selectedIndex].text));
+            modal(t('Confirm LAN access','确认内网授权'),[summary],[
+                button(t('Save and review adapter','保存并核对网卡'),async () => {
+                    const result = service ? await this.act('lan_edit',service.id,list,keep,protocols,reverse,net.revision) :
+                        await this.act('lan_share',peer.value,list,keep,protocols,reverse,name.value.trim(),Number(days.value));
+                    ui.hideModal();
+                    await this.lanPlan(result.id);
+                },'awa-primary')]);
+        },'awa-primary')]);
+    },
+    async lanPlan(id) {
+        const plan = await this.act('lan_plan',id);
+        const boot = el('input',''); boot.type = 'checkbox';
+        modal(t('Review LAN adapter','核对内网网卡'), [
+            note(t('Review all peers, destinations and next hops on this adapter. Verify a return route for every native source.',
+                '请核对本次网卡上的所有设备、网段及下一跳。保留源 IP 时请确认每条回程路由可用。')),
+            el('pre','awa-hops',plan.review),el('label','awa-boot',boot,t('Start this approved adapter on boot','开机时启动此次核准的网卡')),
+            note(t('Enable device autostart first. Changes to peers or routes need a new approval.',
+                '如需自启，请先勾选设备服务的开机启动。设备或出口路由变化后需重新核准。'))
+        ],[button(t('Start adapter','启动网卡'),async () => {
+            await this.act('lan_start',id,plan.hash,boot.checked);
+            ui.hideModal();
+        },'awa-primary')]);
+    },
     async webLogin(endpoint) {
         const result = await this.act('web_code');
         const port = Number(endpoint.split(':').pop());
@@ -345,22 +449,31 @@ return view.extend({
                 const label = ({ classic: 'IPv4', dual: 'IPv4 + IPv6',
                     discovery: t('Dual stack + discovery','双栈与发现'),
                     bridge: t('Isolated bridge','隔离网桥'), exit: t('Public IPv4 exit','公网 IPv4 出口') })[net.kind];
-                const range = net.alias ? t('Access via ', '本机访问 ') + net.alias +
-                    t(' for ', ' · 对方内网 ') + net.subnet : net.subnet;
+                const range = net.subnet && [net.subnet,...((net.routing || {}).routes || [])].map(cidr => {
+                    const alias = cidr === net.subnet ? net.alias : (net.aliases || {})[cidr];
+                    return alias ? cidr + ' → ' + alias : cidr;
+                }).join(', ') + ((net.routing || {}).preserveSource ? t(' · Return route ', ' · 回程 ') + net.client + '/32' : '');
                 return (range ? range + ' · ' : '') + (label || 'IP') + ' · MTU ' + net.mtu + ' · ' +
                     (net.running ? t('Adapter up','网卡已启动') : t('Adapter down','网卡未启动'));
             };
             const services = card(t('Shared LAN services','内网共享服务'),
                 row(note(t('Share a single application with a trusted device.', '指定可信设备，只开放所需的应用。')),
-                    write && trusted.length ? button(t('Share a service','共享服务'),() => this.share(trusted),'awa-primary') : null));
+                    write && trusted.length ? actions(button(t('Share subnets','共享内网网段'),() => this.lan(trusted)),
+                        button(t('Share a service','共享服务'),() => this.share(trusted),'awa-primary')) : null));
             if (!trusted.length) services.append(note(t('Pair or verify a device before sharing.', '请先配对或核验设备。')));
             for (const s of d.services || []) {
                 const target = s.net ? networkLabel(s.net) : (s.preset || s.protocol || '').toUpperCase() + ' · ' + s.target;
                 const recipients = Array.isArray(s.allow) ? s.allow.map(peerName).join(', ') : '';
+                const lan = write && s.net && s.net.subnet && s.net.mesh && s.enabled;
                 services.append(row(stack(el('b','',s.name + (s.enabled ? '' : t(' (disabled)','（已停用）'))),
                     note(target + (s.samePort ? t(' · same port preferred', ' · 优先同端口') : '') + (recipients ? ' → ' + recipients : ''))),
-                    danger(t('Remove share','取消共享'), t('Stop sharing ','将取消共享「') + s.name +
-                        t(' including all its associated ports?', '」及其全部关联端口，确认继续？'),'unshare',s.id)));
+                    actions(lan ? button(t('Edit subnets','编辑网段'),() => this.lan(trusted,s)) : null,
+                        !lan ? null : s.net.running ? danger(t('Stop adapter','停止网卡'),
+                            t('Stop this link and remove its startup approval?', '停止此链路并移除此项的启动授权？'),'lan_stop',s.id) :
+                            button(t('Review adapter','核对网卡'),() => this.lanPlan(s.id),'awa-primary'),
+                        danger(t('Remove share','取消共享'), t('Stop sharing ','将取消共享「') + s.name +
+                            (s.net ? t(' and disconnect this link?', '」并断开此链路，确认继续？') :
+                            t(' including all its associated ports?', '」及其全部关联端口，确认继续？')),'unshare',s.id))));
             }
             sections.push(services);
             if (d.accesses && d.accesses.length) {

@@ -21,7 +21,10 @@ use tokio::{
 };
 
 pub const CATALOG: &str = "00000000000000000000000000000000";
-const LIMIT: usize = 64 * 1024;
+const LEGACY_LIMIT: usize = 64 * 1024;
+// A complete directory may contain 64 grants of up to 64 prefixes each.
+// Negotiate this larger bound only for peers that understand routed grants.
+const ROUTED_LIMIT: usize = 192 * 1024;
 pub struct Directory {
     list: Vec<Share>,
     full: bool,
@@ -505,6 +508,7 @@ fn open(
     };
     let access = Access {
         id: CATALOG.into(),
+        aliases: Default::default(),
         alias: None,
         share,
         listen: mesh::marker(),
@@ -678,7 +682,13 @@ pub async fn discover(node: &Arc<Engine>, peer: String, mode: Mode, retry: bool)
             let mut close = Vec::new();
             let imports = &state.profile.accesses;
             for a in imports.iter().filter(|a| a.enabled && a.share.peer == peer) {
-                if !seen.contains(&a.share.mapping) {
+                if !seen.contains(&a.share.mapping)
+                    || a.share.network.is_some()
+                        && list.iter().any(|s| {
+                            s.mapping == a.share.mapping
+                                && (s.revision != a.share.revision || s.network != a.share.network)
+                        })
+                {
                     close.push(a.id.clone());
                 }
             }
@@ -926,7 +936,12 @@ pub async fn transfer(
             }
         } else if let Some(Response::List(response, _)) = response {
             let size = link.wire.read_u32().await? as usize;
-            ensure!((2..=LIMIT).contains(&size), "peer_protocol");
+            let limit = if link.negotiated().routed() {
+                ROUTED_LIMIT
+            } else {
+                LEGACY_LIMIT
+            };
+            ensure!((2..=limit).contains(&size), "peer_protocol");
             let mut bytes = vec![0u8; size];
             link.wire.read_exact(&mut bytes).await?;
             let entries: Vec<Share> = serde_json::from_slice(&bytes)?;
@@ -954,6 +969,8 @@ pub async fn transfer(
                     .iter()
                     .filter(|b| {
                         b.allow.contains(&session.peer)
+                            && (protocol.routed()
+                                || b.network.as_ref().is_none_or(|n| n.routing.empty()))
                             && (protocol.groups()
                                 || b.network.as_ref().is_none_or(|n| n.members.is_none()))
                             && (networks || b.network.as_ref().is_none_or(|net| !net.extended()))
@@ -980,7 +997,12 @@ pub async fn transfer(
                     .collect::<Vec<_>>()
             };
             let body = serde_json::to_vec(&entries)?;
-            ensure!(session.valid() && body.len() <= LIMIT, "forbidden");
+            let limit = if protocol.routed() {
+                ROUTED_LIMIT
+            } else {
+                LEGACY_LIMIT
+            };
+            ensure!(session.valid() && body.len() <= limit, "forbidden");
             link.wire.write_u32(body.len() as u32).await?;
             link.wire.write_all(&body).await?;
             link.wire.flush().await?;

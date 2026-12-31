@@ -59,8 +59,8 @@ public sealed class VirtualNetwork : VpnService
                 foreach(var p in request.Plans()){
                     if(p.RoutesPeer && existing.Contains(NetAddress.Parse(AdapterRequest.Destination(p)))||
                         !p.Publish&&p.Network.OtherMembers().Any(m=>existing.Contains(NetAddress.Parse(m.V4))))return true;
-                    if(!p.Publish && p.LocalSubnet is { } text && IPNetwork.TryParse(text,out var net) &&
-                        (existing.Contains(net.BaseAddress)||net.Contains(address)))return true;
+                    if(!p.Publish)foreach(var text in p.LocalSubnets())
+                        if(!IPNetwork.TryParse(text,out var net) || existing.Contains(net.BaseAddress)||net.Contains(address))return true;
                 }
             }
             return false;
@@ -119,7 +119,7 @@ public sealed class VirtualNetwork : VpnService
                     if(routed.Add(member.V4))builder.AddRoute(member.V4,32);
                     if(member.V6!=null&&routed.Add(member.V6))builder.AddRoute(member.V6,128);
                 }
-                if(!p.Publish && p.LocalSubnet is { } cidr){
+                if(!p.Publish)foreach(var cidr in p.LocalSubnets()){
                     var subnet=IPNetwork.Parse(cidr);
                     builder.AddRoute(subnet.BaseAddress.ToString(),subnet.PrefixLength);
                 }

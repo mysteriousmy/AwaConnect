@@ -125,6 +125,18 @@ enum Command {
     #[cfg(target_os = "linux")]
     #[command(hide = true)]
     Luci { method: String },
+    #[cfg(target_os = "linux")]
+    #[command(hide = true)]
+    RouterPlan {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        approve: Option<String>,
+        #[arg(long, requires = "approve")]
+        check_only: bool,
+        #[arg(long)]
+        lan_only: bool,
+    },
     /// Run one foreground TUN worker with the exact arguments returned by network-plan.
     Adapter(crate::adapter::Args),
     /// Download a stable GitHub asset to a new file, verify its SHA-256 and stop.
@@ -318,6 +330,33 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
             json!({"ok":true,"data":{"endpoint":invite.endpoint,"instance":fp,"expires":invite.expires}}),
         ));
     }
+    #[cfg(target_os = "linux")]
+    if let Command::RouterPlan {
+        id,
+        approve,
+        check_only,
+        lan_only,
+    } = cli.action
+    {
+        let plan = easy::network::router_plan(&id, lan_only)?;
+        let Some(pin) = approve else {
+            if cli.json {
+                return Ok(Some(
+                    json!({"ok":true,"data":{"review":plan.review,"hash":plan.hash}}),
+                ));
+            }
+            println!("{}review={}", plan.review, plan.hash);
+            return Ok(None);
+        };
+        ensure!(plan.hash == pin, "config_changed");
+        if check_only {
+            return Ok(None);
+        }
+        let stop = shutdown.unwrap_or_default();
+        tokio::spawn(signals(stop.clone()));
+        crate::adapter::run(plan.worker, stop).await?;
+        return Ok(None);
+    }
     if let Command::Adapter(args) = cli.action {
         let native = shutdown.is_some();
         let stop = shutdown.unwrap_or_default();
@@ -495,6 +534,8 @@ async fn dispatch(cli: Cli, shutdown: Option<CancellationToken>) -> Result<Optio
             name,
         },
         Command::Api(cmd) => cmd,
+        #[cfg(target_os = "linux")]
+        Command::RouterPlan { .. } => unreachable!(),
         Command::Inspect { .. } | Command::Adapter(_) => unreachable!(),
     };
     let mut file = if let Some(path) = dest.as_ref() {
