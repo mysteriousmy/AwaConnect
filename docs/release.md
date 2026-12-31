@@ -1,6 +1,6 @@
 # 本地打包、签名和校验
 
-正式版从 [GitHub Releases](https://github.com/mysteriousmy/AwaConnect/releases/latest) 下载。v0.2.3 的正式渠道为 `stable`，清单序号为 `108`。先通过独立渠道核对[公开发行密钥](../assets/keys/awaconnect.pub)，该文件的 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。单文件验签见[更新指南](wiki/Updates-zh-CN.md)。不要从未经验证的下载包中执行脚本。
+正式版从 [GitHub Releases](https://github.com/mysteriousmy/AwaConnect/releases/latest) 下载。v0.2.3 的正式渠道为 `stable`，清单序号为 `109`。先通过独立渠道核对[公开发行密钥](../assets/keys/awaconnect.pub)，该文件的 SHA-256 为 `8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6`。单文件验签见[更新指南](wiki/Updates-zh-CN.md)。不要从未经验证的下载包中执行脚本。
 
 ## 校验收到的包
 
@@ -15,7 +15,7 @@ state="$HOME/.local/state/awaconnect-release/stable"
 mkdir -p "$(dirname "$state")"
 scripts/awa release trust --state "$state" --channel stable \
   --public assets/keys/awaconnect.pub --sha256 8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6 \
-  --minimum 108 --minimum-version 0.2.3
+  --minimum 109 --minimum-version 0.2.3
 scripts/awa release verify --state "$state" \
   --bundle "$HOME/Downloads/AwaConnect" --version 0.2.3 --target desktop-linux-x64
 ```
@@ -106,6 +106,8 @@ scripts/awa release rotate --state "$state" \
 ## 官方包如何生成
 
 [发行工作流](../.github/workflows/release.yml) 在 main 上手动运行，使用只读仓库令牌，执行测试、构建中心与客户端、生成各平台安装包、依赖清单和校验输入。Android 构建只输出未签名 APK。工作流不持有发布密钥，不负责把草稿切为正式版。
+
+程序包内的 Markdown 优先链接本地文件。打包工具为未附带的章节和源码生成对应版本的 GitHub 链接。通用清单见 `scripts/package-docs.txt`，路由器专用清单见 `scripts/package-openwrt-docs.txt`。OpenWrt 下载归档中的 `docs/wiki/OpenWrt-zh-CN.md` 和 `docs/wiki/Subnet-routing-zh-CN.md` 可在管理电脑上离线阅读，不占路由器的安装空间。
 
 手动触发时，`macos_builder` 默认选 `apple-silicon`。若 GitHub 未能分配该类构建机，重新触发时可选 `intel`。此项只改变合并通用包的主机。工作流先在 Intel 构建机运行 x86_64 版的界面与后台版本命令，并用临时目录检查初始化、启动、查询和停止。合并后在所选主机上复测本机架构，另检查通用包的 arm64 与 x86_64 切片、应用签名和磁盘映像。只从同一次成功的工作流取件。
 

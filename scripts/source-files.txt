@@ -307,6 +307,7 @@ scripts/AwaConnect.Build/LinuxPackages.cs
 scripts/AwaConnect.Build/LocalFiles.cs
 scripts/AwaConnect.Build/Maintainer.cs
 scripts/AwaConnect.Build/Offline.cs
+scripts/AwaConnect.Build/PackageGuide.cs
 scripts/AwaConnect.Build/Packages.cs
 scripts/AwaConnect.Build/Program.cs
 scripts/AwaConnect.Build/Publication.cs
@@ -380,6 +381,7 @@ scripts/nuget-archives.txt
 scripts/offline-stage.sh
 scripts/pack-openwrt.sh
 scripts/package-docs.txt
+scripts/package-openwrt-docs.txt
 scripts/rust-dist.sha256
 scripts/server-native.sha256
 scripts/server-toolchain.cmake
@@ -662,6 +664,7 @@ tests/AwaConnect.Build.Tests/HandbookTests.cs
 tests/AwaConnect.Build.Tests/MaintainerTests.cs
 tests/AwaConnect.Build.Tests/NativeImageTests.cs
 tests/AwaConnect.Build.Tests/OfflineTests.cs
+tests/AwaConnect.Build.Tests/PackageGuideTests.cs
 tests/AwaConnect.Build.Tests/ReleaseTests.cs
 tests/AwaConnect.Build.Tests/Suite.cs
 tests/AwaConnect.Build.Tests/WebAndCompressionTests.cs

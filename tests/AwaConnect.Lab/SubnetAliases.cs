@@ -76,8 +76,15 @@ internal static partial class Lab
         var plan = laptop.Run("network", "plan", "Home", "--json");
         Check(plan.ToString().Contains(other) && plan.ToString().Contains(pin));
         var worker = Adapter(scope, ap, laptop, a.Id());
-        Until(() => laptop.Sessions.Count(s => s.S("protocol") == "ip") == 2);
-        Check(laptop.Sessions.Any(s => s.S("protocol") == "ip" && s.S("path") == "relay"));
+        // New sessions are visible while their path is still "opening".
+        // Check both gateways and the pinned relay in the same snapshot.
+        Until(() =>
+        {
+            var links = laptop.Sessions.Where(s => s.S("protocol") == "ip").ToArray();
+            return links.Length == 2
+                && links.Any(s => s.S("peer") == home.Id && s.S("path") != "opening")
+                && links.Any(s => s.S("peer") == branch.Id && s.S("path") == "relay");
+        }, message: "Both gateway links must be ready and Branch must use the relay");
         var nic = Nic(a.Id());
         void Use(string prefix, Echo server)
         {

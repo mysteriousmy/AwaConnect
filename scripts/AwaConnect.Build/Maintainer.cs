@@ -147,7 +147,8 @@ internal sealed class Maintainer(long run, long serial)
             Exec(apk, ["--keys-dir", keys, "--no-network", "verify", file]);
             pkg.Add(GetRelativePath(output, file), File.ReadAllBytes(file));
         }
-        foreach (string file in new[] { "assets/keys/awaconnect-openwrt.pub", "docs/platforms.md", "LICENSE" })
+        PackageGuide.Add(pkg, "", "openwrt-apk", "");
+        foreach (string file in new[] { "assets/keys/awaconnect-openwrt.pub", "LICENSE" })
             pkg.Add(GetFileName(file), Combine(Root, file));
         pkg.Add("THIRD-PARTY-NOTICES.txt", File.ReadAllBytes(Combine(folder, "THIRD-PARTY-NOTICES.txt")));
         pkg.Write(folder, "openwrt-apk");

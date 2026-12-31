@@ -12,6 +12,8 @@ You can share one application on a home NAS through the router. The NAS does not
 
 The optional interfaces share the same service, running as `awaconnect` with data in `/etc/awaconnect`. You can install either or both. The web console manages this router. Use the [center dashboard](Self-hosting.md) to manage accounts and approvals across devices.
 
+Both the apk bundle and the standalone agent archive include this guide with screenshots. Extract the archive on your computer and open `docs/wiki/OpenWrt.md`. Only install the packages you need on the router.
+
 ## 1. Pick and install packages
 
 The screenshots and commands below were checked in an OpenWrt 25.12.7 x86_64 virtual machine. The agent runs in Rust without a .NET runtime. Keep a local recovery path available. As an administrator, check the exact package architecture, writable storage and memory on the router.

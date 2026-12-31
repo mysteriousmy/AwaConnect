@@ -32,8 +32,6 @@ internal static class Distribution
         Require(bytes.IndexOf(Utf8.GetBytes(VersionName)) >= 0 && bytes.IndexOf("Admin.index.html.br"u8) >= 0,
             "Wrong server version or missing embedded admin console");
         if (windows) return;
-        foreach (string name in new[] { "Docker.md", "Docker-zh-CN.md", "images/docker-login.png", "images/docker-devices.png" })
-            pkg.Add("docs/wiki/" + name, Combine(Root, "docs/wiki", name));
         foreach (string name in new[] { "Dockerfile", ".dockerignore", "compose.yaml", "admin.yaml",
             "quic.yaml", "no-quic.yaml", "stun-alt.yaml", "headless.yaml", "no-stun.yaml", "secrets.yaml", "example.env", "start.sh" })
             pkg.Add(name, Combine(Root, "scripts/deploy", "compose", name), executable: name == "start.sh");
@@ -142,8 +140,7 @@ internal static class Distribution
                 case "openwrt": Router(pkg, rid); break;
                 default: throw new ArgumentException("Unknown package category");
             }
-            foreach (string doc in File.ReadLines(Combine(Scripts, "package-docs.txt")))
-                pkg.Add(guide + doc, Combine(Root, doc));
+            PackageGuide.Add(pkg, guide, category, rid);
         }
         return pkg.Write(directory, category == "source" ? "source" : category + (lean ? "-lean-" : "-") + rid, portable);
     }

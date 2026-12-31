@@ -6,6 +6,7 @@
 
 - Select multiple IPv4 destinations per device on a Linux or OpenWrt gateway. Review each interface and next hop. Aliases stay attached to the original subnet.
 - Keep SNAT or preserve the virtual client IP. Choose protocol numbers and inbound initiation separately. Both endpoints must support extended grants.
+- Include illustrated LuCI and subnet guides in OpenWrt archives, and resolve omitted help links against the corresponding release tag.
 - Fix a launch crash on Intel Macs. Test both NativeAOT programs and a local agent session on macOS before packaging.
 - Capture `awaconnect start --json` in PowerShell without waiting for the service to stop.
 - Use Alacritty arrow keys in either cursor mode. Select routes, look up hosts and change per-subnet aliases in the terminal. Use `--same-port` for custom services and check the path of active traffic independently of the catalog.
