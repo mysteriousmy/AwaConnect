@@ -29,17 +29,22 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html" aria-current="page"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 08</div>
-<h1>在终端配对、串流和组网</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 <code>Alpha</code> 表示家中电脑，<code>Bravo</code> 表示访问端。截图来自 v0.2.1 的两台临时测试设备，请替换设备名、配对码和指纹。</p>
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html" aria-current="page"><span>09</span>命令行</a><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 09</div>
+<h1>在终端配对、串流和组网</h1><p><a href="android-zh-CN.html">安卓手机实操 →</a></p><p>家里的电脑只装 CLI，手机用 Android 图形界面，也能互相连接。以下用 <code>Alpha</code> 表示家中电脑，<code>Bravo</code> 表示访问端。操作截图来自临时测试设备，多网段菜单使用 v0.2.3，请替换设备名、配对码和指纹。</p>
 <h2 id="-打开菜单或直接敲命令">① 打开菜单或直接敲命令</h2>
 <p><a href="downloads-zh-CN.html">下载</a>对应系统的 <strong>CLI 独立包</strong>，解压到固定目录。Linux、macOS 在该目录运行 <code>./awaconnect</code>，Windows PowerShell 运行 <code>.\awaconnect.exe</code>。桌面包可用 <code>agent</code> 目录中的同名程序，macOS 在 <code>AwaConnect.app/Contents/Helpers/</code>。下面假定已加入 PATH。<a href="openwrt-zh-CN.html">OpenWrt</a> 用 <code>awactl</code>，服务交给 procd 管理。</p>
 <pre><code class="language-bash">awaconnect start --name Alpha
 awaconnect
 </code></pre>
+<p>在 Windows PowerShell 里，也可以进入包含 <code>awaconnect.exe</code> 的目录，启动后台并读取版本号。命令返回后，后台保持运行。</p>
+<pre><code class="language-powershell">$agent = .\awaconnect.exe start --json | ConvertFrom-Json
+$agent.data.version
+</code></pre>
 <div><figure><div class="screen wide terminal"><img src="images/cli-menu.png" loading="lazy" alt="① 在交互菜单里用方向键选中「配对与账号」，按回车进入" /><i class="pin" aria-hidden="true" style="left:4.5%;top:39.7%;width:42.5%;height:5.5%"><b>1</b></i></div></figure>
 </div>
 <p>首次启动可以直接打开菜单，按提示启动后台。<code>--name</code> 只在首次初始化时命名。按上下键选择，回车确认，Esc 或 <code>q</code> 返回。退出主菜单或关闭桌面窗口后，后台继续运行。<code>awaconnect stop</code> 会中断连接。要混用界面和 CLI，请使用同一个系统账号和数据目录。</p>
+<p>在 Alacritty 里可以直接用 ↑ ↓。也可以用 <code>j</code> / <code>k</code>、Tab / Shift+Tab 上下移动，Home / End 定位首尾，Page Up / Page Down 翻页。数字键用于定位，按 <code>0</code> 可选中第 10 项。</p>
 <ul>
 <li><strong>已有中心账号</strong>可直接跳到下方「用管理手机批准电脑」。</li>
 <li><strong>独立配对</strong>按菜单的「配对与账号 → 生成邀请二维码」操作，或退出菜单执行 <code>awaconnect pair</code>。② 和 ③ 是两种可选路径，完成任意一种即可。</li>
@@ -84,7 +89,10 @@ awaconnect use Alpha Moonlight
 <li><strong>重复连接</strong>可再次执行 <code>use</code>。对方停用再恢复同一授权后，原来启用的应用入口可以自动恢复。自己手动暂停过的入口需要确认，或显式执行 <code>awaconnect use Alpha Moonlight --resume</code>。重新创建或变更的授权要重新检查。</li>
 <li><strong>结束共享</strong>在 Alpha 上执行 <code>awaconnect unshare Moonlight</code>。若只想移除本机入口，在 Bravo 上执行 <code>awaconnect close Moonlight</code>。</li>
 </ul>
+<h3 id="自定义-tcp-或-udp-服务使用相同端口">自定义 TCP 或 UDP 服务使用相同端口</h3>
+<p>在「共享应用 → TCP / UDP」选择「两端端口一致」，或在 Alpha 执行 <code>awaconnect share tcp://127.0.0.1:8123 --to Bravo --name Lab --same-port</code>。Bravo 运行 <code>awaconnect use Alpha Lab</code> 后优先使用 8123。端口占用时请查看实际分配的本机地址。</p>
 <h2 id="-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</h2>
+<p>在「连接设备」里或运行 <code>awaconnect ls Alpha</code> 时，「业务连接」显示应用正在使用的路径，「本次读取共享列表」显示刚才查询的路径。两者可能不同。串流是否经过中继，以「业务连接」为准。</p>
 <pre><code class="language-bash">awaconnect watch
 awaconnect watch Alpha
 awaconnect watch Alpha --interval 2 --count 6 --json
@@ -104,24 +112,43 @@ awaconnect network ls
 </div>
 <p>运行后用对端的虚拟 IP 测试。停用时执行 <code>awaconnect network down Home</code>，保留配置。重名用唯一 ID 前缀。OpenWrt 启动网卡沿用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">路由器的管理员核准流程</a>。</p>
 <h3 id="本地和远端网段重叠">本地和远端网段重叠</h3>
+<p><strong>用菜单操作</strong></p>
+<ol>
+<li>在 Linux 或 OpenWrt 网关打开「虚拟组网 → 共享内网 IP 或网段」。选择接收设备，填写地址、名称和期限，确认授权。单填 <code>192.168.1.20</code> 只共享这一台 NAS，填 <code>192.168.1.0/24</code> 会共享整个网段。</li>
+<li>接收端在「连接设备」选择网关并添加共享。进入「虚拟组网」，选中该网络，打开「查询虚拟 IP」。单台主机会直接显示本机访问 IP。整个网段需输入目标的原始内网 IP。</li>
+<li>双方核对并启动网卡。要换地址，在接收端先断开该网络，再选「更改访问网段」。保存后重新核对并启动。</li>
+</ol>
+<p><strong>用命令操作</strong></p>
+<p>如果对方只共享了一台名为 <code>NAS</code> 的主机，执行 <code>awaconnect network lookup NAS</code> 就能查到本机访问 IP，无需再输入原地址。</p>
 <p>网关 <code>Gateway</code> 已共享家庭内网 <code>Servers</code> 时，在接收设备运行下列命令。第一次添加会自动避开检测到的重叠网段。接收端需要 v0.2.2 或更高版本。</p>
 <pre><code class="language-sh">awaconnect use Gateway Servers
 awaconnect network lookup Servers 192.168.1.20
 awaconnect network plan Servers
 awaconnect network up Servers
 </code></pre>
-<p>例如 <code>lookup</code> 显示 <code>10.230.1.20</code> 时，用它访问家里的设备。<code>192.168.1.20</code> 仍可访问公司设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 <code>awaconnect network alias Servers 10.240.1.0/24</code>，然后重新检查并启动。末项也可以用 <code>auto</code> 自动选择、<code>next</code> 换一段、<code>off</code> 在无冲突时还原。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">命令示例</a>和<a href="advanced-mode-zh-CN.html">地址换算图解</a>。</p>
+<p>例如 <code>lookup</code> 显示 <code>10.230.1.20</code> 时，用它访问家里的设备。<code>192.168.1.20</code> 仍可访问本地设备。换算在本机完成，不检查连通性。要固定地址，先停止该网络，执行 <code>awaconnect network alias Servers 10.240.1.0/24</code>，然后重新检查并启动。末项也可以用 <code>auto</code> 自动选择、<code>next</code> 换一段、<code>off</code> 在无冲突时还原。详见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">命令示例</a>和<a href="advanced-mode-zh-CN.html">地址换算图解</a>。</p>
+<h3 id="一次共享多个网段">一次共享多个网段</h3>
+<p>打开 <code>awaconnect</code>，在 Linux 或 OpenWrt 网关选择「虚拟组网 → 共享内网 IP 或网段 → 接收设备 → 从本机路由选择」。</p>
+<div><figure><div class="screen wide terminal"><img src="images/cli-subnets.png" loading="lazy" alt="⑦ 逐行勾选需要开放的路由，⑧ 核对数量后完成选择" /><i class="pin" aria-hidden="true" style="left:11.7%;top:32.2%;width:43.4%;height:18.2%"><b>7</b></i><i class="pin" aria-hidden="true" style="left:2.3%;top:22.5%;width:31.1%;height:9.4%"><b>8</b></i></div></figure>
+</div>
+<ol>
+<li>⑦ 用 ↑ ↓ 定位，回车勾选或取消。图中两个 <code>[x]</code> 表示会开放两个完整的 <code>/24</code>。只需一台设备时，改选「输入地址或粘贴清单」，输入它的 IP。</li>
+<li>⑧ 按 <code>1</code> 定位「完成选择」，核对括号内的数量，按回车。输入名称并选期限。一般保留「网关地址」，核对设备和全部目标，确认后再启动。</li>
+<li>在接收端「连接设备」添加一次，再到「虚拟组网」核对并启动。用「查询虚拟 IP」选原网段查看访问地址。在网关选已有共享的「编辑内网授权」可修改范围，变更后重新添加。</li>
+</ol>
+<p>在网关上用 <code>awaconnect lan-routes</code> 查看可选项，<code>publish-mesh --routes</code> 批量授权。接收端用 <code>network lookup</code> 查询每台主机的地址。停用后执行 <code>network alias NAME next --subnet 原网段</code>，可只调整一个网段的别名。<a href="subnet-routing-zh-CN.html">完整命令、保留来源和修改授权</a>。</p>
 <h2 id="用管理手机批准电脑">用管理手机批准电脑</h2>
 <p>在新电脑运行 <code>awaconnect auth login.png</code>，核对中心身份，输入 <code>yes</code> 和设备账号密码。首台设备由管理员在中心批准并设为管理设备。后续电脑提交登录申请后执行 <code>awaconnect qr approval --png request.png</code>，由<a href="personal-mode-zh-CN.html">管理手机扫码</a>核对后批准。也可在管理电脑运行 <code>awaconnect approve Bravo</code>，输入申请端的 8 位十进制确认码。审批后仍需单独共享应用。</p>
 <h2 id="更新与排错">更新与排错</h2>
 <ul>
 <li><code>awaconnect update --check</code> 查看正式版变化，<code>awaconnect update</code> 有新版时可确认下载。替换前按<a href="updates-zh-CN.html">更新指南</a>独立验签。</li>
+<li>在 Linux 或 macOS 上自定义 <code>--data</code> 后，如果 <code>awaconnect start</code> 失败，请用同一路径前台执行 <code>awaconnect run</code> 查看原因。若提示数据目录无效，检查权限及 Unix 套接字路径长度。新建配置时选择较短的私有目录，给 <code>control.sock</code> 留出空间。</li>
 <li><code>active_invite</code> 表示已有邀请。用 <code>pair-wait</code> 继续，或用 <code>cancel-pair</code> 主动取消。<code>no_candidates</code> 时先执行 <code>awaconnect diagnose</code> 检查地址，试用同一可信局域网。</li>
 <li>使用中心或支持协调的辅助节点时，<code>awaconnect paths --traversal-retries 2</code> 设置额外协调次数，可选 0 到 4 次。<code>awaconnect nat --json</code> 可查看<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md#%E6%9F%A5%E7%9C%8B%E4%B8%AD%E5%BF%83%E6%A8%A1%E5%BC%8F%E7%9A%84-ipv4-%E6%89%93%E6%B4%9E%E8%BF%87%E7%A8%8B">探测结果</a>。</li>
 <li><code>awaconnect -h</code> 看快捷操作，<code>awaconnect --help</code> 看全部命令。更多示例见<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">脚本和高级命令</a>与<a href="system-service-zh-CN.html">开机服务、登录自启和防火墙</a>。</li>
 </ul>
-</article><div class="pager"><div><small>上一篇</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div>
-<div><small>下一篇 →</small><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a></div></div>
+</article><div class="pager"><div><small>上一篇</small><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a></div>
+<div><small>下一篇 →</small><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#-打开菜单或直接敲命令">① 打开菜单或直接敲命令</a><a href="#-扫码后直接发送请求">② 扫码后直接发送请求</a><a href="#-只有-ipv4-时回传应答">③ 只有 IPv4 时回传应答</a><a href="#-只给-bravo-开放-moonlight">④ 只给 Bravo 开放 Moonlight</a><a href="#-查看哪台设备正在传输">⑤ 查看哪台设备正在传输</a><a href="#-启动已添加的虚拟网络">⑥ 启动已添加的虚拟网络</a><a href="#用管理手机批准电脑">用管理手机批准电脑</a><a href="#更新与排错">更新与排错</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

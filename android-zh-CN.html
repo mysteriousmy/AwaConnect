@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html" aria-current="page"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 06</div>
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html" aria-current="page"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html"><span>09</span>命令行</a><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 06</div>
 <h1>安卓手机连接电脑并串流</h1><p>下面用一台叫 <strong>Desk</strong> 的电脑和一部叫 <strong>Android</strong> 的手机演示。电脑可以只装命令行，手机使用图形界面。桌面用户可以跟着<a href="first-connection-zh-CN.html">电脑端图解</a>完成相同操作。图中的名字和地址是测试示例，请以自己的设备显示为准。</p>
 <p><strong>使用自建中心时</strong>，先<a href="personal-mode-zh-CN.html">把手机设为管理设备</a>。电脑登录后点「显示确认二维码」，手机点「新设备申请 → 这台电脑 → 扫一扫」，核对完整指纹后确认。然后直接看下方第 3 步的 Moonlight 共享。</p>
 <h2 id="1-让手机找到电脑">1. 让手机找到电脑</h2>
@@ -71,9 +71,19 @@ awaconnect pair
 <figure><div class="screen"><img src="images/android-revoked.png" loading="lazy" alt="⑩ 这是最后一个共享被撤回后的首页，设备仍已连接，流量图下方的入口已移除" /><i class="pin" aria-hidden="true" style="left:4%;top:73.6%;width:92%;height:14.5%"><b>10</b></i></div></figure>
 </div>
 <p>「已连接」指两台设备间的连接。「入口就绪」指手机可以把本地应用的请求转发过去。撤回最后一个共享后两台设备可以继续保持连接。以后只要配对仍有效，就能再次按需共享。</p>
+<h2 id="用一个系统-vpn-访问多个内网">用一个系统 VPN 访问多个内网</h2>
+<p>先让 Linux 或 OpenWrt 网关按<a href="subnet-routing-zh-CN.html">多网段教程</a>授权这台手机并启动网卡。在手机打开网关的「查看共享」，添加网络一次。在「我的设备 → 本机入口」打开该条目。高级模式可到「映射 → 我的访问」。</p>
+<div class="phone-list"><figure><div class="screen compact"><img src="images/android-subnets.png" loading="lazy" alt="⑪ 核对每段的本机访问地址，⑫ 检查并启动 Android 系统 VPN" /><i class="pin" aria-hidden="true" style="left:8.5%;top:55.4%;width:83%;height:12.1%"><b>11</b></i><i class="pin" aria-hidden="true" style="left:6.3%;top:78.9%;width:87.4%;height:5.3%"><b>12</b></i></div></figure>
+</div>
+<ol>
+<li>⑪ 在「本机访问地址」逐行核对。示例中，第一段和手机当前网络冲突，访问远端 <code>10.0.2.35</code> 时要用 <code>10.230.2.35</code>。另外两项保留原地址。可点「查询虚拟 IP」换算。</li>
+<li>⑫ 点「检查并启动」，核对所有地址和设备指纹，向下滚动到「同意并启动」。首次使用按 Android 提示允许 VPN。系统可能断开另一条 VPN。</li>
+<li>在目标应用中使用刚核对的访问 IP 和原端口。示例中的 <code>172.24.30.25/32</code> 只开放这一台主机。断开该连接会同时移除这条共享下的全部路由。</li>
+</ol>
+<p>单独的 Moonlight、SSH 等应用映射无需开启系统 VPN。</p>
 <p>更多例子见<a href="remote-access-zh-CN.html">远程桌面、SSH 与 NAS</a>。需要共享整个网段时，请看<a href="advanced-mode-zh-CN.html">高级模式</a>。</p>
 </article><div class="pager"><div><small>上一篇</small><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a></div>
 <div><small>下一篇 →</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
-<aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#1-让手机找到电脑">1. 让手机找到电脑</a><a href="#2-扫码并核对配对码">2. 扫码并核对配对码</a><a href="#3-只给这部手机共享-moonlight">3. 只给这部手机共享 Moonlight</a><a href="#4-切到-moonlight">4. 切到 Moonlight</a><a href="#5-撤回共享并核对">5. 撤回共享并核对</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">Markdown ↗</a></aside></div>
+<aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#1-让手机找到电脑">1. 让手机找到电脑</a><a href="#2-扫码并核对配对码">2. 扫码并核对配对码</a><a href="#3-只给这部手机共享-moonlight">3. 只给这部手机共享 Moonlight</a><a href="#4-切到-moonlight">4. 切到 Moonlight</a><a href="#5-撤回共享并核对">5. 撤回共享并核对</a><a href="#用一个系统-vpn-访问多个内网">用一个系统 VPN 访问多个内网</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Android-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

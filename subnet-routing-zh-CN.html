@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="用 Linux 或 OpenWrt 网关一次共享多个私有网段，核对回程路由，按 IPv4 协议号管理访问。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="一次共享多个网段，按需保留来源 IP · AwaConnect">
+<meta property="og:description" content="用 Linux 或 OpenWrt 网关一次共享多个私有网段，核对回程路由，按 IPv4 协议号管理访问。">
+<meta property="og:site_name" content="AwaConnect">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing-zh-CN.html">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing-zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/subnet-routing-zh-CN.html">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social-zh.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<title>一次共享多个网段，按需保留来源 IP · AwaConnect</title><link rel="icon" href="awaconnect.svg">
+<script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><a class="skip" href="#chapter">跳到正文</a>
+<header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="菜单">☰</button>
+<a class="logo" href="zh-CN.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<a class="crumb" href="index-zh-CN.html">使用手册</a><a class="lang" lang="en" href="subnet-routing.html">English</a>
+<button type="button" id="theme" aria-label="切换主题"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
+</div></header>
+<div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html" aria-current="page"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html"><span>09</span>命令行</a><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 08</div>
+<h1>一次共享多个网段，按需保留来源 IP</h1><p><strong>一台常开的网关就能共享多段内网。</strong> 例如要访问存储网段 <code>172.24.10.0/24</code>，还想访问另一段里的单台主机 <code>172.24.30.25</code>。把它们放在同一条授权里，接收端添加一次即可。只用一个 Web 页面时，<a href="remote-access-zh-CN.html">共享一个端口</a>更合适。</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>需求</th>
+<th>在网关上选择</th>
+<th>接收端使用的地址</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>访问多台主机</td>
+<td>个人模式，保留默认设置</td>
+<td>真实 IP，冲突的网段用本机访问 IP</td>
+</tr>
+<tr>
+<td>目标服务需要区分来访设备</td>
+<td>高级选项 → 保留源 IP，先准备回程路由</td>
+<td>仍用详情页显示的访问 IP</td>
+</tr>
+<tr>
+<td>使用额外 IPv4 单播协议</td>
+<td>保留源 IP → 按协议号</td>
+<td>必须能直接使用真实地址</td>
+</tr>
+<tr>
+<td>从内网主动连接随身设备</td>
+<td>保留源 IP → 允许内网主动访问</td>
+<td>内网主机连接客户端虚拟 IP</td>
+</tr>
+</tbody>
+</table></div>
+<p>网关及接收端都需要 <strong>v0.2.3 或更高版本</strong>。旧设备仍可看到兼容共享，多网段或新策略会隐藏。原有单网段授权继续可用。升级前备份各自的数据目录，网关原先核准的开机计划需要重新检查。以下地址均为例子。</p>
+<h2 id="1-先在网关检查可达范围">1. 先在网关检查可达范围</h2>
+<ul>
+<li>选择已配对的 Linux 或 OpenWrt 设备。网关要能用 TUN 和 nftables，已启用 IPv4 转发。有多台客户端时，每台保留独立的设备身份。</li>
+<li>本例网关的内网地址为 <code>172.24.10.1</code>。它直接连到存储网段，经下一跳 <code>172.24.10.2</code> 到达另一段。先从网关访问目标主机的实际服务，核对路由和主机防火墙。</li>
+<li>每条授权支持 1–64 个互不重叠的私有 IPv4 前缀，每个在 <code>/16</code> 到 <code>/32</code> 之间。单个 IP 等价于 <code>/32</code>。只选必要的地址。默认路由无法证明网关能到达某段内网。</li>
+</ul>
+<h2 id="2-选择地址和设备">2. 选择地址和设备</h2>
+<p>在网关的个人模式点「共享 → 家庭内网」，填名称，输入下面两项并勾选允许访问的设备。个人模式只开放网关后面的目标。高级模式的「点对网访问」还允许访问网关虚拟 IP，图中展示该界面。使用路由器时也可直接在 <a href="openwrt-zh-CN.html">LuCI 中操作</a>。</p>
+<pre><code class="language-text">172.24.10.0/24, 172.24.30.25/32
+</code></pre>
+<figure><img src="images/lan-routes.png" loading="lazy" alt="网关端输入两个地址范围、从本机路由选择及高级选项的位置" /></figure>
+<ol>
+<li>① 用逗号或换行分隔。已有路由清单时可粘贴单独一行 <code>AllowedIPs = …</code>。只复制需要的私网地址，去掉隧道管理地址、默认路由和无关条目。不要粘贴整份配置或密钥。</li>
+<li>② 点「从本机路由选择」，按接口和下一跳勾选。候选只用来辅助填写。若只需要一台主机，请缩小为 <code>/32</code>。</li>
+<li>③ 普通访问保留默认值。确认接收设备后保存，核对网关计划的每条出口、下一跳和授权对象，启动网卡。若一条授权跨越多条更具体的路由，计划会拆开列出。</li>
+<li>如果选择多个接收设备，每台都有独立授权。以后可以单独修改或撤销。只有需要更改来源、协议或方向时才切换到高级模式。</li>
+</ol>
+<h2 id="3-接收端只添加一次">3. 接收端只添加一次</h2>
+<p>在接收端进入「我的设备 → 网关 → 查看共享」，添加这条网络。打开「本机入口」里的网络详情，在高级模式也可从「服务映射 → 我的访问」进入。</p>
+<figure><img src="images/lan-lookup.png" loading="lazy" alt="查询远端主机的本机访问地址并启动网卡" /></figure>
+<ol>
+<li>① 点「查询虚拟 IP」，输入目标真实 IP。② 复制「使用此 IP 访问」的结果。查询只做地址换算。</li>
+<li>③ 点「检查并启动」，核对所有网段并同意系统的网卡请求。Android 使用<a href="android-zh-CN.html">系统 VPN</a>。网关和接收端都要启动。</li>
+<li>示例中第一段沿用原 IP，第二项发生冲突，<code>172.24.30.25</code> 在本机变为 <code>10.230.30.25</code>。如果远端服务监听 <code>8080</code>，就在接收端打开 <code>http://10.230.30.25:8080/</code>。实际地址以本机为准，原端口不变。</li>
+<li>抽查每段的一个已知服务，再确认未授权主机仍不可通过此网络访问。换网络后只有一段冲突时，可停用网卡，仅给该段换访问地址，再核对启动。</li>
+</ol>
+<h2 id="4-让目标看到客户端虚拟-ip">4. 让目标看到客户端虚拟 IP</h2>
+<p>默认使用网关地址（SNAT）。需要按设备记录日志或匹配访问规则时，在高级模式的网关端展开「高级选项」。已发布的共享可打开「管理内网授权」。</p>
+<figure><img src="images/lan-policy.png" loading="lazy" alt="保留源 IP、选择协议、填写协议号和允许主动连接的开关" /></figure>
+<ol>
+<li>① 选「保留源 IP」。目标看到的是客户端在 AwaConnect 的虚拟 IP。以计划给出的 <code>10.90.3.2/32</code> 为例，返回这个地址的包必须经过运行 AwaConnect 的网关。</li>
+<li>如果目标的默认网关就是它，核对路由和转发策略即可。若返回流量经另一台路由器，在那台路由器添加静态路由，目标填 <code>10.90.3.2/32</code>，下一跳填从该路由器可直接到达的 AwaConnect 网关地址，本例为 <code>172.24.10.1</code>。为其他客户端分别配置。别把接收端用于避让冲突的地址填进回程路由。</li>
+<li>② 普通应用选「标准」。③ 需要额外协议时，选「按协议号」，例如 <code>1,6,17,47</code> 表示 ICMP、TCP、UDP 和 GRE。列表会<strong>替换</strong>标准集合。协议号和应用端口分开填写，网页端口 <code>443</code> 对应的 TCP 协议号是 <code>6</code>。</li>
+<li>④ 默认只允许客户端发起和相应回包。确需反向访问时才打开「允许内网主动访问」，同时限制客户端防火墙和服务监听地址。该开关对授权中的全部网段生效。</li>
+</ol>
+<p>标准模式支持 TCP、UDP、Ping 和能匹配现有流的相关 ICMP 错误。自定义可选 1–32 个协议号，「全部」覆盖 1–254，ICMP 依然受类型与关联检查限制。额外协议要求原地址可用，不能叠加虚拟网段别名。此模式转发 IPv4 单播，不提供二层广播、IPv6 子网或默认路由。协议自身若要求双向发起或嵌套地址，仍需两端系统与应用支持。</p>
+<p><strong>验证回程</strong>时，从客户端打开已授权服务并查看目标访问日志。应看到计划中的客户端虚拟 IP。开启保留源 IP 后不会自动切换回 SNAT。若只能看到请求而无响应，先检查回程路径、上游地址转换及防火墙。无法改回程时，手动选择「网关地址」。</p>
+<h2 id="5-用命令行操作">5. 用命令行操作</h2>
+<p>在 Linux 网关执行。<code>laptop_id</code> 为已核对的完整接收设备 ID，示例两端已完成配对。网关名称为 <code>Gateway</code>。</p>
+<pre><code class="language-sh">awaconnect lan-routes
+awaconnect publish-mesh --name Storage --allow &quot;$laptop_id&quot; --routes 172.24.10.0/24,172.24.30.25/32
+awaconnect network plan Storage
+awaconnect network up Storage
+</code></pre>
+<p>在接收端执行。</p>
+<pre><code class="language-sh">awaconnect use Gateway Storage
+awaconnect network ls
+awaconnect network lookup Storage 172.24.30.25
+awaconnect network plan Storage
+awaconnect network up Storage
+</code></pre>
+<p>仅更换第二项的别名时，先执行 <code>awaconnect network down Storage</code>，再执行 <code>awaconnect network alias Storage next --subnet 172.24.30.25/32</code>，复查计划后重新启动。使用 <code>auto</code> 自动选择，<code>off</code> 恢复原网段。</p>
+<p>在网关上只修改一个设备的授权时，从 <code>awaconnect status</code> 的 <code>data.services</code> 中核对该设备对应的完整共享 ID，赋给 <code>share_id</code>。以下示例将范围收窄至一台主机，保留来源并限定协议。请先解决地址冲突、准备回程路由。</p>
+<pre><code class="language-sh">awaconnect update-lan --id &quot;$share_id&quot; --routes 172.24.30.25/32 --preserve-source --protocols 1,6,17,47
+</code></pre>
+<p><code>update-lan</code> 会完整替换这条授权的网段与路由策略。省略选项会恢复默认来源、协议和方向。确实需要内网发起时添加 <code>--allow-inbound</code>。修改会结束该授权的现有连接，请双方重新检查计划，接收端刷新共享、重新添加并启动。撤销时也应清理手工添加的回程路由。</p>
+<h2 id="排查问题">排查问题</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>优先检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>看不到新增共享</td>
+<td>双方后台是否都已升级，是否授权了这台设备，刷新网关共享列表</td>
+</tr>
+<tr>
+<td>网关拒绝启动</td>
+<td>转发、TUN、nftables、明确私网路由、出口和下一跳。路由变化后重新核准</td>
+</tr>
+<tr>
+<td>只有一段不通</td>
+<td>对照该段的真实地址、本机访问地址、下一跳和目标防火墙</td>
+</tr>
+<tr>
+<td>能 Ping 但大包异常</td>
+<td>检查链路 MTU，允许相关 ICMP 差错返回，必要时两端调整 MTU</td>
+</tr>
+<tr>
+<td>自定义协议启用失败</td>
+<td>确认已保留源 IP，两端能使用原地址，协议号和方向均正确</td>
+</tr>
+<tr>
+<td>设置了开机启动但重启后未恢复</td>
+<td>在网关重新检查并核准网卡计划，详见 <a href="openwrt-zh-CN.html">OpenWrt</a></td>
+</tr>
+</tbody>
+</table></div>
+</article><div class="pager"><div><small>上一篇</small><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a></div>
+<div><small>下一篇 →</small><a href="command-line-zh-CN.html"><span>09</span>命令行</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Subnet-routing-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
+<aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#1-先在网关检查可达范围">1. 先在网关检查可达范围</a><a href="#2-选择地址和设备">2. 选择地址和设备</a><a href="#3-接收端只添加一次">3. 接收端只添加一次</a><a href="#4-让目标看到客户端虚拟-ip">4. 让目标看到客户端虚拟 IP</a><a href="#5-用命令行操作">5. 用命令行操作</a><a href="#排查问题">排查问题</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Subnet-routing-zh-CN.md">Markdown ↗</a></aside></div>
+<dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

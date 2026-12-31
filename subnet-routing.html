@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Share several private subnets through one Linux or OpenWrt gateway. Check the return route and limit access by IPv4 protocol.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Share multiple subnets and preserve client addresses · AwaConnect">
+<meta property="og:description" content="Share several private subnets through one Linux or OpenWrt gateway. Check the return route and limit access by IPv4 protocol.">
+<meta property="og:site_name" content="AwaConnect">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<link rel="alternate" hreflang="en" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<link rel="alternate" hreflang="zh-CN" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing-zh-CN.html">
+<link rel="alternate" hreflang="x-default" href="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<meta property="og:url" content="https://mysteriousmy.github.io/AwaConnect/subnet-routing.html">
+<meta property="og:image" content="https://mysteriousmy.github.io/AwaConnect/site/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<title>Share multiple subnets and preserve client addresses · AwaConnect</title><link rel="icon" href="awaconnect.svg">
+<script src="site/theme.js"></script><link rel="stylesheet" href="manual.css">
+<script src="manual.js" defer></script></head>
+<body><a class="skip" href="#chapter">Skip to chapter</a>
+<header><div><button id="menu" aria-controls="topics" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="logo" href="index.html"><img alt="" src="awaconnect.svg" width="34" height="34">AwaConnect</a>
+<a class="crumb" href="guide.html">Handbook</a><a class="lang" lang="zh-CN" href="subnet-routing-zh-CN.html">简体中文</a>
+<button type="button" id="theme" aria-label="Switch theme"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+<a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
+</div></header>
+<div class="shell"><nav id="topics" aria-label="Chapters"><input type="search" aria-label="Search topics" placeholder="Search topics">
+<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="subnet-routing.html" aria-current="page"><span>08</span>Subnet routing</a><a href="command-line.html"><span>09</span>Command line</a><a href="openwrt.html"><span>10</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>11</span>Startup &amp; firewall</a><a href="updates.html"><span>12</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>13</span>Troubleshooting</a><a href="downloads.html"><span>14</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 08</div>
+<h1>Share multiple subnets and preserve client addresses</h1><p>One gateway can share a storage subnet such as <code>172.24.10.0/24</code> and a single host on a second subnet such as <code>172.24.30.25</code>. The recipient adds <strong>one network</strong>. If a single web page is all you need, <a href="remote-access.html">share that port</a> instead.</p>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Choose on the gateway</th>
+<th>Address to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reach several hosts</td>
+<td>Personal mode, default options</td>
+<td>Original address or the local alias for a conflicting subnet</td>
+</tr>
+<tr>
+<td>Identify each client in service logs</td>
+<td>Advanced options → Preserve source IP</td>
+<td>Use the displayed access address as usual</td>
+</tr>
+<tr>
+<td>Carry an additional IPv4 unicast protocol</td>
+<td>Preserve source IP → Protocol numbers</td>
+<td>Original addresses must be usable</td>
+</tr>
+<tr>
+<td>Initiate connections from the LAN</td>
+<td>Preserve source IP → Allow LAN initiation</td>
+<td>LAN hosts connect to the client's virtual IP</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use <strong>v0.2.3 or later on both endpoints</strong>. Older peers still see compatible shares. Grants with multiple routes or new policy fields stay hidden from them. Back up your profiles before upgrading and review any saved gateway startup plans again. All addresses below are examples.</p>
+<h2 id="1-verify-the-gateway">1. Verify the gateway</h2>
+<ul>
+<li>Pair the client with a Linux or OpenWrt gateway with TUN, nftables and IPv4 forwarding enabled. Give each connecting device its own identity.</li>
+<li>Our gateway's LAN IP is <code>172.24.10.1</code>. The storage subnet is directly attached. The next hop for the second network is <code>172.24.10.2</code>. Test an actual service on each network from the gateway and check the target firewalls first.</li>
+<li>Select 1–64 non-overlapping private IPv4 prefixes per grant, each between <code>/16</code> and <code>/32</code>. A single address means <code>/32</code>. Grant only the destinations needed. A default route alone cannot qualify an address as locally reachable.</li>
+</ul>
+<h2 id="2-select-addresses-and-devices">2. Select addresses and devices</h2>
+<p>In personal mode on the gateway, choose <strong>共享 → 家庭内网</strong> (Share → Home LAN), name the share, enter both destinations and select the approved devices. This grants access to hosts behind the gateway. The advanced point-to-subnet form shown below also exposes the gateway's virtual IP. Router users can <a href="openwrt.html">use LuCI directly</a>.</p>
+<pre><code class="language-text">172.24.10.0/24, 172.24.30.25/32
+</code></pre>
+<figure><img src="images/lan-routes.png" loading="lazy" alt="Two address ranges, the local route picker and advanced options" /></figure>
+<ol>
+<li>① Separate entries with commas or newlines. You can paste a single <code>AllowedIPs = …</code> line containing just the desired private destinations. Omit tunnel administration addresses, default routes and unrelated entries. Never paste a full configuration or a key.</li>
+<li>② <strong>从本机路由选择</strong> lists candidates by interface and next hop. For one host, narrow the selection to its <code>/32</code>.</li>
+<li>③ Leave advanced options closed for ordinary use. Select the recipient, save, review every egress interface, next hop and peer, then start the adapter. A grant spanning more specific routes can have several rows in the plan.</li>
+<li>When sharing with several devices in personal mode, each receives an independent grant. Edit or revoke one without changing the rest. Switch to advanced mode to change source, protocol or direction.</li>
+</ol>
+<h2 id="3-add-the-network-once">3. Add the network once</h2>
+<p>On the client open <strong>我的设备 → Gateway → 查看共享</strong> (My devices → Gateway → View shares). Add the network, then open its entry under <strong>本机入口</strong>. In advanced mode, find it under <strong>服务映射 → 我的访问</strong>.</p>
+<figure><img src="images/lan-lookup.png" loading="lazy" alt="Look up a remote host, copy the local access IP and review the adapter" /></figure>
+<ol>
+<li>① Select <strong>查询虚拟 IP</strong> and enter the original host address. ② Copy <strong>使用此 IP 访问</strong>. This is a local address calculation.</li>
+<li>③ Choose <strong>检查并启动</strong>, check each range and approve the system adapter prompt. See <a href="android.html">Android VPN setup</a> for phones. Start both endpoints.</li>
+<li>The first subnet in this example keeps its original addresses. Only <code>172.24.30.25</code> conflicts. Its local alias is <code>10.230.30.25</code>. For a service on port <code>8080</code>, open <code>http://10.230.30.25:8080/</code> on this client. Use the address shown on your device and keep the original port.</li>
+<li>Try a known service on each subnet. Verify that an excluded host is still outside this grant. After a Wi-Fi change you can stop the adapter, change just the conflicting alias and review again.</li>
+</ol>
+<h2 id="4-show-each-clients-virtual-ip-in-logs">4. Show each client's virtual IP in logs</h2>
+<p>By default, the LAN sees the gateway's address (SNAT). For per-device logging or access rules, open <strong>高级选项</strong> on the gateway in advanced mode. On an existing share use <strong>管理内网授权</strong>.</p>
+<figure><img src="images/lan-policy.png" loading="lazy" alt="Preserve the source, specify IP protocol numbers and control inbound initiation" /></figure>
+<ol>
+<li>① Choose <strong>保留源 IP</strong>. The destination sees the AwaConnect virtual IP of the client. Return traffic for that IP, for example <code>10.90.3.2/32</code>, must pass back through the AwaConnect gateway.</li>
+<li>When that gateway is already the target's default router, verify its route and forwarding rules. Otherwise add a static route to the router handling the replies. Set destination <code>10.90.3.2/32</code> and next hop to the directly reachable LAN IP of the AwaConnect gateway, here <code>172.24.10.1</code>. Repeat per client. The receiver's conflict alias is unrelated to this return route.</li>
+<li>② Select <strong>标准</strong> for common apps. ③ Under <strong>按协议号</strong>, for instance, <code>1,6,17,47</code> selects ICMP, TCP, UDP and GRE. The list <strong>replaces</strong> the standard selection. These are IP protocol numbers. HTTPS on TCP port <code>443</code> uses protocol <code>6</code>.</li>
+<li>④ By default the client initiates traffic and replies can return. Enable <strong>允许内网主动访问</strong> only when selected LAN hosts should initiate connections to the client. Check the client's firewall and service bindings too. This applies to every subnet in the grant.</li>
+</ol>
+<p>Standard mode handles TCP, UDP, ping and related ICMP errors for recent flows. A custom list accepts 1–32 numbers. <strong>全部</strong> covers 1–254. ICMP type and association checks still apply. Extra protocols need the original addresses and cannot be combined with receiver aliases. This feature carries IPv4 unicast. It does not extend layer 2, route IPv6 subnets or change the default route. Protocols with embedded addresses or special bidirectional requirements still depend on application and OS support.</p>
+<p><strong>Check the return path</strong> by opening an authorized service and checking the target's logs for the expected virtual IP. There is no automatic fallback to SNAT. If requests arrive without replies, examine return routing, upstream address translation and firewalls. If you cannot change the route, choose <strong>网关地址</strong> manually.</p>
+<h2 id="5-work-from-a-terminal">5. Work from a terminal</h2>
+<p>Run these commands on the Linux gateway. Set <code>laptop_id</code> to the verified full device ID of the paired client. The gateway is named <code>Gateway</code> in this example.</p>
+<pre><code class="language-sh">awaconnect lan-routes
+awaconnect publish-mesh --name Storage --allow &quot;$laptop_id&quot; --routes 172.24.10.0/24,172.24.30.25/32
+awaconnect network plan Storage
+awaconnect network up Storage
+</code></pre>
+<p>On the receiver run the following commands.</p>
+<pre><code class="language-sh">awaconnect use Gateway Storage
+awaconnect network ls
+awaconnect network lookup Storage 172.24.30.25
+awaconnect network plan Storage
+awaconnect network up Storage
+</code></pre>
+<p>To change the second alias only, run <code>awaconnect network down Storage</code> followed by <code>awaconnect network alias Storage next --subnet 172.24.30.25/32</code>. Review the plan again before starting. Use <code>auto</code> for automatic selection or <code>off</code> to restore the original range.</p>
+<p>On the gateway find the full service ID for one recipient in <code>data.services</code> from <code>awaconnect status</code> and set <code>share_id</code> to that value. The next example narrows the grant to one host, preserves the source and restricts protocols. Resolve conflicts and prepare the return path first.</p>
+<pre><code class="language-sh">awaconnect update-lan --id &quot;$share_id&quot; --routes 172.24.30.25/32 --preserve-source --protocols 1,6,17,47
+</code></pre>
+<p><code>update-lan</code> replaces the entire set of destinations and routing options for that grant. Omitted options return to their defaults. Add <code>--allow-inbound</code> only if LAN hosts should initiate traffic. A change closes that grant's sessions. Refresh the share list, add the revised share on the client and review both plans before restarting. Remove any manually added return routes when you revoke access.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<div class="matrix"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>First check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New share missing</td>
+<td>Both agent versions, selected recipient and refreshed catalog</td>
+</tr>
+<tr>
+<td>Gateway refuses to start</td>
+<td>Forwarding, TUN, nftables, explicit private routes, interfaces and next hops. Review again after a routing change</td>
+</tr>
+<tr>
+<td>Only one subnet fails</td>
+<td>Compare real address, local alias, next hop and target firewall for that range</td>
+</tr>
+<tr>
+<td>Small pings work, large transfers stall</td>
+<td>Check path MTU and related ICMP delivery. Adjust the link MTU if necessary</td>
+</tr>
+<tr>
+<td>Custom protocols rejected</td>
+<td>Preserve the source, remove alias dependencies, verify numbers and direction</td>
+</tr>
+<tr>
+<td>Adapter did not return after reboot</td>
+<td>Review and approve the new gateway plan. See <a href="openwrt.html">OpenWrt</a></td>
+</tr>
+</tbody>
+</table></div>
+</article><div class="pager"><div><small>Previous</small><a href="advanced-mode.html"><span>07</span>Advanced networks</a></div>
+<div><small>Next →</small><a href="command-line.html"><span>09</span>Command line</a></div></div>
+<footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Subnet-routing.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
+<aside aria-labelledby="contents"><div class="nav-label" id="contents">On this page</div><a href="#1-verify-the-gateway">1. Verify the gateway</a><a href="#2-select-addresses-and-devices">2. Select addresses and devices</a><a href="#3-add-the-network-once">3. Add the network once</a><a href="#4-show-each-clients-virtual-ip-in-logs">4. Show each client&#39;s virtual IP in logs</a><a href="#5-work-from-a-terminal">5. Work from a terminal</a><a href="#troubleshooting">Troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Subnet-routing.md">Markdown ↗</a></aside></div>
+<dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

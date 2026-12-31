@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html" aria-current="page"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 09</div>
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html"><span>09</span>命令行</a><a href="openwrt-zh-CN.html" aria-current="page"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 10</div>
 <h1>OpenWrt 路由器上的 LuCI 和独立 Web 控制台</h1><p>以家中的 NAS 为例。电脑或手机在外面时，只需访问 NAS 的一个应用。路由器一直开着，装好后台并与随身设备配对后，NAS 无需安装 AwaConnect。下文使用路由器 <code>10.42.0.15</code>、NAS <code>10.42.0.20:8080</code> 和访问端 <code>Laptop</code>，请替换为自己的实际地址和名称。<strong>先在家中验证，再换到外网。</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -59,6 +59,7 @@
 </tbody>
 </table></div>
 <p>两个界面共用专用用户 <code>awaconnect</code> 下的设备服务和 <code>/etc/awaconnect</code>。它们可以独立安装。只用 LuCI 管理日常共享，不需要下载 Web 控制台。独立控制台管理这一台路由器，整个中心的账号和审批仍在<a href="self-hosting-zh-CN.html">中心后台</a>。</p>
+<p>apk 合集和单架构程序归档都带有本页图解。在管理电脑上解压，打开 <code>docs/wiki/OpenWrt-zh-CN.md</code> 即可离线阅读。路由器只需安装选中的软件包。</p>
 <h2 id="1-选择并安装软件包">1. 选择并安装软件包</h2>
 <p>下图和命令在 OpenWrt 25.12.7 x86_64 虚拟机上核对。路由器使用纯 Rust 后台，无需安装 .NET。请先保留本地恢复方式。用管理员登录路由器，在终端检查实际 ABI、剩余空间和内存。</p>
 <pre><code class="language-sh">cat /etc/openwrt_release
@@ -90,7 +91,7 @@ free
 </table></div>
 <p>如果固件只有 <code>opkg</code> 或没有完全匹配的 ABI，请停止。不要强行安装其他架构的包。OpenWrt 使用的 <code>.apk</code> 只能在对应路由器上安装。LuCI 需要系统已有 <code>luci-base</code> 和 <code>rpcd</code>，建议用系统软件包管理器先装好 LuCI。Web 资源额外占约 5.1 MiB，另留出安装和升级空间。</p>
 <ol>
-<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.2-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.2-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
+<li>在管理电脑下载并<a href="updates-zh-CN.html">验签</a> <code>AwaConnect-0.2.3-openwrt-apk.tar.gz</code>，解压。选中匹配 ABI 目录里的 <code>awaconnect-0.2.3-r1.apk</code>、<code>noarch</code> 下需要的附加包和 <code>awaconnect-openwrt.pub</code>。三个包的版本与修订号必须一致。</li>
 <li>在路由器终端执行下列命令。保留该终端，将选中的文件放进打印出的临时目录。可以使用支持 SCP 的文件管理器，或在另一终端用 <code>scp -O 文件名 root@10.42.0.15:/tmp/awa.实际后缀/</code>。</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -108,7 +109,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>下例安装全部三个包。只需要其中一部分时，从第一行删去不需要的附加包，保留主包。第一步验证失败时不会安装。<code>--force-non-repository</code> 仅允许安装本地文件，验签仍然启用。</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.3-r1.apk ./luci-app-awaconnect-0.2.3-r1.apk ./awaconnect-web-0.2.3-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -148,6 +149,21 @@ apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&
 </code></pre>
 <figure><img src="images/luci-live-zh.png" loading="lazy" alt="直连状态、共享管理和 Web 控制台" /></figure>
 <p>① 显示当前连接及传输协议。空闲通道可能释放，访问时会重新建立。② 可再添加一项共享。③ <strong>取消共享</strong> 会撤销这项授权，已确认撤回的访问端入口会关闭。可以用它验证访问确实已停止。④ 获取独立控制台登录码。⑤ 关闭控制台，已有共享仍运行。</p>
+<h3 id="用-luci-共享多个网段">用 LuCI 共享多个网段</h3>
+<p>如果要访问整段设备，先确认 TUN、<code>ip-full</code>、nftables 和 IPv4 转发可用，路由器具有到达各段的明确路由。使用 v0.2.3 或更高版本的核心、LuCI 和接收端。普通端口共享无需这些网卡步骤。以下截图使用 LuCI 演示数据。</p>
+<figure><img src="images/luci-subnets-zh.png" loading="lazy" alt="在 LuCI 批量添加网段并选择来源策略" /></figure>
+<ol>
+<li>在「服务 → AwaConnect」点「共享内网网段」。① 输入多个私有网段或主机，或 ② 从路由器已知的路由里选择。只需单台设备就填 <code>/32</code>。</li>
+<li>核对授权设备、时长和服务名称。③ 默认内网看到路由器地址。选择保留源 IP 前，按<a href="subnet-routing-zh-CN.html">回程路由图解</a>检查客户端虚拟 IP 的返回路径。需要额外协议或内网主动发起时再单独打开。</li>
+<li>④ 点「核对共享」，检查摘要后点「保存并核对网卡」。保存授权和启动网卡分两步进行。</li>
+</ol>
+<figure><img src="images/luci-route-review-zh.png" loading="lazy" alt="核对每条网关出口、开机恢复和启动网卡" /></figure>
+<ol>
+<li>① 核对全部设备、真实目标、出口接口和下一跳。保留来源时核对 <code>returnRoute</code>。路由不完整、仅有默认路由或批准后下一跳改变时，请先调整路由再核对。</li>
+<li>② 默认只启动本次。需要重启后自动恢复时，先勾选设备服务的「开机自启」，再勾选「开机时启动此次核准的网卡」。这两项分别控制后台和网卡。</li>
+<li>③ 点「启动网卡」。接收端点「查看共享」，添加网络后「检查并启动」。用显示的访问 IP 打开目标应用。遇到地址冲突时，先看<a href="subnet-routing-zh-CN.html">地址查询示例</a>。</li>
+<li>「停止网卡」会移除这项开机批准，仍保留共享。「编辑网段」会中断这条授权并要求重新核对。接收端刷新后重新添加。取消共享会撤销此授权。</li>
+</ol>
 <h2 id="6-打开路由器自己的-web-控制台">6. 打开路由器自己的 Web 控制台</h2>
 <p>安装 <code>awaconnect-web</code> 后，在 LuCI 点 <strong>开启控制台</strong>。如果它提示加载资源，先停止再启动设备服务。开启后默认地址为路由器自己的 <code>127.0.0.1:18562</code>。这是回环地址，不能直接用路由器 LAN 地址从外面打开。</p>
 <figure><img src="images/luci-code-zh.png" loading="lazy" alt="转发命令、浏览器地址和登录码所在位置" /></figure>
@@ -204,8 +220,8 @@ awactl web-code
 </tbody>
 </table></div>
 <p>只用 SSH 时，<code>/etc/init.d/awaconnect enable</code> 设置开机自启，<code>start</code> 启动，<code>stop</code> 停止，<code>disable</code> 取消自启。把<a href="command-line-zh-CN.html">命令行教程</a>里的 <code>awaconnect</code> 换成 <code>awactl</code>，例如 <code>awactl pair</code>、<code>awactl watch</code> 和 <code>awactl network ls</code>。路由器上的网卡仍用管理员终端执行 <code>awa-network show</code> 核对完整计划，按<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">启动与固定批准</a>操作。</p>
-</article><div class="pager"><div><small>上一篇</small><a href="command-line-zh-CN.html"><span>08</span>命令行</a></div>
-<div><small>下一篇 →</small><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a></div></div>
+</article><div class="pager"><div><small>上一篇</small><a href="command-line-zh-CN.html"><span>09</span>命令行</a></div>
+<div><small>下一篇 →</small><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#1-选择并安装软件包">1. 选择并安装软件包</a><a href="#2-进入-luci启动并开启自启">2. 进入 LuCI，启动并开启自启</a><a href="#3-用手机扫码配对">3. 用手机扫码配对</a><a href="#4-只有连接受阻时才核对防火墙">4. 只有连接受阻时才核对防火墙</a><a href="#5-让外面的电脑访问-nas">5. 让外面的电脑访问 NAS</a><a href="#6-打开路由器自己的-web-控制台">6. 打开路由器自己的 Web 控制台</a><a href="#7-维护和排查">7. 维护和排查</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

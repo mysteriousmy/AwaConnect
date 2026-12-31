@@ -1,8 +1,8 @@
 ARG TARGETARCH
 FROM scratch AS payload-amd64
-ADD --unpack=true --checksum=sha256:5cea7b371b4bf20eeb670dc657f6249d64b48a83295c377b709a40947f130c36 https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.2/AwaConnect-0.2.2-linux-x64-server.tar.gz /download/
+ADD --unpack=true --checksum=sha256:844c2f5e43273182645dfba1bec98ce9cccd6586b8b29d81d43a2c98660fdb1f https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.3/AwaConnect-0.2.3-linux-x64-server.tar.gz /download/
 FROM scratch AS payload-arm64
-ADD --unpack=true --checksum=sha256:b028294e56aa466aec3f80378e28b15f8dc9cc0ed7772acd2a3bd376b413fc21 https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.2/AwaConnect-0.2.2-linux-arm64-server.tar.gz /download/
+ADD --unpack=true --checksum=sha256:046f4b814d0818f21cbb4171f245e8255f5360b525a46a8c2347c5e6f9234b34 https://github.com/mysteriousmy/AwaConnect/releases/download/v0.2.3/AwaConnect-0.2.3-linux-arm64-server.tar.gz /download/
 FROM payload-${TARGETARCH} AS payload
 FROM scratch AS empty
 WORKDIR /skeleton/state

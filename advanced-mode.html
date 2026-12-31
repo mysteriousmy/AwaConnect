@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="Chapters"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html" aria-current="page"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 07</div>
+<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html" aria-current="page"><span>07</span>Advanced networks</a><a href="subnet-routing.html"><span>08</span>Subnet routing</a><a href="command-line.html"><span>09</span>Command line</a><a href="openwrt.html"><span>10</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>11</span>Startup &amp; firewall</a><a href="updates.html"><span>12</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>13</span>Troubleshooting</a><a href="downloads.html"><span>14</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 07</div>
 <h1>Advanced mode, virtual networks and subnet routes</h1><p>Use this mode for guests, separate trust decisions, custom ports or virtual network rules. Switching the <strong>个人模式</strong> display setting changes the interface and preserves permissions. Switching the <strong>network</strong> changes the active identity and closes existing sessions.</p>
 <h2 id="1-invite-and-verify-a-guest">1. Invite and verify a guest</h2>
 <figure><img src="images/admin-advanced.png" loading="lazy" alt="Issue an invitation, monitor relay and manage the center" /></figure>
@@ -97,7 +97,9 @@
 <li><strong>Another subnet.</strong> If the PC has address <code>192.168.10.20</code>, first verify a specific route via <code>192.168.10.1</code> to <code>192.168.5.0/24</code>. Then share that subnet. A default route alone is insufficient. Destination firewalls still apply.</li>
 <li><strong>Scope.</strong> The personal LAN grant excludes services on the gateway itself. A two-device subnet grant in advanced mode also reaches the gateway's virtual address. On withdrawal, check that the route disappears.</li>
 </ul>
-<h3 id="when-home-and-work-both-use-1921681024">When home and work both use 192.168.1.0/24</h3>
+<h3 id="more-than-one-subnet-or-a-different-source-policy">More than one subnet or a different source policy</h3>
+<p>Select one or more private destinations, including individual <code>/32</code> addresses. Check each egress interface and next hop on the gateway. To log virtual client IPs, prepare an explicit return route and select <strong>保留源 IP</strong>. Custom IPv4 protocols and inbound initiation have separate controls. See <a href="subnet-routing.html">subnet routing and return paths</a> before enabling them.</p>
+<h3 id="when-both-lans-use-1921681024">When both LANs use 192.168.1.0/24</h3>
 <p>Update the receiving client to v0.2.2 or later to use <strong>查询虚拟 IP</strong> (look up a virtual IP). A gateway that already shares a subnet can stay on its existing version. The NAS and other LAN hosts need no AwaConnect installation. Back up the receiver's configuration before upgrading. Older clients may reject a saved alias.</p>
 <ol>
 <li>On the home gateway share the <strong>real</strong> LAN, <code>192.168.1.0/24</code>. Authorize only your computer or phone and start the gateway adapter. Use <code>192.168.1.20/32</code> if the NAS is the only destination you need.</li>
@@ -112,12 +114,12 @@
 <tr>
 <th>Destination</th>
 <th>Real address</th>
-<th>Enter at work</th>
+<th>Enter on the client</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Office device</td>
+<td>Local device</td>
 <td><code>192.168.1.20:8080</code></td>
 <td><code>192.168.1.20:8080</code></td>
 </tr>
@@ -178,7 +180,7 @@
 </table></div>
 <p>IPv6 and DNS settings remain unchanged. There is no kill switch. Disconnecting restores the original route. See the <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/verification/virtual-networks.en.md">route limits and commands</a> and <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md">adapter guide</a>.</p>
 </article><div class="pager"><div><small>Previous</small><a href="android.html"><span>06</span>Android walkthrough</a></div>
-<div><small>Next →</small><a href="command-line.html"><span>08</span>Command line</a></div></div>
+<div><small>Next →</small><a href="subnet-routing.html"><span>08</span>Subnet routing</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">On this page</div><a href="#1-invite-and-verify-a-guest">1. Invite and verify a guest</a><a href="#2-publish-or-connect-to-an-application">2. Publish or connect to an application</a><a href="#3-who-can-reach-whom-in-a-three-device-network">3. Who can reach whom in a three-device network?</a><a href="#4-reach-one-nas-or-another-private-subnet">4. Reach one NAS or another private subnet</a><a href="#5-dual-stack-discovery-and-exits">5. Dual stack, discovery and exits</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Advanced-mode.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

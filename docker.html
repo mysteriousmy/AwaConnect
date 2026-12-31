@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="Chapters"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html" aria-current="page"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 03</div>
+<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html" aria-current="page"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="subnet-routing.html"><span>08</span>Subnet routing</a><a href="command-line.html"><span>09</span>Command line</a><a href="openwrt.html"><span>10</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>11</span>Startup &amp; firewall</a><a href="updates.html"><span>12</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>13</span>Troubleshooting</a><a href="downloads.html"><span>14</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 03</div>
 <h1>Run the center in Docker</h1><p>One Linux x64 or ARM64 host can coordinate your home computer and phone. For a new installation, choose one path below. If you already have a center, skip to <strong>Upgrades</strong> and keep its original state.</p>
 <div class="matrix"><table>
 <thead>
@@ -259,14 +259,14 @@ docker compose logs --tail 50 center
 <p>Keep any other overlays you already use. Allow the selected UDP port in your host and cloud firewalls and keep the external and internal port numbers identical. To disable it, remove the overlay, recreate the container and remove the corresponding firewall rule.</p>
 <h2 id="7-docker-engine-only">7. Docker Engine only</h2>
 <p>From the extracted Linux archive use Bash to supply a temporary password for initialization. Create a separate device account after signing in.</p>
-<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.2.2 .
+<pre><code class="language-bash">docker build --network=none -t awaconnect-server:0.2.3 .
 docker volume create awa-state
 read -rsp 'Admin password (15-128 characters) ' AWA_ADMIN_PASSWORD
 echo
 export AWA_ADMIN_PASSWORD
 docker run --rm --network none -v awa-state:/state \
   -e AWA_HOST=connect.example.org -e AWA_ADMIN_PASSWORD \
-  awaconnect-server:0.2.2 bootstrap
+  awaconnect-server:0.2.3 bootstrap
 unset AWA_ADMIN_PASSWORD
 </code></pre>
 <p>After successful initialization, start the service. Standalone Docker defaults to no admin listener. These flags explicitly publish the console to loopback.</p>
@@ -277,7 +277,7 @@ unset AWA_ADMIN_PASSWORD
   -p 7443:7443/tcp -p 7443:7443/udp -p 7444:7444/udp \
   -p 127.0.0.1:7450:7450/tcp \
   -e AWA_ADMIN_BRIDGE=true -e AWA_ADMIN_PORT=7450 \
-  awaconnect-server:0.2.2
+  awaconnect-server:0.2.3
 docker exec awa-center /opt/awaconnect/awaconnect-server health
 </code></pre>
 <h2 id="8-upgrades-and-troubleshooting">8. Upgrades and troubleshooting</h2>

@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html" aria-current="page"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 10</div>
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html"><span>09</span>命令行</a><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html" aria-current="page"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 11</div>
 <h1>开机运行、登录自启与永久防火墙规则</h1><p><strong>想让家里电脑重启后也能从外面连上，就安装系统服务。</strong> 只想登录桌面后自动打开 AwaConnect，选「登录自启」。平时关掉界面，独立后台仍可维持连接。电脑睡眠、断电或磁盘还未解锁时，请先解决机器本身的可用性。</p>
 <div><figure><div class="screen wide"><img src="images/startup-settings.png" loading="lazy" alt="设置中依次提供系统服务、登录自启和入站防火墙" /><i class="pin" aria-hidden="true" style="left:89%;top:22.8%;width:6%;height:6.3%"><b>1</b></i><i class="pin" aria-hidden="true" style="left:89%;top:32.5%;width:6%;height:6.3%"><b>2</b></i><i class="pin" aria-hidden="true" style="left:89%;top:42.2%;width:6%;height:6.3%"><b>3</b></i></div></figure>
 </div>
@@ -55,15 +55,15 @@
 </tr>
 <tr>
 <td>Debian / Ubuntu</td>
-<td>从下载目录运行 <code>sudo apt install ./AwaConnect-0.2.2-linux-x64.deb</code>。</td>
+<td>从下载目录运行 <code>sudo apt install ./AwaConnect-0.2.3-linux-x64.deb</code>。</td>
 </tr>
 <tr>
 <td>Arch Linux</td>
-<td>运行 <code>sudo pacman -U ./awaconnect-bin-0.2.2-1-x86_64.pkg.tar.zst</code>。</td>
+<td>运行 <code>sudo pacman -U ./awaconnect-bin-0.2.3-1-x86_64.pkg.tar.zst</code>。</td>
 </tr>
 <tr>
 <td>AppImage</td>
-<td>先 <code>chmod +x AwaConnect-0.2.2-linux-x64.AppImage</code>，再运行 <code>./AwaConnect-0.2.2-linux-x64.AppImage</code>。追加 <code>cli system</code> 可查看后台状态。</td>
+<td>先 <code>chmod +x AwaConnect-0.2.3-linux-x64.AppImage</code>，再运行 <code>./AwaConnect-0.2.3-linux-x64.AppImage</code>。追加 <code>cli system</code> 可查看后台状态。</td>
 </tr>
 </tbody>
 </table></div>
@@ -134,8 +134,8 @@ awaconnect-server firewall allow --data ./data
 </code></pre>
 <p>用 <code>awaconnect-server firewall remove --data ./data</code> 移除中心规则。OpenWrt 的「开机启动」勾选框、LAN/WAN 永久规则及删除步骤见 <a href="openwrt-zh-CN.html">LuCI 与 Web 控制台图解</a>。</p>
 <p>升级桌面后查看 <code>awaconnect service status</code>，如提示路径或版本已变，重新安装服务。停止和启动分别使用 <code>awaconnect service stop</code> 与 <code>awaconnect service start</code>。移除前先停用登录自启、清理不再使用的规则，再运行 <code>awaconnect service uninstall</code>。这会中断由服务维持的连接，保留本机身份和配对。</p>
-</article><div class="pager"><div><small>上一篇</small><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a></div>
-<div><small>下一篇 →</small><a href="updates-zh-CN.html"><span>11</span>主题与更新</a></div></div>
+</article><div class="pager"><div><small>上一篇</small><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a></div>
+<div><small>下一篇 →</small><a href="updates-zh-CN.html"><span>12</span>主题与更新</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#安装到固定位置">安装到固定位置</a><a href="#让家中主机开机就绪">让家中主机开机就绪</a><a href="#只想在登录时启动">只想在登录时启动</a><a href="#只放行需要的入站连接">只放行需要的入站连接</a><a href="#中心路由器和卸载">中心、路由器和卸载</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/System-service-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

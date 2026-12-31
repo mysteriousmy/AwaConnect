@@ -29,17 +29,22 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="Chapters"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html" aria-current="page"><span>08</span>Command line</a><a href="openwrt.html"><span>09</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 08</div>
-<h1>Pair, stream and manage networks from a terminal</h1><p><a href="android.html">Android walkthrough →</a></p><p>You can use a headless computer with an Android phone, or run the CLI on both computers. This guide calls the home computer <code>Alpha</code> and the device accessing it <code>Bravo</code>. The screenshots use temporary v0.2.1 test profiles. Use your own device names, pairing codes and fingerprints.</p>
+<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="subnet-routing.html"><span>08</span>Subnet routing</a><a href="command-line.html" aria-current="page"><span>09</span>Command line</a><a href="openwrt.html"><span>10</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>11</span>Startup &amp; firewall</a><a href="updates.html"><span>12</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>13</span>Troubleshooting</a><a href="downloads.html"><span>14</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 09</div>
+<h1>Pair, stream and manage networks from a terminal</h1><p><a href="android.html">Android walkthrough →</a></p><p>You can use a headless computer with an Android phone, or run the CLI on both computers. This guide calls the home computer <code>Alpha</code> and the device accessing it <code>Bravo</code>. The screenshots use temporary profiles. The multi-subnet menu shows v0.2.3. Use your own device names, pairing codes and fingerprints.</p>
 <h2 id="-open-the-menu">① Open the menu</h2>
 <p><a href="downloads.html">Download the CLI archive</a> for the OS and CPU. Extract to a permanent directory. Run <code>./awaconnect</code> on Linux and macOS, or <code>.\awaconnect.exe</code> in Windows PowerShell. Desktop archives include the executable in <code>agent/</code> or <code>AwaConnect.app/Contents/Helpers/</code> on macOS. The examples assume its directory is on PATH. On <a href="openwrt.html">OpenWrt</a>, use <code>awactl</code> and let procd manage the service.</p>
 <pre><code class="language-bash">awaconnect start --name Alpha
 awaconnect
 </code></pre>
+<p>In Windows PowerShell, run this from the directory containing <code>awaconnect.exe</code> to start the agent and print its version. The agent keeps running when the command returns.</p>
+<pre><code class="language-powershell">$agent = .\awaconnect.exe start --json | ConvertFrom-Json
+$agent.data.version
+</code></pre>
 <div><figure><div class="screen wide terminal"><img src="images/cli-menu.png" loading="lazy" alt="① Select Pair &amp; sign in with the arrow keys, then press Enter" /><i class="pin" aria-hidden="true" style="left:4.5%;top:39.7%;width:42.5%;height:5.5%"><b>1</b></i></div></figure>
 </div>
 <p>You can also open the menu first and accept the prompt to start the service. <code>--name</code> applies on first initialization. Use ↑ and ↓ to move, Enter to select, and Esc or <code>q</code> to go back. Leaving the menu or closing the desktop window keeps the service running. <code>awaconnect stop</code> interrupts connections. Use the same OS account and data directory to mix CLI and desktop.</p>
+<p>The arrow keys work in both of Alacritty's cursor modes. Use <code>j</code> / <code>k</code> or Tab / Shift+Tab to move down or up, Home / End to jump to the first or last entry, and Page Up / Page Down to move a page. Digits select a row. Press <code>0</code> for the tenth item.</p>
 <ul>
 <li><strong>Have a center account?</strong> Skip to “Approve a computer from a phone” below.</li>
 <li><strong>Pairing independently?</strong> Choose <strong>配对与账号 → 生成邀请二维码</strong> or leave the menu and run <code>awaconnect pair</code>. Follow either ② or ③ to finish pairing.</li>
@@ -84,7 +89,10 @@ awaconnect use Alpha Moonlight
 <li><strong>Reconnect</strong> with <code>use</code>. If the host disables and re-enables the same grant, previously enabled ports can recover automatically. A listener you paused requires confirmation or <code>awaconnect use Alpha Moonlight --resume</code>. Review any replacement grant separately.</li>
 <li><strong>Withdraw access</strong> on Alpha with <code>awaconnect unshare Moonlight</code>. To remove just the local entry, use <code>awaconnect close Moonlight</code> on Bravo.</li>
 </ul>
+<h3 id="prefer-the-same-port-for-a-custom-tcp-or-udp-service">Prefer the same port for a custom TCP or UDP service</h3>
+<p>Select <strong>Share an app → TCP / UDP → Prefer same port</strong> or run <code>awaconnect share tcp://127.0.0.1:8123 --to Bravo --name Lab --same-port</code> on Alpha. On Bravo, run <code>awaconnect use Alpha Lab</code>. Bravo tries port 8123 first. If the port is busy, use the listening address printed by Bravo.</p>
 <h2 id="-see-which-device-is-using-the-link">⑤ See which device is using the link</h2>
+<p><strong>Connect to a device</strong> and <code>awaconnect ls Alpha</code> show the route used for the catalog request. If an app is already sending data, <strong>Active streams</strong> shows its route separately. For example, a fresh catalog request can use direct QUIC while an existing stream continues over an HTTP/2 relay.</p>
 <pre><code class="language-bash">awaconnect watch
 awaconnect watch Alpha
 awaconnect watch Alpha --interval 2 --count 6 --json
@@ -104,24 +112,43 @@ awaconnect network ls
 </div>
 <p>Test with the peer's virtual IP. Use <code>awaconnect network down Home</code> to disconnect while keeping the configuration. For ambiguous names use a unique ID prefix. On OpenWrt use <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">the router's separate administrator review</a>.</p>
 <h3 id="use-a-remote-lan-that-overlaps-your-own">Use a remote LAN that overlaps your own</h3>
+<p><strong>From the menu</strong></p>
+<ol>
+<li>On a Linux or OpenWrt gateway, choose <strong>Virtual networks → Share a LAN host or subnet</strong>. Pick a trusted device, enter an address and name, choose a duration and confirm. Entering <code>192.168.1.20</code> grants access to one NAS. Entering <code>192.168.1.0/24</code> grants access to the entire subnet.</li>
+<li>On the receiver, use <strong>Connect to a device</strong> to add the shared network. Open <strong>Virtual networks</strong>, select it and choose <strong>Look up IP</strong>. A single-host grant shows the local IP immediately. For a subnet, enter the remote host's real IP.</li>
+<li>Review and start the adapter at each end. To switch prefixes later, disconnect that network on the receiver, choose <strong>Change prefix</strong>, then review and start it again.</li>
+</ol>
+<p><strong>From the command line</strong></p>
+<p>For a single-host grant named <code>NAS</code>, run <code>awaconnect network lookup NAS</code> without an address.</p>
 <p>If <code>Gateway</code> already shares a subnet called <code>Servers</code>, run these commands on the receiver. The initial import avoids detected conflicts. Use v0.2.2 or later on the receiver.</p>
 <pre><code class="language-sh">awaconnect use Gateway Servers
 awaconnect network lookup Servers 192.168.1.20
 awaconnect network plan Servers
 awaconnect network up Servers
 </code></pre>
-<p>If <code>lookup</code> prints <code>10.230.1.20</code>, use it for the home device. The office device still uses <code>192.168.1.20</code>. Lookup is a local calculation and cannot confirm reachability. To pin a prefix, stop this link, run <code>awaconnect network alias Servers 10.240.1.0/24</code>, review and start again. Replace the prefix with <code>auto</code> to choose or keep a usable alias, <code>next</code> to pick another one or <code>off</code> to restore the original when free. See the <a href="advanced-mode.html">illustrated subnet guide</a>.</p>
+<p>If <code>lookup</code> prints <code>10.230.1.20</code>, use it for the home device. The local device still uses <code>192.168.1.20</code>. Lookup is a local calculation and cannot confirm reachability. To pin a prefix, stop this link, run <code>awaconnect network alias Servers 10.240.1.0/24</code>, review and start again. Replace the prefix with <code>auto</code> to choose or keep a usable alias, <code>next</code> to pick another one or <code>off</code> to restore the original when free. See the <a href="advanced-mode.html">illustrated subnet guide</a>.</p>
+<h3 id="share-multiple-subnets">Share multiple subnets</h3>
+<p>Run <code>awaconnect</code> on the Linux or OpenWrt gateway. Choose <strong>Virtual networks → Share a LAN host or subnet</strong>, select the receiver and choose <strong>Pick local routes</strong>.</p>
+<div><figure><div class="screen wide terminal"><img src="images/cli-subnets.png" loading="lazy" alt="⑦ Toggle each required route. ⑧ Check the count and finish." /><i class="pin" aria-hidden="true" style="left:11.7%;top:32.2%;width:43.4%;height:18.2%"><b>7</b></i><i class="pin" aria-hidden="true" style="left:2.3%;top:22.5%;width:31.1%;height:9.4%"><b>8</b></i></div></figure>
+</div>
+<ol>
+<li>⑦ Move with ↑ and ↓. Press Enter to toggle a row. Both <code>[x]</code> marks here grant access to entire <code>/24</code> ranges. For a single host, choose <strong>Enter addresses</strong> and enter just its IP.</li>
+<li>⑧ Press <code>1</code> to highlight <strong>Done</strong>. Check the count in parentheses, press Enter, give the network a name and set its expiry. Leave SNAT selected for everyday use. Review the device and destinations, then confirm.</li>
+<li>Add the share once under <strong>Connect to a device</strong> on the receiver. Review and start the network on both ends. Choose <strong>Look up IP</strong> and pick an original range. To change the grant on the gateway, select <strong>Edit LAN access</strong>. Add the updated network again on the receiver.</li>
+</ol>
+<p>On the gateway, use <code>awaconnect lan-routes</code> to list candidates and <code>publish-mesh --routes</code> to grant a list in one step. On the receiver use <code>network lookup</code> for each host. To change just one alias specify <code>network alias NAME next --subnet ORIGINAL_CIDR</code> while stopped. <a href="subnet-routing.html">Full commands, source preservation and editing a grant</a>.</p>
 <h2 id="approve-a-computer-from-a-phone">Approve a computer from a phone</h2>
 <p>Run <code>awaconnect auth login.png</code> on the new computer. Verify the center, type <code>yes</code> and enter the device account password. An administrator approves the first device and can make it a manager. For subsequent computers, run <code>awaconnect qr approval --png request.png</code> after sign-in and <a href="personal-mode.html">scan the approval QR on the managing phone</a>. Alternatively, run <code>awaconnect approve Bravo</code> on a managing computer and enter the eight decimal digits shown on the new device. App permissions are separate.</p>
 <h2 id="updates-and-troubleshooting">Updates and troubleshooting</h2>
 <ul>
 <li><code>awaconnect update --check</code> shows the latest stable changes. With a newer version, <code>awaconnect update</code> offers a download. <a href="updates.html">Verify the signature</a> before replacing files.</li>
+<li>If <code>awaconnect start</code> fails with a long custom <code>--data</code> path on Linux or macOS, run <code>awaconnect run</code> in the foreground with the same path to read the error. Leave room for <code>control.sock</code> under the system’s Unix socket path limit. For a new profile, choose a short, private directory.</li>
 <li><code>active_invite</code> means an invitation is still valid. Use <code>pair-wait</code> or revoke it with <code>cancel-pair</code>. For <code>no_candidates</code>, run <code>awaconnect diagnose</code> and try a shared trusted LAN.</li>
 <li>With a center or coordination-capable helper, <code>awaconnect paths --traversal-retries 2</code> sets the extra attempts from 0 to 4. Inspect the latest traversal with <code>awaconnect nat --json</code>.</li>
 <li><code>awaconnect -h</code> lists shortcuts, <code>awaconnect --help</code> shows everything. See <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/cli.md">advanced commands and scripting</a> and <a href="system-service.html">startup, services and firewall</a>.</li>
 </ul>
-</article><div class="pager"><div><small>Previous</small><a href="advanced-mode.html"><span>07</span>Advanced networks</a></div>
-<div><small>Next →</small><a href="openwrt.html"><span>09</span>OpenWrt</a></div></div>
+</article><div class="pager"><div><small>Previous</small><a href="subnet-routing.html"><span>08</span>Subnet routing</a></div>
+<div><small>Next →</small><a href="openwrt.html"><span>10</span>OpenWrt</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">On this page</div><a href="#-open-the-menu">① Open the menu</a><a href="#-send-a-request-directly">② Send a request directly</a><a href="#-return-a-reply-qr-on-ipv4">③ Return a reply QR on IPv4</a><a href="#-grant-moonlight-access-only-to-bravo">④ Grant Moonlight access only to Bravo</a><a href="#-see-which-device-is-using-the-link">⑤ See which device is using the link</a><a href="#-start-an-existing-virtual-network">⑥ Start an existing virtual network</a><a href="#approve-a-computer-from-a-phone">Approve a computer from a phone</a><a href="#updates-and-troubleshooting">Updates and troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Command-line.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>

@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads-zh-CN.html">下载</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="手册章节"><input type="search" aria-label="搜索手册" placeholder="搜索手册">
-<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="command-line-zh-CN.html"><span>08</span>命令行</a><a href="openwrt-zh-CN.html"><span>09</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a><a href="updates-zh-CN.html" aria-current="page"><span>11</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a><a href="downloads-zh-CN.html"><span>13</span>下载与校验</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 11</div>
+<div id="links"><div class="nav-label">使用指南</div><a href="index-zh-CN.html"><span>00</span>使用手册</a><div class="nav-label">连接设备</div><a href="first-connection-zh-CN.html"><span>01</span>扫码配对</a><a href="self-hosting-zh-CN.html"><span>02</span>部署中心</a><a href="docker-zh-CN.html"><span>03</span>Docker 部署</a><a href="personal-mode-zh-CN.html"><span>04</span>个人模式</a><div class="nav-label">实际使用</div><a href="remote-access-zh-CN.html"><span>05</span>串流与远程访问</a><a href="android-zh-CN.html"><span>06</span>安卓手机实操</a><a href="advanced-mode-zh-CN.html"><span>07</span>高级模式与组网</a><a href="subnet-routing-zh-CN.html"><span>08</span>多网段与回程路由</a><a href="command-line-zh-CN.html"><span>09</span>命令行</a><a href="openwrt-zh-CN.html"><span>10</span>OpenWrt</a><div class="nav-label">日常维护</div><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a><a href="updates-zh-CN.html" aria-current="page"><span>12</span>主题与更新</a><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a><a href="downloads-zh-CN.html"><span>14</span>下载与校验</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 12</div>
 <h1>主题、更新、签名校验和恢复</h1><h2 id="更换主题">更换主题</h2>
 <figure><img src="images/appearance.png" loading="lazy" alt="深色模式、强调色和减少动效" /></figure>
 <p>打开「设置」或「偏好设置」，找到「外观」。<strong>① 深色模式</strong> 切深浅，<strong>②</strong> 选主题颜色，<strong>③ 减少动效</strong> 可跳过网络切换动画等效果。偏好保存在本机，不影响连接和授权。</p>
@@ -41,10 +41,10 @@
 <p><a href="command-line-zh-CN.html">终端菜单和持续监测</a>沿用后台的自动检查开关和每日限制。使用 <code>awaconnect preferences --auto-update false</code> 关闭自动检查，仍可主动运行 <code>update</code>、<code>updates</code> 和 <code>download</code>。命令行不会自动安装或重启服务。</p>
 <p>在 Arch 上可以使用 <code>--target linux-x64.pkg.tar.zst</code> 或 <code>--target linux-arm64.pkg.tar.zst</code>。从使用旧文件名的版本升级时，如果界面没有匹配的下载链接，请使用<a href="downloads-zh-CN.html">下载页</a>。</p>
 <h2 id="验证发布者">验证发布者</h2>
-<p>通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.2 的发行公钥文件 SHA-256 为 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>。准备原文件名的归档、同名加 <code>.minisig</code> 的签名文件和已核实的 <code>awaconnect.pub</code>。</p>
+<p>通过另一条可信渠道核对公钥。若下载站本身失陷，站上的公钥和摘要可能一起被换掉。v0.2.3 的发行公钥文件 SHA-256 为 <code>8c1ea96b28e5ddbd5919090c16ea06a7909f8b0a6343bcaa9d41492fa0ac50f6</code>。准备原文件名的归档、同名加 <code>.minisig</code> 的签名文件和已核实的 <code>awaconnect.pub</code>。</p>
 <p>请使用支持 SLH-DSA 的 Minisign 2（本版使用 2.0.1）。用 <code>-x</code> 明确指定下载的签名文件。</p>
 <pre><code class="language-bash">sha256sum awaconnect.pub
-file=AwaConnect-0.2.2-linux-x64-cli.tar.gz
+file=AwaConnect-0.2.3-linux-x64-cli.tar.gz
 minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quot;
 </code></pre>
 <p>核对签名注释中的文件名和期望版本。需要抵御降级时用<a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/release.md">带状态的发行校验器</a>。正式渠道清单序号为 102，自签发起有效期 90 天。过期时检查有没有更新的已验证版本。</p>
@@ -56,6 +56,8 @@ minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quo
 <li>新目录安装，旧目录保留到核对完成。使用<strong>原账号和原数据目录</strong>启动。打开界面，确认版本、设备指纹、中心指纹，然后实际访问一次应用。</li>
 <li>失败时先停新服务，再恢复配套的旧程序和备份。不要同时运行两个持有相同身份的实例。「重置本机数据」会清除本机两套身份，中心的旧记录仍需单独撤销。</li>
 </ol>
+<h3 id="网关升级到-v023">网关升级到 v0.2.3</h3>
+<p>同时更新网关核心、已安装的 LuCI 或 Web 附加包以及接收端，再启用多网段或保留来源。原有普通单网段共享仍可用。请重新检查网关的出口接口和下一跳，开机启动批准也要重新核准。回退时请配套恢复备份。<a href="subnet-routing-zh-CN.html">多网段图解</a></p>
 <h2 id="平台限制">平台限制</h2>
 <ul>
 <li><strong>Linux</strong> 桌面和 CLI 目标为 glibc 2.27。Ubuntu 18.04 已做界面和服务启动检查，部分 ARM64 验证使用模拟环境。图形程序仍需合适的显示库、字体和 CPU。Linux 中心使用静态 musl 构建。</li>
@@ -65,8 +67,8 @@ minisign -V -H -p awaconnect.pub -m &quot;$file&quot; -x &quot;$file.minisig&quo
 <li><strong>Android</strong> 的包名为 <code>org.awaconnect.client</code>。核对签名后覆盖安装。如系统提示签名不一致，请停止安装并核实下载来源。卸载会删除本机设备身份。</li>
 <li>优先使用仍有安全更新的系统。兼容旧系统无法补上系统本身缺失的安全修复。</li>
 </ul>
-</article><div class="pager"><div><small>上一篇</small><a href="system-service-zh-CN.html"><span>10</span>启动与防火墙</a></div>
-<div><small>下一篇 →</small><a href="troubleshooting-zh-CN.html"><span>12</span>常见问题</a></div></div>
+</article><div class="pager"><div><small>上一篇</small><a href="system-service-zh-CN.html"><span>11</span>启动与防火墙</a></div>
+<div><small>下一篇 →</small><a href="troubleshooting-zh-CN.html"><span>13</span>常见问题</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Updates-zh-CN.md">查看原文 ↗</a><a href="#">回到顶部 ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">本页目录</div><a href="#更换主题">更换主题</a><a href="#检查新版">检查新版</a><a href="#验证发布者">验证发布者</a><a href="#升级时保留身份">升级时保留身份</a><a href="#平台限制">平台限制</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/Updates-zh-CN.md">Markdown ↗</a></aside></div>
 <dialog aria-label="截图"><button id="close" aria-label="关闭">×</button><img alt=""></dialog></body></html>

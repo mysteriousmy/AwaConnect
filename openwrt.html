@@ -29,8 +29,8 @@
 <a class="repo" href="https://github.com/mysteriousmy/AwaConnect">GitHub ↗</a><a class="get" href="downloads.html">Download</a>
 </div></header>
 <div class="shell"><nav id="topics" aria-label="Chapters"><input type="search" aria-label="Search topics" placeholder="Search topics">
-<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="command-line.html"><span>08</span>Command line</a><a href="openwrt.html" aria-current="page"><span>09</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>10</span>Startup &amp; firewall</a><a href="updates.html"><span>11</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>12</span>Troubleshooting</a><a href="downloads.html"><span>13</span>Downloads</a></div><div class="results" hidden></div></nav>
-<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.2 <span>/</span> 09</div>
+<div id="links"><div class="nav-label">Guide</div><a href="guide.html"><span>00</span>Overview</a><div class="nav-label">Connect</div><a href="first-connection.html"><span>01</span>Scan &amp; pair</a><a href="self-hosting.html"><span>02</span>Install the center</a><a href="docker.html"><span>03</span>Docker &amp; Compose</a><a href="personal-mode.html"><span>04</span>Personal mode</a><div class="nav-label">Workflows</div><a href="remote-access.html"><span>05</span>Streaming &amp; remote apps</a><a href="android.html"><span>06</span>Android walkthrough</a><a href="advanced-mode.html"><span>07</span>Advanced networks</a><a href="subnet-routing.html"><span>08</span>Subnet routing</a><a href="command-line.html"><span>09</span>Command line</a><a href="openwrt.html" aria-current="page"><span>10</span>OpenWrt</a><div class="nav-label">Maintain</div><a href="system-service.html"><span>11</span>Startup &amp; firewall</a><a href="updates.html"><span>12</span>Themes &amp; updates</a><a href="troubleshooting.html"><span>13</span>Troubleshooting</a><a href="downloads.html"><span>14</span>Downloads</a></div><div class="results" hidden></div></nav>
+<main id="chapter" tabindex="-1"><article><div class="eyebrow"><i></i> AwaConnect <span>/</span> v0.2.3 <span>/</span> 10</div>
 <h1>Use LuCI and the local web console on OpenWrt</h1><p>You can share one application on a home NAS through the router. The NAS does not need AwaConnect. This walkthrough uses a router at <code>10.42.0.15</code>, a NAS listening on <code>10.42.0.20:8080</code> and a remote client named <code>Laptop</code>. Substitute your own addresses and names. <strong>Test at home before switching to an outside network.</strong></p>
 <div class="matrix"><table>
 <thead>
@@ -59,6 +59,7 @@
 </tbody>
 </table></div>
 <p>The optional interfaces share the same service, running as <code>awaconnect</code> with data in <code>/etc/awaconnect</code>. You can install either or both. The web console manages this router. Use the <a href="self-hosting.html">center dashboard</a> to manage accounts and approvals across devices.</p>
+<p>Both the apk bundle and the standalone agent archive include this guide with screenshots. Extract the archive on your computer and open <code>docs/wiki/OpenWrt.md</code>. Only install the packages you need on the router.</p>
 <h2 id="1-pick-and-install-packages">1. Pick and install packages</h2>
 <p>The screenshots and commands below were checked in an OpenWrt 25.12.7 x86_64 virtual machine. The agent runs in Rust without a .NET runtime. Keep a local recovery path available. As an administrator, check the exact package architecture, writable storage and memory on the router.</p>
 <pre><code class="language-sh">cat /etc/openwrt_release
@@ -90,7 +91,7 @@ free
 </table></div>
 <p>Stop if the firmware only has <code>opkg</code> or there is no exact match. Do not override the architecture. The APK files in the OpenWrt bundle are for routers. Install LuCI from your firmware feed first if needed. The add-on requires <code>luci-base</code> and <code>rpcd</code>. Web assets take about 5.1 MiB before filesystem overhead. Allow extra space for installation and upgrades.</p>
 <ol>
-<li><a href="updates.html">Verify</a> <code>AwaConnect-0.2.2-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.2.2-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
+<li><a href="updates.html">Verify</a> <code>AwaConnect-0.2.3-openwrt-apk.tar.gz</code> and extract it on your computer. Pick <code>awaconnect-0.2.3-r1.apk</code> from the matching ABI directory, the desired add-ons from <code>noarch</code>, and <code>awaconnect-openwrt.pub</code>. All packages must share the same version and revision.</li>
 <li>Run these commands on the router. Keep this shell open. Transfer your selection into the printed directory, for example with an SCP client or <code>scp -O filename root@10.42.0.15:/tmp/awa.actualsuffix/</code> in another terminal.</li>
 </ol>
 <pre><code class="language-sh">umask 077
@@ -108,7 +109,7 @@ sha256sum keys/awaconnect-openwrt.pub
 <ol start="4">
 <li>This installs all three components. Omit unwanted add-on filenames on the first line. The core package is required. Installation proceeds only after verification succeeds. The local package flag retains signature checking.</li>
 </ol>
-<pre><code class="language-sh">set -- ./awaconnect-0.2.2-r1.apk ./luci-app-awaconnect-0.2.2-r1.apk ./awaconnect-web-0.2.2-r1.apk
+<pre><code class="language-sh">set -- ./awaconnect-0.2.3-r1.apk ./luci-app-awaconnect-0.2.3-r1.apk ./awaconnect-web-0.2.3-r1.apk
 apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&amp;
   apk --keys-dir &quot;$stage/keys&quot; --no-network --force-non-repository add &quot;$@&quot;
 </code></pre>
@@ -148,6 +149,21 @@ apk --keys-dir &quot;$stage/keys&quot; --no-network verify &quot;$@&quot; &amp;&
 </code></pre>
 <figure><img src="images/luci-live.png" loading="lazy" alt="Current connection, share controls and web login actions" /></figure>
 <p>① Check the live state and transport. Idle connections may be released and reopened on demand. ② Add another application. ③ <strong>Remove share</strong> revokes the grant. Once the recipient confirms withdrawal its local entry point closes. Try the address again to check. ④ Get a web login code. ⑤ Turn off the web console while keeping your shares available.</p>
+<h3 id="share-subnets-in-luci">Share subnets in LuCI</h3>
+<p>For a routed LAN, check TUN, <code>ip-full</code>, nftables, IPv4 forwarding and a specific route to each destination. Use v0.2.3 or later on the router, LuCI and the receiver. Single-port shares do not need these adapter steps. The LuCI screenshots below use demonstration data.</p>
+<figure><img src="images/luci-subnets.png" loading="lazy" alt="Add private destinations in LuCI and select a source policy" /></figure>
+<ol>
+<li>In <strong>Services → AwaConnect</strong> select <strong>Share subnets</strong>. ① Enter private subnets or individual addresses or ② select known routes. Use <code>/32</code> for a single host.</li>
+<li>Check the recipient, duration and share name. ③ The LAN normally sees the router address. Before preserving the source, <a href="subnet-routing.html">check the return path</a> to the client's virtual IP. Select extra protocols and LAN initiation separately if needed.</li>
+<li>④ Choose <strong>Review</strong>, verify the summary and select <strong>Save and review adapter</strong>. Saving a grant and starting its adapter are separate steps.</li>
+</ol>
+<figure><img src="images/luci-route-review.png" loading="lazy" alt="Check interfaces and next hops, optionally restore at boot and start the adapter" /></figure>
+<ol>
+<li>① Check all devices, real destinations, outgoing interfaces and next hops. For native source addresses, verify <code>returnRoute</code>. A missing route, a default route alone or a changed next hop requires a new review after correcting the route.</li>
+<li>② For a one-time start leave the box clear. To restore it after reboot, first enable <strong>Start on boot</strong> for the device service, then <strong>Start this approved adapter on boot</strong>. Each has its own approval.</li>
+<li>③ Select <strong>Start adapter</strong>. On the client, open the router's shares, add this network and start its adapter. Open the service at the displayed address. For conflicts see <a href="subnet-routing.html">address lookup</a>.</li>
+<li><strong>Stop adapter</strong> removes this startup approval and keeps the share. <strong>Edit subnets</strong> disconnects this grant and requires another review. Refresh the client and add the revised network again. Remove the share to revoke access.</li>
+</ol>
 <h2 id="6-use-the-routers-web-console">6. Use the router's web console</h2>
 <p>Install <code>awaconnect-web</code> and select <strong>Enable console</strong> in LuCI. If prompted, stop and start the device service to load the assets. By default the console listens on the router's loopback address <code>127.0.0.1:18562</code>. Browsing to the LAN address on that port will not work.</p>
 <figure><img src="images/luci-code.png" loading="lazy" alt="SSH command, computer-side URL and masked login code" /></figure>
@@ -204,8 +220,8 @@ awactl web-code
 </tbody>
 </table></div>
 <p>For an SSH-only setup run <code>/etc/init.d/awaconnect enable</code> to enable autostart. Substitute <code>start</code>, <code>stop</code> or <code>disable</code> to start now, stop now or disable autostart. In the <a href="command-line.html">CLI recipes</a> replace <code>awaconnect</code> with <code>awactl</code>, for example <code>awactl pair</code>, <code>awactl watch</code> and <code>awactl network ls</code>. For a router adapter use the administrator's <code>awa-network show</code> review and <a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/network.md#openwrt-%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%90%AF%E5%8A%A8%E5%92%8C%E5%BC%80%E6%9C%BA%E6%81%A2%E5%A4%8D">OpenWrt approval steps</a>.</p>
-</article><div class="pager"><div><small>Previous</small><a href="command-line.html"><span>08</span>Command line</a></div>
-<div><small>Next →</small><a href="system-service.html"><span>10</span>Startup &amp; firewall</a></div></div>
+</article><div class="pager"><div><small>Previous</small><a href="command-line.html"><span>09</span>Command line</a></div>
+<div><small>Next →</small><a href="system-service.html"><span>11</span>Startup &amp; firewall</a></div></div>
 <footer><a href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Read the source ↗</a><a href="#">Back to top ↑</a></footer></main>
 <aside aria-labelledby="contents"><div class="nav-label" id="contents">On this page</div><a href="#1-pick-and-install-packages">1. Pick and install packages</a><a href="#2-start-the-device-service">2. Start the device service</a><a href="#3-pair-with-a-phone">3. Pair with a phone</a><a href="#4-review-the-firewall-only-if-connections-are-blocked">4. Review the firewall only if connections are blocked</a><a href="#5-open-the-nas-from-another-computer">5. Open the NAS from another computer</a><a href="#6-use-the-routers-web-console">6. Use the router&#39;s web console</a><a href="#7-maintenance-and-troubleshooting">7. Maintenance and troubleshooting</a><a class="source" href="https://github.com/mysteriousmy/AwaConnect/blob/main/docs/wiki/OpenWrt.md">Markdown ↗</a></aside></div>
 <dialog aria-label="Screenshot"><button id="close" aria-label="Close">×</button><img alt=""></dialog></body></html>
