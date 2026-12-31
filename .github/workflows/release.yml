@@ -5,6 +5,14 @@ run-name: AwaConnect ${{ github.ref_name }} · unsigned build ${{ github.run_num
 # Never publish from a PR, or give a build runner a production keystore.
 on:
   workflow_dispatch:
+    inputs:
+      macos_builder:
+        description: Host for the universal macOS installer (always includes both architectures)
+        type: choice
+        default: apple-silicon
+        options:
+          - apple-silicon
+          - intel
 
 concurrency:
   group: packages-${{ github.ref }}
@@ -206,7 +214,7 @@ jobs:
           - target: windows
             runner: windows-2025
           - target: macos
-            runner: macos-15
+            runner: ${{ inputs.macos_builder == 'intel' && 'macos-15-intel' || 'macos-15' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
